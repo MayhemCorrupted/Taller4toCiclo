@@ -930,7 +930,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: eb1e8322b624875419b1923310d09c47, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EnemyManager
-  _data: {fileID: 11400000, guid: 30568c9f0fecfef42831966cc87f4270, type: 2}
+  _data: {fileID: 11400000, guid: e92380011338bf742a42a4b83da406e3, type: 2}
   _health: {fileID: 2627649867585659250}
   _combat: {fileID: 5425864771136907361}
   _movement: {fileID: 8560937364936908712}
@@ -1031,7 +1031,7 @@ CapsuleCollider:
   m_Radius: 0.5
   m_Height: 2
   m_Direction: 1
-  m_Center: {x: 0, y: 0.95, z: 0}
+  m_Center: {x: 0, y: 1, z: 0}
 --- !u!54 &981606772073517996
 Rigidbody:
   m_ObjectHideFlags: 0

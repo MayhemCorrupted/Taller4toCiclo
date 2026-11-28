@@ -203,6 +203,7 @@ MonoBehaviour:
     m_Bits: 256
   _interactRange: 2.5
   _promptAnchorTag: ShowInteract
+  _showInteractionPrompts: 1
   _promptContainer: {fileID: 0}
   _promptCanvasGroup: {fileID: 0}
   _promptText: {fileID: 0}
@@ -525,6 +526,14 @@ PrefabInstance:
     - target: {fileID: -8679921383154817045, guid: e7078e0752d919f4ca349ad7ee7584b9, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: -141.938
+      objectReference: {fileID: 0}
+    - target: {fileID: -5425127230828364108, guid: e7078e0752d919f4ca349ad7ee7584b9, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: -0.037
+      objectReference: {fileID: 0}
+    - target: {fileID: -5425127230828364108, guid: e7078e0752d919f4ca349ad7ee7584b9, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: -0
       objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: e7078e0752d919f4ca349ad7ee7584b9, type: 3}
       propertyPath: m_Name

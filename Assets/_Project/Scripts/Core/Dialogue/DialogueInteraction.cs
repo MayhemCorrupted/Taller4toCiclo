@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.Localization;
-[Serializable] public class DialogueBranch
+
+[Serializable]
+public class DialogueBranch
 {
     [Tooltip("Nombre descriptivo para identificar este diálogo en el Inspector.")]
     public string title = "Rama de Diálogo";
@@ -35,6 +37,7 @@ public class DialogueInteraction : MonoBehaviour, IInteractable
         public string OverrideUIID;
     }
     [Header("Prompt de Interacción")]
+    [SerializeField] private bool _showInteractionPrompt = true;
     [Tooltip("Texto localizado con '{key}' (Ej: '[{key}] Hablar').")]
     [SerializeField] private LocalizedString _interactionPrompt;
 
@@ -52,6 +55,7 @@ public class DialogueInteraction : MonoBehaviour, IInteractable
     [Header("Evento en Cada Interacción (Opcional)")]
     public UnityEvent OnInteract;
     public LocalizedString InteractionPrompt => _interactionPrompt;
+    public bool ShowInteractionPrompt => _showInteractionPrompt;
     public bool HasBeenUsed
     {
         get => _hasBeenUsed;
@@ -67,6 +71,10 @@ public class DialogueInteraction : MonoBehaviour, IInteractable
     private void Awake()
     {
         _dialogueManager = FindAnyObjectByType<DialogueManager>();
+    }
+    public void SetShowInteractionPrompt(bool show)
+    {
+        _showInteractionPrompt = show;
     }
     public void Interact()
     {
@@ -169,7 +177,6 @@ public class DialogueInteraction : MonoBehaviour, IInteractable
 
         return true;
     }
-
     private void TriggerBranchEvent(DialogueBranch branch, int branchIndex)
     {
         if (branch.onStart == null) return;

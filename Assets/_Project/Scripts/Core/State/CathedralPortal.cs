@@ -5,6 +5,7 @@ using UnityEngine.Localization;
 public class CathedralPortal : MonoBehaviour, IInteractable
 {
     [Header("Prompt de Interacción")]
+    [SerializeField] private bool _showInteractionPrompt = true;
     [Tooltip("Texto localizado con '{key}' (Ej: '[{key}] Cruzar umbral').")]
     [SerializeField] private LocalizedString _interactionPrompt;
 
@@ -27,9 +28,8 @@ public class CathedralPortal : MonoBehaviour, IInteractable
     public UnityEvent onPortalUnlocked;
     public UnityEvent onTeleportStarted;
     public UnityEvent onTeleportCompleted;
-
     public LocalizedString InteractionPrompt => _interactionPrompt;
-
+    public bool ShowInteractionPrompt => _showInteractionPrompt && isUnlocked && !isTeleporting;
     private bool isTeleporting = false;
     private GameObject cachedPlayer;
     private CharacterController playerCC;

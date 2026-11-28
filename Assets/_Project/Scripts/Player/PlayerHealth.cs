@@ -136,17 +136,12 @@ public class PlayerHealth : Health
             _currentHealth = 0;
             Die();
         }
-        //else
-        //{
-        //    _playerFSM.ChangeState(PlayerState.Hurt);
-        //    OnHurt?.Invoke();
-        //}
     }
     protected override void Die()
     {
         if (GameManager.Instance != null)
         {
-            if (GameManager.Instance.CurrentLives <= 1)
+            if (GameManager.Instance.CurrentLives <= 1) 
             {
                 _playerFSM.ChangeState(PlayerState.Death);
             }

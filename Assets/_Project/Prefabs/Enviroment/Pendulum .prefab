@@ -11,9 +11,7 @@ GameObject:
   - component: {fileID: 4558870506590530035}
   - component: {fileID: 7206500477721718270}
   - component: {fileID: 2734906159384733973}
-  - component: {fileID: 3059704997048489628}
-  - component: {fileID: 1089250789264746217}
-  - component: {fileID: 5014065104592520061}
+  - component: {fileID: 6361383913732601861}
   m_Layer: 0
   m_Name: Sphere
   m_TagString: Untagged
@@ -93,8 +91,8 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!65 &3059704997048489628
-BoxCollider:
+--- !u!135 &6361383913732601861
+SphereCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -108,56 +106,12 @@ BoxCollider:
     serializedVersion: 2
     m_Bits: 0
   m_LayerOverridePriority: 0
-  m_IsTrigger: 1
+  m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 1.0390525, y: 0.99999994, z: 0.99999994}
-  m_Center: {x: -0.00072883343, y: 0, z: 0}
---- !u!114 &1089250789264746217
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2712414577218311418}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: e2fe2a533ef63c24dbae6e171f95176e, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::PendulumDamage
-  damage: 50
-  applyKnockback: 1
-  knockbackForce: 12
-  knockbackDuration: 0.2
-  blockKnockbackMultiplier: 0.5
---- !u!54 &5014065104592520061
-Rigidbody:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2712414577218311418}
-  serializedVersion: 5
-  m_Mass: 1
-  m_LinearDamping: 0
-  m_AngularDamping: 0.05
-  m_CenterOfMass: {x: 0, y: 0, z: 0}
-  m_InertiaTensor: {x: 1, y: 1, z: 1}
-  m_InertiaRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ImplicitCom: 1
-  m_ImplicitTensor: 1
-  m_UseGravity: 1
-  m_IsKinematic: 0
-  m_Interpolate: 0
-  m_Constraints: 0
-  m_CollisionDetection: 0
+  m_Radius: 0.5
+  m_Center: {x: 0, y: 0, z: 0}
 --- !u!1 &3340556162991063069
 GameObject:
   m_ObjectHideFlags: 0
@@ -169,7 +123,6 @@ GameObject:
   - component: {fileID: 3499228844869344918}
   - component: {fileID: 8106433641537823624}
   - component: {fileID: 3563175746079965600}
-  - component: {fileID: 7431157880943527671}
   m_Layer: 0
   m_Name: Cylinder
   m_TagString: Errante
@@ -249,29 +202,6 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!136 &7431157880943527671
-CapsuleCollider:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3340556162991063069}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_IsTrigger: 0
-  m_ProvidesContacts: 0
-  m_Enabled: 1
-  serializedVersion: 2
-  m_Radius: 0.5000001
-  m_Height: 2
-  m_Direction: 1
-  m_Center: {x: 0.000000059604645, y: 0, z: -0.00000008940697}
 --- !u!1 &4245003860595558978
 GameObject:
   m_ObjectHideFlags: 0
@@ -282,10 +212,11 @@ GameObject:
   m_Component:
   - component: {fileID: 3882880967953144286}
   - component: {fileID: 1127320220541679528}
+  - component: {fileID: 5393190080974602082}
   m_Layer: 0
   m_Name: 'Pendulum '
   m_TagString: Untagged
-  m_Icon: {fileID: 0}
+  m_Icon: {fileID: 419385456094870383, guid: 0000000000000000d000000000000000, type: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
@@ -318,9 +249,42 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8c39d5b316842504aa5985482a765be8, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Pendulum
-  speed: 1.5
-  limit: 50
-  axis: 0
-  invertDirection: 1
-  randomStart: 0
-  startOffset: 0
+  _speed: 1.5
+  _limit: 90
+  _axis: 0
+  _invertDirection: 0
+  _randomStart: 1
+  _startOffset: 0
+  _bladeTrigger: {fileID: 6361383913732601861}
+  _damage: 60
+  _applyKnockback: 1
+  _knockbackForce: 24
+  _knockbackDuration: 0.32
+  _blockKnockbackMultiplier: 0.6
+--- !u!54 &5393190080974602082
+Rigidbody:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4245003860595558978}
+  serializedVersion: 5
+  m_Mass: 1
+  m_LinearDamping: 0
+  m_AngularDamping: 0.05
+  m_CenterOfMass: {x: 0, y: 0, z: 0}
+  m_InertiaTensor: {x: 1, y: 1, z: 1}
+  m_InertiaRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ImplicitCom: 1
+  m_ImplicitTensor: 1
+  m_UseGravity: 1
+  m_IsKinematic: 0
+  m_Interpolate: 0
+  m_Constraints: 0
+  m_CollisionDetection: 0

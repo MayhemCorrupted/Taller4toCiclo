@@ -1,0 +1,42 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 681d7c993d20bd04e94b539d5bfac36b, type: 3}
+  m_Name: AberranteErranteMelee
+  m_EditorClassIdentifier: Assembly-CSharp::EnemyMeleeAtk
+  damage: 10
+  knockback: 14
+  indicatorPrefab: {fileID: 6503214459216356991, guid: a6ce3e4c25cea134a804eb8301915356, type: 3}
+  telegraphDuration: 1
+  trackTargetUntil: 0.9
+  groundLayer:
+    serializedVersion: 2
+    m_Bits: 1919
+  wallLayer:
+    serializedVersion: 2
+    m_Bits: 128
+  impactVfxPrefab: {fileID: 0}
+  vfxOffset: {x: 0, y: 0, z: 0}
+  vfxScale: {x: 1, y: 1, z: 1}
+  vfxLifetime: 2
+  alignVfxWithAttacker: 1
+  animationTrigger: Melee
+  damageImpactPercent: 0.1
+  fallbackAnimationDuration: 1
+  activeMotionDuration: 0.5
+  overrideBaseArmor: 1
+  armorState: 1
+  armorActivationPercent: 0.5
+  hyperarmorDamageMultiplier: 0
+  isRadial: 0
+  radius: 2
+  hitboxMeasurements: {x: 1, y: 1.5, z: 1.5}
+  hitboxVerticalOffset: 0

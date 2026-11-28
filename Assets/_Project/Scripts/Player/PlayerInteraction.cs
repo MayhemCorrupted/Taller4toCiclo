@@ -7,6 +7,7 @@ using UnityEngine.Localization;
 public interface IInteractable
 {
     LocalizedString InteractionPrompt => null;
+    bool ShowInteractionPrompt => true;
     void Interact();
 }
 [RequireComponent(typeof(PlayerInputs))]
@@ -23,6 +24,8 @@ public class PlayerInteraction : MonoBehaviour
     [SerializeField] private string _promptAnchorTag = "InteractPrompt";
 
     [Header("Prompt UI (Canvas)")]
+    [Tooltip("Si está desactivado, nunca se mostrará el cartel flotante aunque el jugador pueda interactuar.")]
+    [SerializeField] private bool _showInteractionPrompts = true;
     [SerializeField] private RectTransform _promptContainer;
     [SerializeField] private CanvasGroup _promptCanvasGroup;
     [SerializeField] private TextMeshProUGUI _promptText;
@@ -46,6 +49,11 @@ public class PlayerInteraction : MonoBehaviour
     private string _lastDeviceMode;
     private bool _isPromptBound;
     private bool _isPromptActive;
+    public bool ShowInteractionPrompts
+    {
+        get => _showInteractionPrompts;
+        set => SetShowInteractionPrompts(value);
+    }
     private void Awake()
     {
         _playerFSM = GetComponent<PlayerFSM>();
@@ -88,6 +96,24 @@ public class PlayerInteraction : MonoBehaviour
 
         UnbindPromptText();
     }
+    public void SetShowInteractionPrompts(bool show)
+    {
+        if (_showInteractionPrompts == show) return;
+        _showInteractionPrompts = show;
+
+        if (!_showInteractionPrompts)
+        {
+            HidePrompt(immediate: false);
+        }
+        else if (CanInteract && ShouldShowPromptFor(_currentClosestInteractable))
+        {
+            ShowPrompt();
+        }
+    }
+    private bool ShouldShowPromptFor(IInteractable target)
+    {
+        return _showInteractionPrompts && target != null && target.ShowInteractionPrompt;
+    }
     private void Update()
     {
         _currentClosestInteractable = FindClosestValidInteractable(out Transform detectedAnchor);
@@ -96,14 +122,24 @@ public class PlayerInteraction : MonoBehaviour
         bool hasValidTarget = _currentClosestInteractable != null && _currentAnchorTransform != null;
         SetCanInteractState(hasValidTarget, immediateHide: false);
 
-        if (CanInteract && _currentClosestInteractable != _boundInteractable)
+        if (CanInteract)
         {
-            BindTargetPrompt(_currentClosestInteractable, fadeInWhenReady: !_isPromptActive);
-        }
+            if (ShouldShowPromptFor(_currentClosestInteractable))
+            {
+                if (_currentClosestInteractable != _boundInteractable)
+                {
+                    BindTargetPrompt(_currentClosestInteractable, fadeInWhenReady: !_isPromptActive);
+                }
 
-        if (CanInteract && _playerInputs != null && _playerInputs.CurrentDeviceMode != _lastDeviceMode)
-        {
-            RefreshPromptKeyDisplay();
+                if (_playerInputs != null && _playerInputs.CurrentDeviceMode != _lastDeviceMode)
+                {
+                    RefreshPromptKeyDisplay();
+                }
+            }
+            else if (_isPromptActive || _boundInteractable != null)
+            {
+                HidePrompt(immediate: false);
+            }
         }
     }
     private void LateUpdate()
@@ -211,7 +247,7 @@ public class PlayerInteraction : MonoBehaviour
             UIManager.Instance.SetInteractableCursor(CanInteract);
         }
 
-        if (CanInteract)
+        if (CanInteract && ShouldShowPromptFor(_currentClosestInteractable))
         {
             ShowPrompt();
         }
@@ -222,7 +258,7 @@ public class PlayerInteraction : MonoBehaviour
     }
     private void ShowPrompt()
     {
-        if (_promptContainer == null) return;
+        if (_promptContainer == null || !ShouldShowPromptFor(_currentClosestInteractable)) return;
 
         LeanTween.cancel(_promptContainer.gameObject);
         _isPromptActive = false;
@@ -236,7 +272,7 @@ public class PlayerInteraction : MonoBehaviour
     }
     private void BeginFadeIn()
     {
-        if (!CanInteract || _promptContainer == null) return;
+        if (!CanInteract || !ShouldShowPromptFor(_currentClosestInteractable) || _promptContainer == null) return;
 
         _isPromptActive = true;
         LeanTween.cancel(_promptContainer.gameObject);
@@ -269,7 +305,7 @@ public class PlayerInteraction : MonoBehaviour
                  .setEaseInCubic()
                  .setOnComplete(() =>
                  {
-                     if (!CanInteract && _promptContainer != null)
+                     if ((!CanInteract || !ShouldShowPromptFor(_currentClosestInteractable)) && _promptContainer != null)
                      {
                          _promptContainer.gameObject.SetActive(false);
                          UnbindPromptText();
@@ -302,7 +338,7 @@ public class PlayerInteraction : MonoBehaviour
         _isPromptBound = true;
         LanguageManager.Instance.BindText(_promptText, targetString, rawText =>
         {
-            if (!CanInteract || _boundInteractable != target) return;
+            if (!CanInteract || _boundInteractable != target || !ShouldShowPromptFor(target)) return;
 
             _cachedRawLocalizedText = rawText;
             RefreshPromptKeyDisplay();

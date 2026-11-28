@@ -1,6 +1,6 @@
 using System.Collections;
 using UnityEngine;
-[CreateAssetMenu(fileName = "NewCommandAttack", menuName = "Rotbound/Entity/Attacks/Command Attack")]
+[CreateAssetMenu(fileName = "NewCommandAttack", menuName = "Rotbound/Entity/Attack/Command Attack")]
 public class EntityCommandAttack : EntityAttack
 {
     [Header("Configuración de Orden Jerárquica")]

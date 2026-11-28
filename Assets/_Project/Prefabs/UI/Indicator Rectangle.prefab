@@ -104,5 +104,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EntityIndicator
   _renderer: {fileID: 9069601373001656672}
-  _startColor: {r: 0.5, g: 0, b: 0, a: 0.4}
-  _endColor: {r: 1, g: 0.2, b: 0.2, a: 0.8}
+  _startColor: {r: 0.35, g: 0, b: 0, a: 0.5019608}
+  _endColor: {r: 0.7264151, g: 0.14528301, b: 0.14528301, a: 0.72156864}
+  _imminentAttackColor: {r: 1, g: 0.7250945, b: 0, a: 1}
+  _imminentPhaseStartPercent: 0.85

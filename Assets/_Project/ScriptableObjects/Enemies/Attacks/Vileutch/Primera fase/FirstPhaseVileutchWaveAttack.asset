@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: aa5d89171a65814479fdf93bc72c9191, type: 3}
+  m_Name: FirstPhaseVileutchWaveAttack
+  m_EditorClassIdentifier: Assembly-CSharp::EntityWaveAttack
+  damage: 30
+  knockback: 15
+  indicatorPrefab: {fileID: 6503214459216356991, guid: a6ce3e4c25cea134a804eb8301915356, type: 3}
+  telegraphDuration: 3
+  trackTargetUntil: 0.8
+  groundLayer:
+    serializedVersion: 2
+    m_Bits: 1024
+  wallLayer:
+    serializedVersion: 2
+    m_Bits: 128
+  impactVfxPrefab: {fileID: 0}
+  vfxOffset: {x: 0, y: 0, z: 0}
+  vfxScale: {x: 1, y: 1, z: 1}
+  vfxLifetime: 2
+  alignVfxWithAttacker: 1
+  animationTrigger: 
+  damageImpactPercent: 0.45
+  fallbackAnimationDuration: 1
+  activeMotionDuration: 0.4
+  overrideBaseArmor: 1
+  armorState: 2
+  armorActivationPercent: 0
+  hyperarmorDamageMultiplier: 0.5
+  waveDistance: 15
+  hitboxRadius: 1.5
+  trackTarget: 1

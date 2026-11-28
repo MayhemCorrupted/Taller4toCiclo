@@ -5,6 +5,7 @@ using UnityEngine.Localization;
 public class DoorController : MonoBehaviour, IInteractable
 {
     [Header("Prompt de Interacción")]
+    [SerializeField] private bool _showInteractionPrompt = true;
     [Tooltip("Texto localizado con '{key}' (Ej: '[{key}] Abrir').")]
     [SerializeField] private LocalizedString _interactionPrompt;
 
@@ -12,6 +13,7 @@ public class DoorController : MonoBehaviour, IInteractable
     [SerializeField] private Transform _hinge;
     [SerializeField] private float _openAngle = 90f;
     [SerializeField] private float _doorSpeed = 0.5f;
+
     [Header("Lock Settings")]
     [Tooltip("Si está activo, el jugador no podrá abrirla interactuando directamente hasta desbloquearla.")]
     [SerializeField] private bool _isLocked = false;
@@ -24,6 +26,7 @@ public class DoorController : MonoBehaviour, IInteractable
     [SerializeField] private bool _revertDirection = false;
     [SerializeField][Range(-1, 1)] private int _forcedDirection = 0;
     public LocalizedString InteractionPrompt => _interactionPrompt;
+    public bool ShowInteractionPrompt => _showInteractionPrompt && !_isMoving;
     public bool IsLocked
     {
         get => _isLocked;
@@ -98,6 +101,7 @@ public class DoorController : MonoBehaviour, IInteractable
         float targetAngle = side * _openAngle;
         StartDoorMovement(targetAngle, targetOpenState: true);
     }
+
     public void ForceOpenDoor()
     {
         UnlockAndOpenDoor();
@@ -114,7 +118,6 @@ public class DoorController : MonoBehaviour, IInteractable
         if (_isOpen) CloseDoor();
         else OpenDoor();
     }
-
     public void LockDoor()
     {
         SetLocked(true);
