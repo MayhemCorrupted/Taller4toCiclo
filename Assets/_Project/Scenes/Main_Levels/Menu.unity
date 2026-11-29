@@ -1502,7 +1502,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &201145733
 RectTransform:
   m_ObjectHideFlags: 0
@@ -6158,64 +6158,6 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 638219580}
   m_CullTransparentMesh: 1
---- !u!1 &648104334
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 648104336}
-  - component: {fileID: 648104335}
-  m_Layer: 0
-  m_Name: AuthPanel
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!114 &648104335
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 648104334}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 74020cd1b547c824781185acbab5171a, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::AuthAndRankingUI
-  _mainMenuSaveUI: {fileID: 0}
-  _authPanelContainer: {fileID: 0}
-  _mainMenuContainer: {fileID: 0}
-  _usernameInput: {fileID: 0}
-  _passwordInput: {fileID: 0}
-  _loginButton: {fileID: 0}
-  _registerButton: {fileID: 0}
-  _authStatusText: {fileID: 0}
-  _loggedUserLabel: {fileID: 0}
-  _rankingPanelContainer: {fileID: 0}
-  _openRankingButton: {fileID: 0}
-  _closeRankingButton: {fileID: 0}
-  _conventionalRankingText: {fileID: 0}
-  _testersRankingText: {fileID: 0}
---- !u!4 &648104336
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 648104334}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 1013.3626, y: 296.84738, z: -790.95844}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &663767804
 GameObject:
   m_ObjectHideFlags: 0
@@ -7317,8 +7259,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: Create
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 1b5a6fa980512034fa1630fc93827e65, type: 2}
-  m_sharedMaterial: {fileID: 4685778547123066004, guid: 1b5a6fa980512034fa1630fc93827e65, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 98d7b32e2044b7944a95d04284c62517, type: 2}
+  m_sharedMaterial: {fileID: 3942817566107950994, guid: 98d7b32e2044b7944a95d04284c62517, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -22300,4 +22242,3 @@ SceneRoots:
   - {fileID: 203844589}
   - {fileID: 1593168639}
   - {fileID: 838542489}
-  - {fileID: 648104336}

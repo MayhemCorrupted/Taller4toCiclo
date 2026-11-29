@@ -51,6 +51,7 @@ public class MainMenuSaveUI : MonoBehaviour
     private SlotMenuMode _currentMode = SlotMenuMode.NewGame;
     private int _selectedSlotIndex = -1;
     private bool _isStartingGame;
+
     private void Awake()
     {
         if (_mainMenuPanelUI == null)
@@ -59,6 +60,7 @@ public class MainMenuSaveUI : MonoBehaviour
         if (_mainMenuPanelUI == null)
             _mainMenuPanelUI = FindAnyObjectByType<MainMenuPanelUI>(FindObjectsInactive.Include);
     }
+
     private async void Start()
     {
         BinarySaveService.Initialize();
@@ -70,10 +72,12 @@ public class MainMenuSaveUI : MonoBehaviour
         RegisterListeners();
         await RefreshSlotsDataAsync();
     }
+
     private void OnDestroy()
     {
         UnregisterListeners();
     }
+
     private void RegisterListeners()
     {
         if (_newGameButton != null) _newGameButton.onClick.AddListener(OnClickNewGameButton);
@@ -87,11 +91,13 @@ public class MainMenuSaveUI : MonoBehaviour
         {
             int capturedIndex = i;
             if (_slotBindings[i].slotButton != null)
-            {
                 _slotBindings[i].slotButton.onClick.AddListener(() => OnClickSlot(capturedIndex));
-            }
+
+            if (_slotBindings[i].deleteButton != null)
+                _slotBindings[i].deleteButton.onClick.AddListener(() => OnClickDeleteSlot(capturedIndex));
         }
     }
+
     private void UnregisterListeners()
     {
         if (_newGameButton != null) _newGameButton.onClick.RemoveListener(OnClickNewGameButton);
@@ -105,8 +111,12 @@ public class MainMenuSaveUI : MonoBehaviour
         {
             if (_slotBindings[i].slotButton != null)
                 _slotBindings[i].slotButton.onClick.RemoveAllListeners();
+
+            if (_slotBindings[i].deleteButton != null)
+                _slotBindings[i].deleteButton.onClick.RemoveAllListeners();
         }
     }
+
     public async Task RefreshSlotsDataAsync()
     {
         _cachedSummaries = new SaveSlotSummary[BinarySaveService.MAX_SLOTS];
@@ -170,11 +180,18 @@ public class MainMenuSaveUI : MonoBehaviour
 
             if (summary.isOccupied)
             {
+                string statusTag = summary.runResult == "win" ? " [VICTORIA]"
+                                 : summary.runResult == "lose" ? " [MUERTO]"
+                                 : "";
+
                 if (binding.characterNameText != null)
-                    binding.characterNameText.text = summary.nickname;
+                    binding.characterNameText.text = summary.nickname + statusTag;
 
                 if (binding.playTimeText != null)
                     binding.playTimeText.text = FormatPlayTime(summary.playTimeSeconds);
+
+                if (binding.deleteButton != null)
+                    binding.deleteButton.gameObject.SetActive(true);
             }
             else
             {
@@ -183,25 +200,32 @@ public class MainMenuSaveUI : MonoBehaviour
 
                 if (binding.playTimeText != null)
                     binding.playTimeText.text = _emptyTimeLabel;
+
+                if (binding.deleteButton != null)
+                    binding.deleteButton.gameObject.SetActive(false);
             }
 
             if (binding.slotButton != null)
             {
-                bool modeAllowsClick = (_currentMode == SlotMenuMode.NewGame) || summary.isOccupied;
+                bool isPlayable = summary.isOccupied && string.IsNullOrEmpty(summary.runResult);
+                bool modeAllowsClick = (_currentMode == SlotMenuMode.NewGame) || isPlayable;
                 binding.slotButton.interactable = slotsInteractable && modeAllowsClick;
             }
         }
     }
+
     private void OnClickNewGameButton()
     {
         if (_isStartingGame) return;
         OpenPlayPanelWithMode(SlotMenuMode.NewGame);
     }
+
     private void OnClickLoadGameButton()
     {
         if (_isStartingGame) return;
         OpenPlayPanelWithMode(SlotMenuMode.LoadGame);
     }
+
     private void OpenPlayPanelWithMode(SlotMenuMode mode)
     {
         _currentMode = mode;
@@ -221,6 +245,7 @@ public class MainMenuSaveUI : MonoBehaviour
 
         UpdateSlotButtonsVisuals(slotsInteractable: true);
     }
+
     private void CloseSlotsContainer()
     {
         if (_isStartingGame) return;
@@ -235,21 +260,66 @@ public class MainMenuSaveUI : MonoBehaviour
             _mainMenuPanelUI.ClosePlayPanelToMainMenu();
         }
     }
+
     private async void OnClickSlot(int slotIndex)
     {
         if (_isStartingGame || _cachedSummaries == null || slotIndex < 0 || slotIndex >= _cachedSummaries.Length)
-        return;
+            return;
 
-    var summary = _cachedSummaries[slotIndex];
-    if (!summary.isOccupied) return;
+        if (_currentMode == SlotMenuMode.LoadGame)
+        {
+            if (!_cachedSummaries[slotIndex].isOccupied) return;
 
-    BinarySaveService.DeleteSlotSave(slotIndex);
+            _isStartingGame = true;
+            if (SaveManager.Instance != null)
+            {
+                if (!string.IsNullOrEmpty(_cloudJsonPerSlot[slotIndex]))
+                    await SaveManager.Instance.ContinueFromCloudAsync(slotIndex, _cloudJsonPerSlot[slotIndex]);
+                else
+                    await SaveManager.Instance.ContinueSavedGameAsync(slotIndex);
+            }
+            _isStartingGame = false;
+        }
+        else
+        {
+            _selectedSlotIndex = slotIndex;
 
-    if (DatabaseManager.Instance != null && summary.characterId > 0)
-        DatabaseManager.Instance.Characters.DeleteCharacter(summary.characterId);
+            if (_nicknameInputField != null)
+                _nicknameInputField.text = string.Empty;
 
-    await RefreshSlotsDataAsync();
-}
+            if (_closeSlotsButton != null)
+                _closeSlotsButton.gameObject.SetActive(false);
+
+            UpdateSlotButtonsVisuals(slotsInteractable: false);
+
+            if (_hideSlotsWhileNaming && CanHideSlotsSafely())
+            {
+                SetActiveSafe(_slotsContainer, false);
+            }
+
+            SetActiveSafe(_nameInputSubContainer, true);
+
+            if (_nicknameInputField != null)
+                _nicknameInputField.ActivateInputField();
+        }
+    }
+
+    private async void OnClickDeleteSlot(int slotIndex)
+    {
+        if (_isStartingGame || _cachedSummaries == null || slotIndex < 0 || slotIndex >= _cachedSummaries.Length)
+            return;
+
+        var summary = _cachedSummaries[slotIndex];
+        if (!summary.isOccupied) return;
+
+        BinarySaveService.DeleteSlotSave(slotIndex);
+
+        if (DatabaseManager.Instance != null && summary.characterId > 0)
+            DatabaseManager.Instance.Characters.DeleteCharacter(summary.characterId);
+
+        await RefreshSlotsDataAsync();
+    }
+
     private void OnClickCancelNameInput()
     {
         if (_isStartingGame) return;
@@ -263,6 +333,7 @@ public class MainMenuSaveUI : MonoBehaviour
 
         UpdateSlotButtonsVisuals(slotsInteractable: true);
     }
+
     private async void OnClickConfirmNewGame()
     {
         if (_isStartingGame || _selectedSlotIndex < 0) return;
@@ -280,17 +351,20 @@ public class MainMenuSaveUI : MonoBehaviour
 
         _isStartingGame = false;
     }
+
     private bool CanHideSlotsSafely()
     {
         if (_slotsContainer == null || _nameInputSubContainer == null) return false;
         if (_slotsContainer == _nameInputSubContainer) return false;
         return !_nameInputSubContainer.transform.IsChildOf(_slotsContainer.transform);
     }
+
     private static void SetActiveSafe(GameObject target, bool active)
     {
         if (target != null && target.activeSelf != active)
             target.SetActive(active);
     }
+
     public static string FormatPlayTime(float totalSeconds)
     {
         int secondsInt = Mathf.Max(0, Mathf.FloorToInt(totalSeconds));
