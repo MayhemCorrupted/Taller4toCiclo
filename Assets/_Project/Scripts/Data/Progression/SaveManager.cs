@@ -176,8 +176,9 @@ public class SaveManager : MonoBehaviour
         _currentRun.player.statAgilidad = Mathf.Clamp(agilidadLevel, 1, 10);
 
         await BinarySaveService.SaveSlotAsync(_activeSlotIndex, _currentRun);
-
-        DatabaseManager.Instance.Characters.SaveProgress(_currentRun);
+        
+        if (DatabaseManager.Instance != null)
+            DatabaseManager.Instance.Characters.SaveProgress(_currentRun);
     }
     /// <summary>
     /// Carga la partida guardada del slot seleccionado y transiciona directamente a su escena guardada.
@@ -230,8 +231,8 @@ public class SaveManager : MonoBehaviour
             CollectCurrentGameData(overrideSceneName);
             await BinarySaveService.SaveSlotAsync(_activeSlotIndex, _currentRun);
 
-            DatabaseManager.Instance.Characters.SaveProgress(_currentRun);
-
+            if (DatabaseManager.Instance != null)
+                DatabaseManager.Instance.Characters.SaveProgress(_currentRun);
         }
         catch (Exception ex)
         {
@@ -286,7 +287,8 @@ public class SaveManager : MonoBehaviour
         try
         {
             await BinarySaveService.SaveSlotAsync(_activeSlotIndex, _currentRun);
-            DatabaseManager.Instance.Characters.SaveProgress(_currentRun);
+            if (DatabaseManager.Instance != null)
+                DatabaseManager.Instance.Characters.SaveProgress(_currentRun);
         }
         finally
         {

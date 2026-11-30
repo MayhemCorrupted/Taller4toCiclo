@@ -28,19 +28,28 @@ public class CathedralPortal : MonoBehaviour, IInteractable
     public UnityEvent onPortalUnlocked;
     public UnityEvent onTeleportStarted;
     public UnityEvent onTeleportCompleted;
+
     public LocalizedString InteractionPrompt => _interactionPrompt;
     public bool ShowInteractionPrompt => _showInteractionPrompt && isUnlocked && !isTeleporting;
+
     private bool isTeleporting = false;
     private GameObject cachedPlayer;
     private CharacterController playerCC;
     private PlayerInputs playerInputs;
+
+    private WaitForSeconds _teleportWait;
+    private static readonly WaitForSeconds _cooldownWait = new(0.2f);
+
     private void Awake()
     {
+        _teleportWait = new WaitForSeconds(teleportDelay);
+
         if (portalInteriorVisual != null)
         {
             portalInteriorVisual.SetActive(isUnlocked);
         }
     }
+
     private void Start()
     {
         cachedPlayer = GameObject.FindGameObjectWithTag(playerTag);
@@ -50,6 +59,7 @@ public class CathedralPortal : MonoBehaviour, IInteractable
             playerInputs = cachedPlayer.GetComponent<PlayerInputs>();
         }
     }
+
     public void Interact()
     {
         if (isTeleporting) return;
@@ -65,6 +75,7 @@ public class CathedralPortal : MonoBehaviour, IInteractable
             StartCoroutine(TeleportRoutine());
         }
     }
+
     public void UnlockPortal()
     {
         if (isUnlocked) return;
@@ -78,6 +89,7 @@ public class CathedralPortal : MonoBehaviour, IInteractable
 
         onPortalUnlocked?.Invoke();
     }
+
     private IEnumerator TeleportRoutine()
     {
         isTeleporting = true;
@@ -90,7 +102,7 @@ public class CathedralPortal : MonoBehaviour, IInteractable
 
         onTeleportStarted?.Invoke();
 
-        yield return new WaitForSeconds(teleportDelay);
+        yield return _teleportWait;
 
         Transform destination = linkedPortal.spawnPoint != null ? linkedPortal.spawnPoint : linkedPortal.transform;
 
@@ -112,8 +124,8 @@ public class CathedralPortal : MonoBehaviour, IInteractable
             playerInputs.enabled = true;
         }
 
-        WaitForSeconds waitForSeconds = new(0.2f);
-        yield return waitForSeconds;
+        yield return _cooldownWait;
+
         isTeleporting = false;
         linkedPortal.isTeleporting = false;
     }
