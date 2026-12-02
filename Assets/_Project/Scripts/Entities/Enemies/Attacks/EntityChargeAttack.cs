@@ -7,6 +7,7 @@ public class EntityChargeAttack : EntityAttack
 {
     [Header("Propiedades de Embestida")]
     [Min(0.1f)] public float maxChargeDistance = 10f;
+    [Min(0f)] public float chargeSpeed = 20f;
     [Min(0.1f)] public float hitboxRadius = 1.5f;
     public bool trackTarget = true;
 
@@ -60,25 +61,31 @@ public class EntityChargeAttack : EntityAttack
 
         SpawnImpactVfx(GetTelegraphOrigin(root), root.rotation);
 
+        int instanceId = root.GetInstanceID();
         float agentRadius = root.TryGetComponent(out NavMeshAgent agent) ? agent.radius : 0.5f;
-        Vector3 destination = _chargeDestByInstance.TryGetValue(root.GetInstanceID(), out Vector3 saved)
+        Vector3 destination = _chargeDestByInstance.TryGetValue(instanceId, out Vector3 saved)
             ? saved
             : GetSafeChargeDestination(root, root.forward, maxChargeDistance, agentRadius);
 
-        if (activeMotionDuration <= 0f)
+        _chargeDestByInstance.Remove(instanceId);
+
+        Vector3 startPos = root.position;
+        float distance = Vector3.Distance(startPos, destination);
+        float duration = chargeSpeed > 0f ? (distance / chargeSpeed) : activeMotionDuration;
+
+        if (duration <= 0f || distance <= 0.001f)
         {
             root.position = destination;
             yield break;
         }
 
-        Vector3 startPos = root.position;
         float timer = 0f;
         HashSet<PlayerHealth> damagedPlayers = new();
 
-        while (timer < activeMotionDuration)
+        while (timer < duration)
         {
             timer += Time.deltaTime;
-            float t = Mathf.Clamp01(timer / activeMotionDuration);
+            float t = Mathf.Clamp01(timer / duration);
             root.position = Vector3.Lerp(startPos, destination, t);
 
             int hitCount = Physics.OverlapSphereNonAlloc(root.position, hitboxRadius, _hitBuffer, ~0, QueryTriggerInteraction.Ignore);
@@ -93,5 +100,6 @@ public class EntityChargeAttack : EntityAttack
             }
             yield return null;
         }
+        root.position = destination;
     }
 }

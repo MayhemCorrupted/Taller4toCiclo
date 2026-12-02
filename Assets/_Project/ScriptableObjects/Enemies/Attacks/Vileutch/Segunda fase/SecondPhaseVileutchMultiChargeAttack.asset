@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: da9390a1fb9bb534abf67d68af4bc36c, type: 3}
   m_Name: SecondPhaseVileutchMultiChargeAttack
   m_EditorClassIdentifier: Assembly-CSharp::EntityMultiChargeAttack
-  damage: 30
+  damage: 25
   knockback: 10
   indicatorPrefab: {fileID: 6503214459216356991, guid: a6ce3e4c25cea134a804eb8301915356, type: 3}
   telegraphDuration: 2
@@ -38,6 +38,7 @@ MonoBehaviour:
   hyperarmorDamageMultiplier: 0.5
   numberOfCharges: 3
   maxChargeDistance: 15
+  chargeSpeed: 15
   hitboxRadius: 3
   trackTarget: 1
   delayBetweenCharges: 0.3

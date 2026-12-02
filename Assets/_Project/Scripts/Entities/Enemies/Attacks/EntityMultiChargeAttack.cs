@@ -8,6 +8,7 @@ public class EntityMultiChargeAttack : EntityAttack
     [Header("Propiedades Multi-Embestida")]
     [Min(1)] public int numberOfCharges = 3;
     [Min(0.1f)] public float maxChargeDistance = 10f;
+    [Min(0f)] public float chargeSpeed = 20f;
     [Min(0.1f)] public float hitboxRadius = 1.5f;
     public bool trackTarget = true;
     [Min(0f)] public float delayBetweenCharges = 0.2f;
@@ -75,7 +76,7 @@ public class EntityMultiChargeAttack : EntityAttack
     }
     private IEnumerator ConsecutiveDashesRoutine(Transform root, Transform target)
     {
-        float dashDuration = activeMotionDuration > 0 ? (activeMotionDuration / numberOfCharges) : 0.15f;
+        float fallbackDashDuration = activeMotionDuration > 0f ? (activeMotionDuration / numberOfCharges) : 0.15f;
         float agentRadius = root.TryGetComponent(out NavMeshAgent agent) ? agent.radius : 0.5f;
 
         for (int i = 0; i < numberOfCharges; i++)
@@ -92,6 +93,15 @@ public class EntityMultiChargeAttack : EntityAttack
             Vector3 chargeDir = root.forward;
             Vector3 startPos = root.position;
             Vector3 targetPos = GetSafeChargeDestination(root, chargeDir, maxChargeDistance, agentRadius);
+
+            float distance = Vector3.Distance(startPos, targetPos);
+            float dashDuration = chargeSpeed > 0f ? (distance / chargeSpeed) : fallbackDashDuration;
+
+            if (dashDuration <= 0f || distance <= 0.001f)
+            {
+                root.position = targetPos;
+                continue;
+            }
 
             _damagedPlayers.Clear();
             float timer = 0f;
@@ -114,6 +124,8 @@ public class EntityMultiChargeAttack : EntityAttack
                 }
                 yield return null;
             }
+
+            root.position = targetPos;
         }
     }
     private IEnumerator TelegraphRoutine(Transform root, Transform target)

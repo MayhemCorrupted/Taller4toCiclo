@@ -15,8 +15,8 @@ MonoBehaviour:
   damage: 40
   knockback: 10
   indicatorPrefab: {fileID: 6503214459216356991, guid: a6ce3e4c25cea134a804eb8301915356, type: 3}
-  telegraphDuration: 2
-  trackTargetUntil: 0.8
+  telegraphDuration: 1
+  trackTargetUntil: 0
   groundLayer:
     serializedVersion: 2
     m_Bits: 1024
@@ -36,6 +36,7 @@ MonoBehaviour:
   armorState: 2
   armorActivationPercent: 0
   hyperarmorDamageMultiplier: 0.9
-  maxChargeDistance: 15
+  maxChargeDistance: 20
+  chargeSpeed: 10
   hitboxRadius: 3
-  trackTarget: 1
+  trackTarget: 0

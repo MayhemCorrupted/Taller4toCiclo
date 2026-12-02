@@ -130,7 +130,7 @@ AnimatorState:
   m_MirrorParameterActive: 0
   m_CycleOffsetParameterActive: 0
   m_TimeParameterActive: 0
-  m_Motion: {fileID: -203655887218126122, guid: 08c17adf167bce34c9835a5f5141afaa, type: 3}
+  m_Motion: {fileID: -203655887218126122, guid: 20158998afb9a13438c3bdee83d154a9, type: 3}
   m_Tag: Skill
   m_SpeedParameter: 
   m_MirrorParameter: 
@@ -155,12 +155,12 @@ AnimatorStateMachine:
   m_AnyStateTransitions: []
   m_EntryTransitions: []
   m_StateMachineTransitions:
-  - first: {fileID: -7343423437258815826}
-    second:
-    - {fileID: -4850984920964074325}
   - first: {fileID: -2109416713539860352}
     second:
     - {fileID: 315994501631688191}
+  - first: {fileID: -7343423437258815826}
+    second:
+    - {fileID: -4850984920964074325}
   m_StateMachineBehaviours: []
   m_AnyStatePosition: {x: 360, y: 70, z: 0}
   m_EntryPosition: {x: -10, y: 150, z: 0}
@@ -226,7 +226,7 @@ BlendTree:
   m_Name: Blend Tree
   m_Childs:
   - serializedVersion: 2
-    m_Motion: {fileID: -203655887218126122, guid: b0d28a0eb18492d4da70820cbc09c4e5, type: 3}
+    m_Motion: {fileID: -203655887218126122, guid: 4d3fa892d5c301e43b26137d08bbca1f, type: 3}
     m_Threshold: 0
     m_Position: {x: 0, y: 0}
     m_TimeScale: 1
@@ -234,7 +234,7 @@ BlendTree:
     m_DirectBlendParameter: Speed
     m_Mirror: 0
   - serializedVersion: 2
-    m_Motion: {fileID: -203655887218126122, guid: 0c698fa7bbdf22f4785788cc1f74b85f, type: 3}
+    m_Motion: {fileID: -203655887218126122, guid: d9061029f105f1c439dcceb58b13bfb7, type: 3}
     m_Threshold: 0.5
     m_Position: {x: 0, y: 0}
     m_TimeScale: 1
@@ -242,7 +242,7 @@ BlendTree:
     m_DirectBlendParameter: Speed
     m_Mirror: 0
   - serializedVersion: 2
-    m_Motion: {fileID: -203655887218126122, guid: 34cc644da3b01f24abb46bbb1324e2b2, type: 3}
+    m_Motion: {fileID: -203655887218126122, guid: 1ef4f9a6d88b6de408cd3bb3c0587d41, type: 3}
     m_Threshold: 1
     m_Position: {x: 0, y: 0}
     m_TimeScale: 1
@@ -357,7 +357,7 @@ BlendTree:
   m_Name: Blend Tree
   m_Childs:
   - serializedVersion: 2
-    m_Motion: {fileID: -203655887218126122, guid: b0d28a0eb18492d4da70820cbc09c4e5, type: 3}
+    m_Motion: {fileID: -203655887218126122, guid: 4d3fa892d5c301e43b26137d08bbca1f, type: 3}
     m_Threshold: 0
     m_Position: {x: 0, y: 0}
     m_TimeScale: 1
@@ -493,7 +493,7 @@ AnimatorStateMachine:
   m_AnyStatePosition: {x: 360, y: -120, z: 0}
   m_EntryPosition: {x: 600, y: -50, z: 0}
   m_ExitPosition: {x: 830, y: -120, z: 0}
-  m_ParentStateMachinePosition: {x: 580, y: -210, z: 0}
+  m_ParentStateMachinePosition: {x: 570, y: -210, z: 0}
   m_DefaultState: {fileID: 5424997659639591136}
 --- !u!1102 &-4970395590368869707
 AnimatorState:
@@ -503,7 +503,7 @@ AnimatorState:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: HeavyAttack1
-  m_Speed: 2
+  m_Speed: 1
   m_CycleOffset: 0
   m_Transitions:
   - {fileID: -2842795552830882325}
@@ -517,7 +517,7 @@ AnimatorState:
   m_MirrorParameterActive: 0
   m_CycleOffsetParameterActive: 0
   m_TimeParameterActive: 0
-  m_Motion: {fileID: -203655887218126122, guid: 20158998afb9a13438c3bdee83d154a9, type: 3}
+  m_Motion: {fileID: -203655887218126122, guid: f967a86cd3c810447876f582423b0907, type: 3}
   m_Tag: Attack
   m_SpeedParameter: 
   m_MirrorParameter: 
@@ -875,7 +875,7 @@ AnimatorStateTransition:
   m_Mute: 0
   m_IsExit: 0
   serializedVersion: 3
-  m_TransitionDuration: 0
+  m_TransitionDuration: 0.1
   m_TransitionOffset: 0
   m_ExitTime: 1
   m_HasExitTime: 1
@@ -1106,7 +1106,7 @@ BlendTree:
   m_Name: Forward
   m_Childs:
   - serializedVersion: 2
-    m_Motion: {fileID: -203655887218126122, guid: 0c698fa7bbdf22f4785788cc1f74b85f, type: 3}
+    m_Motion: {fileID: -203655887218126122, guid: d9061029f105f1c439dcceb58b13bfb7, type: 3}
     m_Threshold: 0.5
     m_Position: {x: 0, y: 0}
     m_TimeScale: 1
@@ -1114,7 +1114,7 @@ BlendTree:
     m_DirectBlendParameter: Speed
     m_Mirror: 0
   - serializedVersion: 2
-    m_Motion: {fileID: -203655887218126122, guid: 34cc644da3b01f24abb46bbb1324e2b2, type: 3}
+    m_Motion: {fileID: -203655887218126122, guid: 1ef4f9a6d88b6de408cd3bb3c0587d41, type: 3}
     m_Threshold: 1
     m_Position: {x: 0, y: 0}
     m_TimeScale: 1
@@ -1200,7 +1200,7 @@ AnimatorStateMachine:
   m_ChildStates:
   - serializedVersion: 1
     m_State: {fileID: -4970395590368869707}
-    m_Position: {x: 410, y: 60, z: 0}
+    m_Position: {x: 420, y: 60, z: 0}
   - serializedVersion: 1
     m_State: {fileID: -6930047909572094398}
     m_Position: {x: 430, y: 210, z: 0}

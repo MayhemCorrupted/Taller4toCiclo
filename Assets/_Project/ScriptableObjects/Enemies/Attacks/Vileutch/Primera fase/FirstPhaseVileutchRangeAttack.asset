@@ -15,7 +15,7 @@ MonoBehaviour:
   damage: 40
   knockback: 10
   indicatorPrefab: {fileID: 6503214459216356991, guid: a6ce3e4c25cea134a804eb8301915356, type: 3}
-  telegraphDuration: 3
+  telegraphDuration: 1.5
   trackTargetUntil: 1
   groundLayer:
     serializedVersion: 2
@@ -41,4 +41,6 @@ MonoBehaviour:
   lifetime: 10
   verticalOffset: 0.75
   forwardSpawnOffset: 0.6
+  targetIndicatorScale: {x: 1.5, y: 0.1, z: 1.5}
   trackTargetDuringTelegraph: 1
+  trackUntilProjectileSpawn: 1
