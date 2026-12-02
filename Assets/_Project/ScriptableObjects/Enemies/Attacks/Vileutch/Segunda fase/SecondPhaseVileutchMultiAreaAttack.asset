@@ -15,8 +15,8 @@ MonoBehaviour:
   damage: 15
   knockback: 0
   indicatorPrefab: {fileID: 4365853189634161206, guid: cdff517039b5f734c80bec8b54445e94, type: 3}
-  telegraphDuration: 1
-  trackTargetUntil: 0.85
+  telegraphDuration: 1.5
+  trackTargetUntil: 0.7
   groundLayer:
     serializedVersion: 2
     m_Bits: 1024
@@ -36,13 +36,13 @@ MonoBehaviour:
   armorState: 2
   armorActivationPercent: 0
   hyperarmorDamageMultiplier: 0.5
-  executionStyle: 1
+  executionStyle: 0
   areaOrigin: 1
-  patternType: 1
-  numberOfAreas: 4
-  areaRadius: 3
-  scatterRadius: 8
-  delayBetweenAreas: 0.2
+  patternType: 4
+  numberOfAreas: 5
+  areaRadius: 2.5
+  scatterRadius: 3
+  delayBetweenAreas: 1
   trackTarget: 1
-  waveCount: 4
-  delayBetweenWaves: 0.5
+  waveCount: 3
+  delayBetweenWaves: 1
