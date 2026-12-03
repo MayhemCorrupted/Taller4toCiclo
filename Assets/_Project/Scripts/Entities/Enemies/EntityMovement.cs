@@ -25,17 +25,26 @@ public class EntityMovement : MonoBehaviour
     [Min(0.5f)][SerializeField] private float _retreatSpeedMultiplier = 1.15f;
     [Min(1f)][SerializeField] private float _combatRotationSpeed = 14f;
 
+    [Header("Pathfinding y Evasión de Obstáculos")]
+    [Tooltip("Intervalo mínimo entre recálculos de destino en persecución para no interrumpir la evasión del NavMeshAgent.")]
+    [Min(0.02f)][SerializeField] private float _repathInterval = 0.12f;
+    [Tooltip("Distancia de detección frontal contra obstáculos físicos no horneados en el NavMesh.")]
+    [Min(0.3f)][SerializeField] private float _obstacleLookahead = 1.25f;
+    [Tooltip("Distancia lateral para esquivar un obstáculo al chocar.")]
+    [Min(0.5f)][SerializeField] private float _evasionStepDistance = 2.4f;
+    [Tooltip("Tiempo máximo que intenta avanzar antes de activar un rodeo lateral si se queda atascado.")]
+    [Min(0.1f)][SerializeField] private float _stuckDetectionTime = 0.35f;
+
     [Header("Reacción al Daño y Muerte")]
     [SerializeField] private float _stunDuration = 0.45f;
     [SerializeField] private float _knockbackForce = 12f;
     [SerializeField] private float _knockbackFriction = 10f;
     [SerializeField] private bool _disableCollidersOnDeath = true;
-
     private NavMeshAgent _navAgent;
     private Health _health;
     private Rigidbody _rb;
     private EntityData _entityData;
-
+    private NavMeshPath _reusablePath;
     private float _baseSpeed = 3.5f;
     private float _patrolWaitingTimer;
     private float _patrolTurnDelayTimer;
@@ -43,15 +52,23 @@ public class EntityMovement : MonoBehaviour
     private bool _hasPendingPatrolDestination;
     private bool _isWaiting;
     private Coroutine _stunCoroutine;
-
     private int _orbitDirection = 1;
     private float _orbitSwitchTimer;
+    private float _repathTimer;
+    private Vector3 _lastSetDestination;
+    private bool _hasActiveDestination;
+    private bool _isEvadingObstacle;
+    private Vector3 _evasionWaypoint;
+    private float _evasionTimer;
+    private float _stuckTimer;
+    private Vector3 _lastFramePosition;
     public bool IsKnockbackActive => _stunCoroutine != null;
     private void Awake()
     {
         _navAgent = GetComponent<NavMeshAgent>();
         _health = GetComponent<Health>();
         _rb = GetComponent<Rigidbody>();
+        _reusablePath = new NavMeshPath();
 
         if (_brain == null) TryGetComponent(out _brain);
         if (_combat == null) TryGetComponent(out _combat);
@@ -62,11 +79,13 @@ public class EntityMovement : MonoBehaviour
         _rb.constraints = RigidbodyConstraints.FreezeRotation;
 
         _navAgent.autoBraking = true;
+        _navAgent.autoRepath = true;
         _navAgent.updateRotation = false;
         _navAgent.obstacleAvoidanceType = ObstacleAvoidanceType.HighQualityObstacleAvoidance;
 
         _orbitDirection = Random.value > 0.5f ? 1 : -1;
         _orbitSwitchTimer = Random.Range(_orbitDirectionChangeInterval * 0.6f, _orbitDirectionChangeInterval * 1.4f);
+        _lastFramePosition = transform.position;
     }
     private void Start()
     {
@@ -97,6 +116,7 @@ public class EntityMovement : MonoBehaviour
         if (_combat != null && _combat.IsPerformingAttack)
         {
             StopAgentCompletely();
+            _lastFramePosition = transform.position;
             return;
         }
 
@@ -118,9 +138,15 @@ public class EntityMovement : MonoBehaviour
                 StopAgentCompletely();
                 break;
         }
+
+        _lastFramePosition = transform.position;
     }
     private void StopAgentCompletely()
     {
+        _hasActiveDestination = false;
+        _isEvadingObstacle = false;
+        _stuckTimer = 0f;
+
         if (!_navAgent.enabled) return;
         _navAgent.isStopped = true;
         _navAgent.velocity = Vector3.zero;
@@ -131,14 +157,31 @@ public class EntityMovement : MonoBehaviour
         Vector3 euler = transform.eulerAngles;
         transform.rotation = Quaternion.Euler(0f, euler.y, 0f);
     }
+    private void SetAgentDestinationSmoothly(Vector3 destination, bool forceImmediate = false)
+    {
+        if (!_navAgent.enabled) return;
+
+        _navAgent.isStopped = false;
+
+        bool movedSignificantly = !_hasActiveDestination ||
+                                  (_lastSetDestination - destination).sqrMagnitude > 0.12f;
+
+        if (forceImmediate || _repathTimer <= 0f || movedSignificantly || !_navAgent.hasPath)
+        {
+            _navAgent.SetDestination(destination);
+            _lastSetDestination = destination;
+            _hasActiveDestination = true;
+            _repathTimer = _repathInterval;
+        }
+    }
     private void SetRandomPatrolPoint()
     {
-        for (int attempt = 0; attempt < 6; attempt++)
+        for (int attempt = 0; attempt < 8; attempt++)
         {
             Vector2 randomCircle = Random.insideUnitCircle * _patrolRadius;
             Vector3 candidate = transform.position + new Vector3(randomCircle.x, 0f, randomCircle.y);
 
-            if (TryGetValidNavMeshPoint(candidate, 2.5f, out Vector3 validPoint))
+            if (TryGetDirectNavMeshPoint(candidate, 2.5f, out Vector3 validPoint))
             {
                 _pendingPatrolDestination = validPoint;
                 _hasPendingPatrolDestination = true;
@@ -150,6 +193,10 @@ public class EntityMovement : MonoBehaviour
     }
     private void HandleStateChanged(EnemyState newState)
     {
+        _isEvadingObstacle = false;
+        _stuckTimer = 0f;
+        _hasActiveDestination = false;
+
         if (newState == EnemyState.Death)
         {
             if (_stunCoroutine != null)
@@ -229,6 +276,7 @@ public class EntityMovement : MonoBehaviour
         {
             _hasPendingPatrolDestination = false;
             _navAgent.isStopped = false;
+            _repathTimer = 0f;
             _orbitDirection = Random.value > 0.5f ? 1 : -1;
             _orbitSwitchTimer = Random.Range(_orbitDirectionChangeInterval * 0.6f, _orbitDirectionChangeInterval * 1.4f);
         }
@@ -303,6 +351,17 @@ public class EntityMovement : MonoBehaviour
     {
         if (_combat == null || _combat.TargetTransform == null || _brain == null) return;
 
+        _repathTimer -= Time.deltaTime;
+
+        if (UpdateActiveObstacleEvasion())
+        {
+            Vector3 evadeMoveDir = _navAgent.desiredVelocity.sqrMagnitude > 0.05f
+                ? _navAgent.desiredVelocity
+                : (_evasionWaypoint - transform.position);
+            RotateSmoothly(evadeMoveDir, _combatRotationSpeed);
+            return;
+        }
+
         Vector3 targetPos = _combat.TargetLocation;
         Vector3 toSelf = transform.position - targetPos;
         toSelf.y = 0f;
@@ -311,6 +370,7 @@ public class EntityMovement : MonoBehaviour
 
         float personalSpace = _brain.PersonalSpaceRadius;
         float desiredHoldRadius = _combat.GetDesiredCombatHoldRadius();
+        bool isClosingDistance = currentDist > desiredHoldRadius + 1.25f;
 
         if (currentDist < personalSpace)
         {
@@ -324,10 +384,9 @@ public class EntityMovement : MonoBehaviour
                 retreatGoal = transform.position + sideEscape * 2.5f;
             }
 
-            if (TryGetValidNavMeshPoint(retreatGoal, 2.5f, out Vector3 safeRetreat))
+            if (TryGetReachableNavMeshPoint(retreatGoal, 3.0f, out Vector3 safeRetreat))
             {
-                _navAgent.isStopped = false;
-                _navAgent.SetDestination(safeRetreat);
+                SetAgentDestinationSmoothly(safeRetreat);
             }
         }
         else
@@ -337,7 +396,7 @@ public class EntityMovement : MonoBehaviour
                 ? EntityDirector.Instance.GetTacticalPosition(_combat, _combat.TargetTransform, _combat.TargetVelocity)
                 : targetPos + radialDir * desiredHoldRadius;
 
-            if (_enableOrbitalMovement && _combat.CombatArchetype != EnemyCombatArchetype.Ranged)
+            if (!isClosingDistance && _enableOrbitalMovement && _combat.CombatArchetype != EnemyCombatArchetype.Ranged)
             {
                 _orbitSwitchTimer -= Time.deltaTime;
                 if (_orbitSwitchTimer <= 0f)
@@ -358,19 +417,146 @@ public class EntityMovement : MonoBehaviour
             if (EntityDirector.Instance != null)
                 tacticalGoal += EntityDirector.Instance.GetSeparationVector(_combat);
 
-            if (TryGetValidNavMeshPoint(tacticalGoal, 2.5f, out Vector3 validDest))
+            if (TryGetReachableNavMeshPoint(tacticalGoal, 3.5f, out Vector3 validDest))
             {
-                _navAgent.isStopped = false;
-                _navAgent.SetDestination(validDest);
+                SetAgentDestinationSmoothly(validDest);
             }
-            else if (TryGetValidNavMeshPoint(targetPos + radialDir * desiredHoldRadius, 2.5f, out Vector3 fallbackDest))
+            else if (TryGetReachableNavMeshPoint(targetPos + radialDir * desiredHoldRadius, 4.0f, out Vector3 fallbackDest))
             {
-                _navAgent.isStopped = false;
-                _navAgent.SetDestination(fallbackDest);
+                SetAgentDestinationSmoothly(fallbackDest);
+            }
+            else if (NavMesh.SamplePosition(targetPos, out NavMeshHit directTargetHit, 5.0f, NavMesh.AllAreas))
+            {
+                SetAgentDestinationSmoothly(directTargetHit.position);
             }
         }
 
-        RotateSmoothly(targetPos - transform.position, _combatRotationSpeed);
+        CheckForPhysicalObstacleOrStuck();
+
+        if (isClosingDistance && _navAgent.desiredVelocity.sqrMagnitude > 0.15f)
+        {
+            RotateSmoothly(_navAgent.desiredVelocity, _combatRotationSpeed);
+        }
+        else
+        {
+            RotateSmoothly(targetPos - transform.position, _combatRotationSpeed);
+        }
+    }
+    private bool UpdateActiveObstacleEvasion()
+    {
+        if (!_isEvadingObstacle) return false;
+
+        _evasionTimer -= Time.deltaTime;
+        float distToWaypoint = Vector3.Distance(
+            new Vector3(transform.position.x, 0f, transform.position.z),
+            new Vector3(_evasionWaypoint.x, 0f, _evasionWaypoint.z)
+        );
+
+        if (_evasionTimer <= 0f || distToWaypoint <= Mathf.Max(_navAgent.stoppingDistance, 0.45f))
+        {
+            _isEvadingObstacle = false;
+            _repathTimer = 0f;
+            return false;
+        }
+
+        SetAgentDestinationSmoothly(_evasionWaypoint);
+        return true;
+    }
+    private void CheckForPhysicalObstacleOrStuck()
+    {
+        if (!_navAgent.enabled || _navAgent.isStopped || !_navAgent.hasPath)
+        {
+            _stuckTimer = 0f;
+            return;
+        }
+
+        Vector3 desiredVel = _navAgent.desiredVelocity;
+        desiredVel.y = 0f;
+
+        if (desiredVel.sqrMagnitude < 0.25f)
+        {
+            _stuckTimer = 0f;
+            return;
+        }
+
+        Vector3 forwardMoveDir = desiredVel.normalized;
+        Vector3 castOrigin = transform.position + Vector3.up * 0.6f;
+        float castRadius = Mathf.Max(0.2f, _navAgent.radius * 0.85f);
+
+        bool blockedAhead = Physics.SphereCast(
+            castOrigin,
+            castRadius,
+            forwardMoveDir,
+            out _,
+            _obstacleLookahead,
+            _wallLayer,
+            QueryTriggerInteraction.Ignore
+        );
+
+        float actualMoveDist = Vector3.Distance(
+            new Vector3(transform.position.x, 0f, transform.position.z),
+            new Vector3(_lastFramePosition.x, 0f, _lastFramePosition.z)
+        );
+        float actualSpeed = Time.deltaTime > 0f ? (actualMoveDist / Time.deltaTime) : 0f;
+
+        if (actualSpeed < _baseSpeed * 0.15f)
+        {
+            _stuckTimer += Time.deltaTime;
+        }
+        else
+        {
+            _stuckTimer = Mathf.Max(0f, _stuckTimer - Time.deltaTime * 2f);
+        }
+
+        if (blockedAhead || _stuckTimer >= _stuckDetectionTime)
+        {
+            if (TryFindLateralEvasionPoint(forwardMoveDir, out Vector3 evasionPoint))
+            {
+                _evasionWaypoint = evasionPoint;
+                _isEvadingObstacle = true;
+                _evasionTimer = 0.65f;
+                _stuckTimer = 0f;
+                _orbitDirection *= -1;
+                SetAgentDestinationSmoothly(_evasionWaypoint, forceImmediate: true);
+            }
+        }
+    }
+    private bool TryFindLateralEvasionPoint(Vector3 blockedForwardDir, out Vector3 evasionPoint)
+    {
+        evasionPoint = transform.position;
+        float[] candidateAngles =
+        {
+            _orbitDirection * 70f,
+            -_orbitDirection * 70f,
+            _orbitDirection * 105f,
+            -_orbitDirection * 105f
+        };
+
+        Vector3 castOrigin = transform.position + Vector3.up * 0.6f;
+        float castRadius = Mathf.Max(0.2f, _navAgent.radius * 0.75f);
+
+        for (int i = 0; i < candidateAngles.Length; i++)
+        {
+            Vector3 sideDir = (Quaternion.Euler(0f, candidateAngles[i], 0f) * blockedForwardDir).normalized;
+            Vector3 rawCandidate = transform.position + sideDir * _evasionStepDistance;
+
+            if (!NavMesh.SamplePosition(rawCandidate, out NavMeshHit navHit, 1.8f, NavMesh.AllAreas))
+                continue;
+
+            Vector3 toHit = navHit.position - transform.position;
+            toHit.y = 0f;
+            float dist = toHit.magnitude;
+
+            if (dist < 0.5f) continue;
+
+            if (!Physics.SphereCast(castOrigin, castRadius, toHit / dist, out _, dist, _wallLayer, QueryTriggerInteraction.Ignore))
+            {
+                evasionPoint = navHit.position;
+                return true;
+            }
+        }
+
+        return false;
     }
     private void RotateSmoothly(Vector3 flatDirection, float speed)
     {
@@ -381,7 +567,26 @@ public class EntityMovement : MonoBehaviour
             transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, Time.deltaTime * speed);
         }
     }
-    private bool TryGetValidNavMeshPoint(Vector3 desiredPoint, float searchRadius, out Vector3 resultPoint)
+    private bool TryGetReachableNavMeshPoint(Vector3 desiredPoint, float searchRadius, out Vector3 resultPoint)
+    {
+        resultPoint = transform.position;
+
+        if (!NavMesh.SamplePosition(desiredPoint, out NavMeshHit hit, searchRadius, NavMesh.AllAreas))
+            return false;
+
+        if (_navAgent.enabled && _navAgent.isOnNavMesh)
+        {
+            if (!NavMesh.CalculatePath(transform.position, hit.position, NavMesh.AllAreas, _reusablePath))
+                return false;
+
+            if (_reusablePath.status == NavMeshPathStatus.PathInvalid)
+                return false;
+        }
+
+        resultPoint = hit.position;
+        return true;
+    }
+    private bool TryGetDirectNavMeshPoint(Vector3 desiredPoint, float searchRadius, out Vector3 resultPoint)
     {
         resultPoint = transform.position;
 
@@ -402,7 +607,6 @@ public class EntityMovement : MonoBehaviour
         resultPoint = hit.position;
         return true;
     }
-
     private void HandleHurtTriggered()
     {
         if (_brain == null || _brain.CurrentState == EnemyState.Death || _brain.CurrentState == EnemyState.Agonizing)
@@ -411,7 +615,6 @@ public class EntityMovement : MonoBehaviour
         if (_stunCoroutine != null) StopCoroutine(_stunCoroutine);
         _stunCoroutine = StartCoroutine(StunAndKnockbackRoutine());
     }
-
     private IEnumerator StunAndKnockbackRoutine()
     {
         _navAgent.enabled = false;

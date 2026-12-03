@@ -51,13 +51,13 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _DissolveAmount: 0.18
-    - _NoiseScale: 6
+    - _DissolveAmount: 0.01
+    - _NoiseScale: 150
     - _QueueControl: 0
     - _QueueOffset: 0
     m_Colors:
-    - _CoreColor: {r: 0.2, g: 0, b: 0, a: 1}
-    - _EdgeColor: {r: 1, g: 0, b: 0, a: 1}
+    - _CoreColor: {r: 0.025, g: 0, b: 0, a: 1}
+    - _EdgeColor: {r: 0.25, g: 0, b: 0, a: 1}
     - _ScrollSpeed: {r: 0, g: -2.8, b: 0, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

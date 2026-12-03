@@ -4,9 +4,10 @@ using UnityEngine.InputSystem;
 
 public class DialogueManager : MonoBehaviour
 {
+    public static DialogueManager Instance { get; private set; }
     public event Action<string> OnDialogueEventTriggered;
     public event Action OnDialogueEnded;
-
+    public bool IsDialogueActive => _isDialogueActive;
     private DialogueUI _dialogueUI;
     private PlayerInputs _playerInputs;
     private DialogueSequence _currentSequence;
@@ -16,10 +17,25 @@ public class DialogueManager : MonoBehaviour
     private bool _isTransitioning = false;
     private string _pendingUIID = null;
     private float _customCloseFadeDuration = -1f;
+    private Transform _pendingCameraTarget = null;
+    private Vector3 _pendingCameraOffset = Vector3.zero;
+    private bool _hasActiveDialogueCameraTarget = false;
     private void Awake()
     {
+        if (Instance != null && Instance != this)
+        {
+            Destroy(gameObject);
+            return;
+        }
+        Instance = this;
+
         _playerInputs = FindAnyObjectByType<PlayerInputs>();
         _dialogueUI = FindAnyObjectByType<DialogueUI>();
+    }
+    private void OnDestroy()
+    {
+        if (Instance == this)
+            Instance = null;
     }
     private void OnEnable()
     {
@@ -29,6 +45,7 @@ public class DialogueManager : MonoBehaviour
     {
         if (_playerInputs != null) _playerInputs.OnInteract -= AdvanceDialogue;
     }
+
     private void Update()
     {
         if (_playerInputs != null || !_isDialogueActive || _isWaitingForChoice || _isTransitioning)
@@ -66,6 +83,34 @@ public class DialogueManager : MonoBehaviour
     {
         _pendingUIID = uiID;
     }
+
+    /// <summary>
+    /// Permite asignar el Transform al que enfocará la cámara desde un UnityEvent (ej. TriggerEvents)
+    /// justo antes de llamar a StartDialogue(DialogueSequence).
+    /// </summary>
+    public void SetPendingCameraTarget(Transform target)
+    {
+        _pendingCameraTarget = target;
+    }
+    /// <summary>
+    /// Offset opcional en mundo para el objetivo de cámara pendiente.
+    /// </summary>
+    public void SetPendingCameraOffset(Vector3 worldOffset)
+    {
+        _pendingCameraOffset = worldOffset;
+    }
+
+    /// <summary>
+    /// Marca que un evento interno del diálogo (como DialogueSceneEventHandler) fijó la cámara,
+    /// asegurando que se restaure al jugador al finalizar el diálogo.
+    /// </summary>
+    public void NotifyExternalCameraFocus()
+    {
+        if (_isDialogueActive)
+        {
+            _hasActiveDialogueCameraTarget = true;
+        }
+    }
     /// <summary>
     /// Define una duración personalizada para el fade de cierre del diálogo actual (en segundos).
     /// Se restablece automáticamente al cerrarse el diálogo.
@@ -76,24 +121,11 @@ public class DialogueManager : MonoBehaviour
     }
     public void StartDialogue(DialogueSequence sequence)
     {
-        if (!CanStartDialogue(sequence)) return;
-
-        string targetUI = !string.IsNullOrWhiteSpace(_pendingUIID)
-            ? _pendingUIID
-            : sequence.id;
-
-        _pendingUIID = null;
-
-        if (!string.IsNullOrWhiteSpace(targetUI))
-        {
-            _dialogueUI.UseCustomUI(targetUI);
-        }
-        else
-        {
-            _dialogueUI.UseDefaultUI();
-        }
-
-        BeginDialogueInternal(sequence);
+        StartDialogueInternal(sequence, resolveUIFromPending: true, explicitUIID: null, useCustomPreset: false, default, null, Vector3.zero);
+    }
+    public void StartDialogue(DialogueSequence sequence, Transform cameraTarget, Vector3 cameraOffset = default)
+    {
+        StartDialogueInternal(sequence, resolveUIFromPending: true, explicitUIID: null, useCustomPreset: false, default, cameraTarget, cameraOffset);
     }
     public void StartCustomDialogue(DialogueSequence sequence)
     {
@@ -106,23 +138,57 @@ public class DialogueManager : MonoBehaviour
         else
             _dialogueUI.UseCustomUI(0);
 
-        BeginDialogueInternal(sequence);
+        BeginDialogueInternal(sequence, null, Vector3.zero);
     }
     public void StartDialogue(DialogueSequence sequence, string uiID)
     {
-        if (!CanStartDialogue(sequence)) return;
-
-        _pendingUIID = null;
-        _dialogueUI.UseCustomUI(uiID);
-        BeginDialogueInternal(sequence);
+        StartDialogueInternal(sequence, resolveUIFromPending: false, explicitUIID: uiID, useCustomPreset: false, default, null, Vector3.zero);
+    }
+    public void StartDialogue(DialogueSequence sequence, string uiID, Transform cameraTarget, Vector3 cameraOffset = default)
+    {
+        StartDialogueInternal(sequence, resolveUIFromPending: false, explicitUIID: uiID, useCustomPreset: false, default, cameraTarget, cameraOffset);
     }
     public void StartDialogue(DialogueSequence sequence, DialogueUIPreset customUI)
     {
+        StartDialogueInternal(sequence, resolveUIFromPending: false, explicitUIID: null, useCustomPreset: true, customUI, null, Vector3.zero);
+    }
+    public void StartDialogue(DialogueSequence sequence, DialogueUIPreset customUI, Transform cameraTarget, Vector3 cameraOffset = default)
+    {
+        StartDialogueInternal(sequence, resolveUIFromPending: false, explicitUIID: null, useCustomPreset: true, customUI, cameraTarget, cameraOffset);
+    }
+    private void StartDialogueInternal(
+        DialogueSequence sequence,
+        bool resolveUIFromPending,
+        string explicitUIID,
+        bool useCustomPreset,
+        DialogueUIPreset customPreset,
+        Transform cameraTarget,
+        Vector3 cameraOffset)
+    {
         if (!CanStartDialogue(sequence)) return;
 
-        _pendingUIID = null;
-        _dialogueUI.UseCustomUI(customUI);
-        BeginDialogueInternal(sequence);
+        if (useCustomPreset)
+        {
+            _pendingUIID = null;
+            _dialogueUI.UseCustomUI(customPreset);
+        }
+        else if (resolveUIFromPending)
+        {
+            string targetUI = !string.IsNullOrWhiteSpace(_pendingUIID) ? _pendingUIID : sequence.id;
+            _pendingUIID = null;
+
+            if (!string.IsNullOrWhiteSpace(targetUI))
+                _dialogueUI.UseCustomUI(targetUI);
+            else
+                _dialogueUI.UseDefaultUI();
+        }
+        else
+        {
+            _pendingUIID = null;
+            _dialogueUI.UseCustomUI(explicitUIID);
+        }
+
+        BeginDialogueInternal(sequence, cameraTarget, cameraOffset);
     }
     private bool CanStartDialogue(DialogueSequence sequence)
     {
@@ -132,8 +198,16 @@ public class DialogueManager : MonoBehaviour
                !_isDialogueActive &&
                !_isTransitioning;
     }
-    private void BeginDialogueInternal(DialogueSequence sequence)
+    private void BeginDialogueInternal(DialogueSequence sequence, Transform cameraTarget, Vector3 cameraOffset)
     {
+        Transform finalCamTarget = cameraTarget != null ? cameraTarget : _pendingCameraTarget;
+        Vector3 finalCamOffset = cameraTarget != null ? cameraOffset : _pendingCameraOffset;
+
+        _pendingCameraTarget = null;
+        _pendingCameraOffset = Vector3.zero;
+
+        ApplyDialogueCameraFocus(finalCamTarget, finalCamOffset);
+
         if (UIManager.Instance != null)
         {
             UIManager.Instance.SetDialogueOptionsVisible(false);
@@ -155,8 +229,31 @@ public class DialogueManager : MonoBehaviour
             if (_isDialogueActive && _currentSequence != null)
             {
                 _dialogueUI.StartTyping();
+                TriggerLineStartEvent(_currentLineIndex);
             }
         });
+    }
+    private void ApplyDialogueCameraFocus(Transform target, Vector3 offset)
+    {
+        if (target != null && IsometricCameraManager.Instance != null)
+        {
+            IsometricCameraManager.Instance.SetTemporaryTrackingTarget(target, duration: 0f, worldOffset: offset);
+            _hasActiveDialogueCameraTarget = true;
+        }
+        else if (_hasActiveDialogueCameraTarget)
+        {
+            ReleaseDialogueCameraFocus();
+        }
+    }
+    private void ReleaseDialogueCameraFocus()
+    {
+        if (!_hasActiveDialogueCameraTarget) return;
+
+        _hasActiveDialogueCameraTarget = false;
+        if (IsometricCameraManager.Instance != null)
+        {
+            IsometricCameraManager.Instance.ClearTemporaryTrackingTarget();
+        }
     }
     private void LoadSequence(DialogueSequence sequence)
     {
@@ -202,6 +299,7 @@ public class DialogueManager : MonoBehaviour
         if (_currentLineIndex < _currentSequence.Lines.Length)
         {
             _dialogueUI.ShowLine(_currentSequence.Lines[_currentLineIndex]);
+            TriggerLineStartEvent(_currentLineIndex);
         }
         else
         {
@@ -246,10 +344,22 @@ public class DialogueManager : MonoBehaviour
 
             LoadSequence(nextSequence);
             _dialogueUI.ShowLine(_currentSequence.Lines[_currentLineIndex]);
+            TriggerLineStartEvent(_currentLineIndex);
         }
         else
         {
             EndDialogue();
+        }
+    }
+    private void TriggerLineStartEvent(int lineIndex)
+    {
+        if (_currentSequence == null || _currentSequence.Lines == null) return;
+        if (lineIndex < 0 || lineIndex >= _currentSequence.Lines.Length) return;
+
+        string startEvent = _currentSequence.Lines[lineIndex].LineStartEventID;
+        if (!string.IsNullOrEmpty(startEvent))
+        {
+            OnDialogueEventTriggered?.Invoke(startEvent);
         }
     }
     private void EndDialogue()
@@ -275,6 +385,8 @@ public class DialogueManager : MonoBehaviour
         }
 
         if (_isDialogueActive) return;
+
+        ReleaseDialogueCameraFocus();
 
         _dialogueUI.CloseUI(() =>
         {

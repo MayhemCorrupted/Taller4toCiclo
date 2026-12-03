@@ -3,12 +3,14 @@ using System.Collections;
 using Unity.Cinemachine;
 using UnityEngine;
 using UnityEngine.InputSystem;
+
 public enum IsometricCameraState
 {
     Exploration,
     LockOn,
     Override
 }
+
 [DefaultExecutionOrder(-50)]
 public class IsometricCameraManager : MonoBehaviour
 {
@@ -63,6 +65,17 @@ public class IsometricCameraManager : MonoBehaviour
     [Min(0f)][SerializeField] private float _maxLockOnOffset = 4.5f;
     [Min(0.01f)][SerializeField] private float _lockOnOffsetSmoothTime = 0.22f;
 
+    [Header("Transición de Target (LeanTween Ease)")]
+    [Min(0f)][SerializeField] private float _defaultTargetTransitionDuration = 0.65f;
+    [SerializeField] private LeanTweenType _targetEnterEase = LeanTweenType.easeInOutCubic;
+    [SerializeField] private LeanTweenType _targetExitEase = LeanTweenType.easeInOutCubic;
+
+    [Header("Confiner de Habitación (CinemachineConfiner3D)")]
+    [SerializeField] private CinemachineConfiner3D _confiner3D;
+    [Tooltip("Volumen inicial opcional para confinar la cámara al cargar la escena.")]
+    [SerializeField] private Collider _initialBoundingVolume;
+    [Min(0f)][SerializeField] private float _defaultConfinerSlowingDistance = 1.5f;
+
     [Header("Tamaño Ortográfico (Zoom)")]
     [Min(0.01f)][SerializeField] private float _defaultOrthoSmoothTime = 0.4f;
     [SerializeField] private float _minOrthoSize = 3f;
@@ -77,6 +90,7 @@ public class IsometricCameraManager : MonoBehaviour
     public float TargetYaw => _targetYaw;
     public float CurrentOrthographicSize => _currentOrthoSize;
     public Transform ActiveTrackingTarget => _overrideTrackingTarget != null ? _overrideTrackingTarget : _playerTarget;
+    public Collider ActiveConfinerVolume => _confiner3D != null ? _confiner3D.BoundingVolume : null;
 
     private CinemachinePositionComposer _positionComposer;
     private CinemachineFollow _followComponent;
@@ -105,11 +119,14 @@ public class IsometricCameraManager : MonoBehaviour
 
     private Vector3 _defaultDamping = new(0.5f, 0.5f, 0.5f);
     private Coroutine _tempDampingCoroutine;
-
     private Transform _overrideTrackingTarget;
     private Vector3 _overrideTargetOffset;
     private bool _hasTargetLinkedDamping;
     private Coroutine _tempTargetCoroutine;
+    private int _targetTweenId = -1;
+    private bool _isTransitioningTarget = false;
+    private float _targetTransitionAlpha = 1f;
+    private Vector3 _transitionStartProxyPos;
     private void Awake()
     {
         if (Instance != null && Instance != this)
@@ -139,6 +156,8 @@ public class IsometricCameraManager : MonoBehaviour
     }
     private void OnDestroy()
     {
+        CancelProxyEaseTransition();
+
         if (_followProxy != null)
             Destroy(_followProxy.gameObject);
 
@@ -154,6 +173,14 @@ public class IsometricCameraManager : MonoBehaviour
         {
             _positionComposer = _cinemachineCamera.GetComponent<CinemachinePositionComposer>();
             _followComponent = _cinemachineCamera.GetComponent<CinemachineFollow>();
+
+            if (_confiner3D == null)
+                _confiner3D = _cinemachineCamera.GetComponent<CinemachineConfiner3D>();
+        }
+
+        if (_initialBoundingVolume != null)
+        {
+            SetConfinerBoundingVolume(_initialBoundingVolume, _defaultConfinerSlowingDistance);
         }
 
         if (_playerTarget == null)
@@ -259,14 +286,24 @@ public class IsometricCameraManager : MonoBehaviour
 
         if (CurrentState == IsometricCameraState.Override && _overrideTrackingTarget != null)
         {
-            _currentWorldOffset = Vector3.SmoothDamp(
-                _currentWorldOffset,
-                _overrideTargetOffset,
-                ref _offsetVelocity,
-                _lockOnOffsetSmoothTime
-            );
+            Vector3 desiredOverridePos = _overrideTrackingTarget.position + _overrideTargetOffset;
 
-            _followProxy.position = _overrideTrackingTarget.position + _currentWorldOffset;
+            if (_isTransitioningTarget)
+            {
+                _followProxy.position = Vector3.LerpUnclamped(_transitionStartProxyPos, desiredOverridePos, _targetTransitionAlpha);
+            }
+            else
+            {
+                _currentWorldOffset = Vector3.SmoothDamp(
+                    _currentWorldOffset,
+                    _overrideTargetOffset,
+                    ref _offsetVelocity,
+                    _lockOnOffsetSmoothTime
+                );
+
+                _followProxy.position = _overrideTrackingTarget.position + _currentWorldOffset;
+            }
+
             _hasLastPlayerPosition = false;
             return;
         }
@@ -278,6 +315,7 @@ public class IsometricCameraManager : MonoBehaviour
             Vector3 playerDelta = _playerTarget.position - _lastPlayerPosition;
             if (playerDelta.sqrMagnitude >= _warpDistanceThreshold * _warpDistanceThreshold)
             {
+                CancelProxyEaseTransition();
                 _currentWorldOffset = Vector3.zero;
                 _offsetVelocity = Vector3.zero;
                 _followProxy.position = _playerTarget.position + _basePivotOffset;
@@ -307,7 +345,16 @@ public class IsometricCameraManager : MonoBehaviour
             smoothTime
         );
 
-        _followProxy.position = _playerTarget.position + _basePivotOffset + _currentWorldOffset;
+        Vector3 desiredPlayerPos = _playerTarget.position + _basePivotOffset + _currentWorldOffset;
+
+        if (_isTransitioningTarget)
+        {
+            _followProxy.position = Vector3.LerpUnclamped(_transitionStartProxyPos, desiredPlayerPos, _targetTransitionAlpha);
+        }
+        else
+        {
+            _followProxy.position = desiredPlayerPos;
+        }
     }
     private Vector3 CalculatePlayerLookOffset()
     {
@@ -469,6 +516,32 @@ public class IsometricCameraManager : MonoBehaviour
         SetOrthographicSize(_initialOrthoSize, customSmoothTime);
     }
     #endregion
+    #region Confiner 3D de Habitación
+    public void SetConfinerBoundingVolume(Collider boundingVolume, float slowingDistance = -1f)
+    {
+        if (_confiner3D == null && _cinemachineCamera != null)
+        {
+            _confiner3D = _cinemachineCamera.GetComponent<CinemachineConfiner3D>();
+        }
+
+        if (_confiner3D == null)
+        {
+            Debug.LogWarning("[IsometricCameraManager] No se encontró CinemachineConfiner3D en la CinemachineCamera.");
+            return;
+        }
+
+        _confiner3D.BoundingVolume = boundingVolume;
+        _confiner3D.SlowingDistance = slowingDistance >= 0f ? slowingDistance : _defaultConfinerSlowingDistance;
+        _confiner3D.enabled = (boundingVolume != null);
+    }
+    public void ClearConfinerBoundingVolume()
+    {
+        if (_confiner3D == null) return;
+
+        _confiner3D.BoundingVolume = null;
+        _confiner3D.enabled = false;
+    }
+    #endregion
     #region Damping Temporal
     public void SetTemporaryDamping(Vector3 temporaryDamping, float duration = 0f)
     {
@@ -513,12 +586,19 @@ public class IsometricCameraManager : MonoBehaviour
         ApplyDampingInternal(_defaultDamping);
     }
     #endregion
-    #region Tracking Target Temporal
-    public void SetTemporaryTrackingTarget(Transform newTarget, float duration = 0f, Vector3 worldOffset = default, bool useCustomDamping = false, Vector3 customDamping = default)
+    #region Tracking Target Temporal con Ease (LeanTween)
+    public void SetTemporaryTrackingTarget(
+        Transform newTarget,
+        float duration = 0f,
+        Vector3 worldOffset = default,
+        bool useCustomDamping = false,
+        Vector3 customDamping = default,
+        float customTransitionDuration = -1f,
+        LeanTweenType? customEase = null)
     {
         if (newTarget == null)
         {
-            ClearTemporaryTrackingTarget();
+            ClearTemporaryTrackingTarget(customTransitionDuration, customEase);
             return;
         }
 
@@ -530,6 +610,7 @@ public class IsometricCameraManager : MonoBehaviour
 
         _overrideTrackingTarget = newTarget;
         _overrideTargetOffset = worldOffset;
+        _currentWorldOffset = worldOffset;
         _offsetVelocity = Vector3.zero;
 
         if (useCustomDamping)
@@ -538,14 +619,18 @@ public class IsometricCameraManager : MonoBehaviour
             SetTemporaryDamping(customDamping, 0f);
         }
 
+        float transitionTime = customTransitionDuration >= 0f ? customTransitionDuration : _defaultTargetTransitionDuration;
+        LeanTweenType easeToUse = customEase ?? _targetEnterEase;
+        StartProxyEaseTransition(transitionTime, easeToUse);
+
         EvaluateCameraState();
 
         if (duration > 0f)
         {
-            _tempTargetCoroutine = StartCoroutine(ClearTemporaryTargetAfterDelay(duration));
+            _tempTargetCoroutine = StartCoroutine(ClearTemporaryTargetAfterDelay(duration, customTransitionDuration, customEase));
         }
     }
-    public void ClearTemporaryTrackingTarget()
+    public void ClearTemporaryTrackingTarget(float customTransitionDuration = -1f, LeanTweenType? customEase = null)
     {
         if (_tempTargetCoroutine != null)
         {
@@ -555,6 +640,7 @@ public class IsometricCameraManager : MonoBehaviour
 
         _overrideTrackingTarget = null;
         _overrideTargetOffset = Vector3.zero;
+        _currentWorldOffset = Vector3.zero;
         _offsetVelocity = Vector3.zero;
 
         if (_hasTargetLinkedDamping)
@@ -563,14 +649,57 @@ public class IsometricCameraManager : MonoBehaviour
             ResetDamping();
         }
 
+        float transitionTime = customTransitionDuration >= 0f ? customTransitionDuration : _defaultTargetTransitionDuration;
+        LeanTweenType easeToUse = customEase ?? _targetExitEase;
+        StartProxyEaseTransition(transitionTime, easeToUse);
+
         EvaluateCameraState();
     }
-    private IEnumerator ClearTemporaryTargetAfterDelay(float duration)
+    private void StartProxyEaseTransition(float duration, LeanTweenType easeType)
+    {
+        CancelProxyEaseTransition();
+
+        if (_followProxy == null || duration <= 0f)
+        {
+            _isTransitioningTarget = false;
+            _targetTransitionAlpha = 1f;
+            return;
+        }
+
+        _transitionStartProxyPos = _followProxy.position;
+        _isTransitioningTarget = true;
+        _targetTransitionAlpha = 0f;
+
+        _targetTweenId = LeanTween.value(gameObject, 0f, 1f, duration)
+            .setEase(easeType)
+            .setIgnoreTimeScale(true)
+            .setOnUpdate((float alpha) =>
+            {
+                _targetTransitionAlpha = alpha;
+            })
+            .setOnComplete(() =>
+            {
+                _targetTransitionAlpha = 1f;
+                _isTransitioningTarget = false;
+                _targetTweenId = -1;
+            })
+            .id;
+    }
+    private void CancelProxyEaseTransition()
+    {
+        if (_targetTweenId != -1)
+        {
+            LeanTween.cancel(_targetTweenId);
+            _targetTweenId = -1;
+        }
+        _isTransitioningTarget = false;
+        _targetTransitionAlpha = 1f;
+    }
+    private IEnumerator ClearTemporaryTargetAfterDelay(float duration, float customTransitionDuration, LeanTweenType? customEase)
     {
         yield return new WaitForSeconds(duration);
         _tempTargetCoroutine = null;
-        ClearTemporaryTrackingTarget();
+        ClearTemporaryTrackingTarget(customTransitionDuration, customEase);
     }
-
     #endregion
 }

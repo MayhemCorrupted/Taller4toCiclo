@@ -28,6 +28,10 @@ public class DialogueBranch
     [Header("Opcional")]
     [Tooltip("Deja vacío para usar la interfaz por defecto.")]
     public string customUIID;
+
+    [Tooltip("Transform específico para enfocar la cámara en esta rama (si se deja vacío, usa el Default Camera Target).")]
+    public Transform cameraTarget;
+    public Vector3 cameraOffset;
 }
 public class DialogueInteraction : MonoBehaviour, IInteractable
 {
@@ -35,7 +39,10 @@ public class DialogueInteraction : MonoBehaviour, IInteractable
     {
         public DialogueSequence Sequence;
         public string OverrideUIID;
+        public Transform CameraTarget;
+        public Vector3 CameraOffset;
     }
+
     [Header("Prompt de Interacción")]
     [SerializeField] private bool _showInteractionPrompt = true;
     [Tooltip("Texto localizado con '{key}' (Ej: '[{key}] Hablar').")]
@@ -47,6 +54,11 @@ public class DialogueInteraction : MonoBehaviour, IInteractable
 
     [Header("Diálogos por Estado y Condiciones")]
     [SerializeField] private DialogueBranch[] _branches;
+
+    [Header("Enfoque de Cámara al Iniciar")]
+    [Tooltip("Transform al que enfocará la cámara mientras dure el diálogo (ej: el NPC, un altar o este mismo objeto).")]
+    [SerializeField] private Transform _defaultCameraTarget;
+    [SerializeField] private Vector3 _defaultCameraOffset = Vector3.zero;
 
     [Header("Configuración General")]
     [SerializeField] private string _defaultUIID;
@@ -87,6 +99,8 @@ public class DialogueInteraction : MonoBehaviour, IInteractable
 
         DialogueSequence sequenceToPlay;
         string targetUIID;
+        Transform targetCam;
+        Vector3 targetCamOffset;
         DialogueBranch matchedBranch = null;
         int matchedIndex = -1;
 
@@ -95,15 +109,17 @@ public class DialogueInteraction : MonoBehaviour, IInteractable
             DynamicDialogueEntry entry = _dynamicSequences.Dequeue();
             sequenceToPlay = entry.Sequence;
             targetUIID = !string.IsNullOrWhiteSpace(entry.OverrideUIID) ? entry.OverrideUIID : _defaultUIID;
+            targetCam = entry.CameraTarget != null ? entry.CameraTarget : _defaultCameraTarget;
+            targetCamOffset = entry.CameraTarget != null ? entry.CameraOffset : _defaultCameraOffset;
         }
         else
         {
-            matchedBranch = FindBestBranch(out sequenceToPlay, out targetUIID, out matchedIndex);
+            matchedBranch = FindBestBranch(out sequenceToPlay, out targetUIID, out targetCam, out targetCamOffset, out matchedIndex);
         }
 
         if (sequenceToPlay == null) return;
 
-        PlaySequence(sequenceToPlay, targetUIID);
+        PlaySequence(sequenceToPlay, targetUIID, targetCam, targetCamOffset);
 
         if (matchedBranch != null)
             TriggerBranchEvent(matchedBranch, matchedIndex);
@@ -121,10 +137,17 @@ public class DialogueInteraction : MonoBehaviour, IInteractable
             enabled = false;
         }
     }
-    private DialogueBranch FindBestBranch(out DialogueSequence sequence, out string uiID, out int bestIndex)
+    private DialogueBranch FindBestBranch(
+        out DialogueSequence sequence,
+        out string uiID,
+        out Transform cameraTarget,
+        out Vector3 cameraOffset,
+        out int bestIndex)
     {
         sequence = _defaultDialogue;
         uiID = _defaultUIID;
+        cameraTarget = _defaultCameraTarget;
+        cameraOffset = _defaultCameraOffset;
         bestIndex = -1;
 
         if (_branches == null || _branches.Length == 0 || StateManager.Instance == null)
@@ -156,6 +179,12 @@ public class DialogueInteraction : MonoBehaviour, IInteractable
             sequence = bestMatch.dialogue;
             if (!string.IsNullOrWhiteSpace(bestMatch.customUIID))
                 uiID = bestMatch.customUIID;
+
+            if (bestMatch.cameraTarget != null)
+            {
+                cameraTarget = bestMatch.cameraTarget;
+                cameraOffset = bestMatch.cameraOffset;
+            }
         }
 
         return bestMatch;
@@ -193,7 +222,7 @@ public class DialogueInteraction : MonoBehaviour, IInteractable
 
         branch.onStart.Invoke();
     }
-    private void PlaySequence(DialogueSequence sequenceToPlay, string uiID)
+    private void PlaySequence(DialogueSequence sequenceToPlay, string uiID, Transform cameraTarget, Vector3 cameraOffset)
     {
         if (_dialogueManager == null)
             _dialogueManager = FindAnyObjectByType<DialogueManager>();
@@ -201,26 +230,38 @@ public class DialogueInteraction : MonoBehaviour, IInteractable
         if (_dialogueManager == null) return;
 
         if (!string.IsNullOrWhiteSpace(uiID))
-            _dialogueManager.StartDialogue(sequenceToPlay, uiID);
+            _dialogueManager.StartDialogue(sequenceToPlay, uiID, cameraTarget, cameraOffset);
         else
-            _dialogueManager.StartDialogue(sequenceToPlay);
+            _dialogueManager.StartDialogue(sequenceToPlay, cameraTarget, cameraOffset);
     }
     public void ResetInteraction()
     {
         _hasBeenUsed = false;
         enabled = true;
     }
-    public void SetDynamicSequence(DialogueSequence newSequence, string customUIID = null)
+    public void SetDynamicSequence(DialogueSequence newSequence, string customUIID = null, Transform cameraTarget = null, Vector3 cameraOffset = default)
     {
         if (newSequence == null) return;
         _dynamicSequences.Clear();
-        _dynamicSequences.Enqueue(new DynamicDialogueEntry { Sequence = newSequence, OverrideUIID = customUIID });
+        _dynamicSequences.Enqueue(new DynamicDialogueEntry
+        {
+            Sequence = newSequence,
+            OverrideUIID = customUIID,
+            CameraTarget = cameraTarget,
+            CameraOffset = cameraOffset
+        });
         ResetInteraction();
     }
-    public void EnqueueDynamicSequence(DialogueSequence newSequence, string customUIID = null)
+    public void EnqueueDynamicSequence(DialogueSequence newSequence, string customUIID = null, Transform cameraTarget = null, Vector3 cameraOffset = default)
     {
         if (newSequence == null) return;
-        _dynamicSequences.Enqueue(new DynamicDialogueEntry { Sequence = newSequence, OverrideUIID = customUIID });
+        _dynamicSequences.Enqueue(new DynamicDialogueEntry
+        {
+            Sequence = newSequence,
+            OverrideUIID = customUIID,
+            CameraTarget = cameraTarget,
+            CameraOffset = cameraOffset
+        });
         ResetInteraction();
     }
 }
