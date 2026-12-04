@@ -417,8 +417,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 0.000019073, y: -1.2515}
-  m_SizeDelta: {x: 31.717, y: 2.503}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 10, y: 1}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &4582680013222494817
 CanvasRenderer:
@@ -637,7 +637,7 @@ MonoBehaviour:
     _whiteDrainSpeed: 0.45
   _healthPercentageText: {fileID: 0}
   _anchorTarget: {fileID: 1684321082760321475}
-  _verticalOffset: {x: 0, y: 2.2, z: 0}
+  _verticalOffset: {x: 0, y: 2, z: 0}
   _onlyShowWhenLockedOn: 1
   _faceCamera: 1
 --- !u!1 &2462788401816088814
@@ -675,7 +675,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 30.853, y: 7.158}
+  m_SizeDelta: {x: 10, y: 1}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &1600056555865009309
 CanvasRenderer:
@@ -698,7 +698,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 0, b: 0, a: 1}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -707,7 +707,7 @@ MonoBehaviour:
       m_Calls: []
   m_Sprite: {fileID: 1973036328, guid: 43805a2a4d660ba4896ea970bdd091a0, type: 3}
   m_Type: 3
-  m_PreserveAspect: 1
+  m_PreserveAspect: 0
   m_FillCenter: 1
   m_FillMethod: 0
   m_FillAmount: 1
@@ -1005,6 +1005,10 @@ MonoBehaviour:
   _orbitDirectionChangeInterval: 2
   _retreatSpeedMultiplier: 1.15
   _combatRotationSpeed: 14
+  _repathInterval: 0.12
+  _obstacleLookahead: 1.25
+  _evasionStepDistance: 2.4
+  _stuckDetectionTime: 0.35
   _stunDuration: 1
   _knockbackForce: 9.5
   _knockbackFriction: 8
@@ -1532,7 +1536,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 30.853, y: 7.158}
+  m_SizeDelta: {x: 10, y: 1}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &1575998917682523427
 CanvasRenderer:
@@ -1564,7 +1568,7 @@ MonoBehaviour:
       m_Calls: []
   m_Sprite: {fileID: -1118245119, guid: 440bfc25fe2e9e94b93a011698a6e0ad, type: 3}
   m_Type: 3
-  m_PreserveAspect: 1
+  m_PreserveAspect: 0
   m_FillCenter: 1
   m_FillMethod: 0
   m_FillAmount: 1
