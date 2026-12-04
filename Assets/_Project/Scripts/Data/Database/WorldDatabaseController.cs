@@ -7,7 +7,7 @@ public class WorldDatabaseController : MonoBehaviour
     public RemainsData[] zoneRemains;
     public RankingsResponse lastRankings;
 
-    public IEnumerator GetRemainsCoroutine(string zoneName)
+    public IEnumerator GetCorpses(string zoneName)
     {
         zoneRemains = new RemainsData[0];
 
@@ -30,12 +30,12 @@ public class WorldDatabaseController : MonoBehaviour
             }
             else
             {
-                Debug.LogError("Error al cargar cadaveres: " + www.error);
+                Debug.LogError("Error al instanciar cadaveres: " + www.error);
             }
         }
     }
 
-    public IEnumerator GetRankingsCoroutine()
+    public IEnumerator GetRankings()
     {
         lastRankings = new RankingsResponse();
         WWWForm form = new WWWForm();
@@ -52,7 +52,7 @@ public class WorldDatabaseController : MonoBehaviour
             }
             else
             {
-                Debug.LogError("Error al cargar rankings: " + www.error);
+                Debug.LogError("Error al obtener los rankings: " + www.error);
             }
         }
     }

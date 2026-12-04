@@ -12,7 +12,7 @@ public class CorpseSpawner : MonoBehaviour
         if (DatabaseManager.Instance == null || _corpsePrefab == null) yield break;
 
         string currentScene = SceneManager.GetActiveScene().name;
-        yield return StartCoroutine(DatabaseManager.Instance.World.GetRemainsCoroutine(currentScene));
+        yield return StartCoroutine(DatabaseManager.Instance.World.GetCorpses(currentScene));
 
         RemainsData[] corpses = DatabaseManager.Instance.World.zoneRemains;
         for (int i = 0; i < corpses.Length; i++)

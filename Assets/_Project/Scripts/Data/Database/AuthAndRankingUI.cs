@@ -5,15 +5,18 @@ using UnityEngine.UI;
 public class AuthAndRankingUI : MonoBehaviour
 {
     [Header("Referencias Generales")]
+    [SerializeField] private MainMenuPanelUI _mainMenuPanelUI;
     [SerializeField] private MainMenuSaveUI _mainMenuSaveUI;
     [SerializeField] private GameObject _authPanelContainer;
     [SerializeField] private GameObject _mainMenuContainer;
 
-    [Header("Inputs de Registro")]
+    [Header("Inputs de Registro y Offline")]
     [SerializeField] private TMP_InputField _usernameInput;
     [SerializeField] private TMP_InputField _passwordInput;
     [SerializeField] private Button _loginButton;
     [SerializeField] private Button _registerButton;
+    [SerializeField] private Button _offlineButton;
+    [SerializeField] private Button _switchAccountButton;
     [SerializeField] private TMP_Text _authStatusText;
     [SerializeField] private TMP_Text _loggedUserLabel;
 
@@ -26,22 +29,35 @@ public class AuthAndRankingUI : MonoBehaviour
 
     private bool _isBusy;
 
+    private void Awake()
+    {
+        if (_mainMenuPanelUI == null)
+            _mainMenuPanelUI = FindAnyObjectByType<MainMenuPanelUI>(FindObjectsInactive.Include);
+    }
+
     private void Start()
     {
-        if (_loginButton != null) _loginButton.onClick.AddListener(OnLoginClicked);
-        if (_registerButton != null) _registerButton.onClick.AddListener(OnRegisterClicked);
-        if (_openRankingButton != null) _openRankingButton.onClick.AddListener(OpenRankingPanel);
-        if (_closeRankingButton != null) _closeRankingButton.onClick.AddListener(CloseRankingPanel);
+        if (_loginButton != null) _loginButton.onClick.AddListener(BtnLogin);
+        if (_registerButton != null) _registerButton.onClick.AddListener(BtnRegister);
+        if (_offlineButton != null) _offlineButton.onClick.AddListener(BtnOffline);
+        if (_switchAccountButton != null) _switchAccountButton.onClick.AddListener(BtnChangeUser);
+        if (_openRankingButton != null) _openRankingButton.onClick.AddListener(OpenRanking);
+        if (_closeRankingButton != null) _closeRankingButton.onClick.AddListener(CloseRanking);
 
         if (_rankingPanelContainer != null)
             _rankingPanelContainer.SetActive(false);
 
-        if (DatabaseManager.Instance != null && DatabaseManager.Instance.IsLoggedIn())
+        if (DatabaseManager.Instance != null && DatabaseManager.Instance.IsOnline())
         {
-            StartCoroutine(LoadAccountAndShowMenu());
+            StartCoroutine(GoOnline());
+        }
+        else if (DatabaseManager.Instance != null && DatabaseManager.Instance.isOfflineMode)
+        {
+            GoOffline();
         }
         else
         {
+            if (_mainMenuPanelUI != null) _mainMenuPanelUI.ShowMainMenu();
             if (_authPanelContainer != null) _authPanelContainer.SetActive(true);
             if (_mainMenuContainer != null) _mainMenuContainer.SetActive(false);
         }
@@ -51,90 +67,126 @@ public class AuthAndRankingUI : MonoBehaviour
     {
         if (_loginButton != null) _loginButton.onClick.RemoveAllListeners();
         if (_registerButton != null) _registerButton.onClick.RemoveAllListeners();
+        if (_offlineButton != null) _offlineButton.onClick.RemoveAllListeners();
+        if (_switchAccountButton != null) _switchAccountButton.onClick.RemoveAllListeners();
         if (_openRankingButton != null) _openRankingButton.onClick.RemoveAllListeners();
         if (_closeRankingButton != null) _closeRankingButton.onClick.RemoveAllListeners();
     }
 
-    private void OnLoginClicked()
+    private bool CheckAuht(out string user, out string pass)
     {
-        if (_isBusy || DatabaseManager.Instance == null) return;
-        StartCoroutine(LoginProcess());
-    }
-
-    private IEnumerator LoginProcess()
-    {
-        string user = _usernameInput != null ? _usernameInput.text.Trim() : "";
-        string pass = _passwordInput != null ? _passwordInput.text.Trim() : "";
+        user = _usernameInput != null ? _usernameInput.text.Trim() : "";
+        pass = _passwordInput != null ? _passwordInput.text.Trim() : "";
 
         if (string.IsNullOrEmpty(user) || string.IsNullOrEmpty(pass))
         {
-            SetStatus("ingresa usuario y contraseña.");
-            yield break;
+            SetStatus("Ingresa usuario y contraseña.");
+            return false;
         }
+        return true;
+    }
 
+    private void BtnLogin()
+    {
+        if (_isBusy || DatabaseManager.Instance == null) return;
+        if (!CheckAuht(out string user, out string pass)) return;
+        StartCoroutine(DoLogin(user, pass));
+    }
+
+    private IEnumerator DoLogin(string user, string pass)
+    {
         _isBusy = true;
-        SetStatus("conectando...");
+        SetStatus("Conectando...");
 
-        yield return StartCoroutine(DatabaseManager.Instance.Auth.LoginCoroutine(user, pass));
+        yield return StartCoroutine(DatabaseManager.Instance.Auth.LoginUser(user, pass));
 
-        AuthResponse authRes = DatabaseManager.Instance.Auth.lastAuthResponse;
+        AuthResponse authRes = DatabaseManager.Instance.Auth.lastResponse;
         if (authRes != null && authRes.success)
         {
             SetStatus("");
-            yield return StartCoroutine(LoadAccountAndShowMenu());
+            yield return StartCoroutine(GoOnline());
         }
         else
         {
-            string msg = authRes != null ? authRes.message : "error al iniciar sesion";
+            string msg = authRes != null ? authRes.message : "Error al iniciar sesion";
             SetStatus(msg);
         }
 
         _isBusy = false;
     }
 
-    private void OnRegisterClicked()
+    private void BtnRegister()
     {
         if (_isBusy || DatabaseManager.Instance == null) return;
-        StartCoroutine(RegisterProcess());
+        if (!CheckAuht(out string user, out string pass)) return;
+        StartCoroutine(DoRegister(user, pass));
     }
 
-    private IEnumerator RegisterProcess()
+    private IEnumerator DoRegister(string user, string pass)
     {
-        string user = _usernameInput != null ? _usernameInput.text.Trim() : "";
-        string pass = _passwordInput != null ? _passwordInput.text.Trim() : "";
-
-        if (string.IsNullOrEmpty(user) || string.IsNullOrEmpty(pass))
-        {
-            SetStatus("ingresa usuario y contraseña.");
-            yield break;
-        }
-
         _isBusy = true;
-        SetStatus("registrando cuenta...");
+        SetStatus("Registrando cuenta...");
 
-        yield return StartCoroutine(DatabaseManager.Instance.Auth.RegisterCoroutine(user, pass));
+        yield return StartCoroutine(DatabaseManager.Instance.Auth.RegisterUser(user, pass));
 
-        AuthResponse authRes = DatabaseManager.Instance.Auth.lastAuthResponse;
+        AuthResponse authRes = DatabaseManager.Instance.Auth.lastResponse;
         if (authRes != null && authRes.success)
         {
             SetStatus("");
-            yield return StartCoroutine(LoadAccountAndShowMenu());
+            yield return StartCoroutine(GoOnline());
         }
         else
         {
-            string msg = authRes != null ? authRes.message : "error al registrar";
+            string msg = authRes != null ? authRes.message : "Error al registrar";
             SetStatus(msg);
         }
 
         _isBusy = false;
     }
 
-    private IEnumerator LoadAccountAndShowMenu()
+    public void BtnOffline()
     {
-        yield return StartCoroutine(DatabaseManager.Instance.Characters.GetCharactersCoroutine());
+        if (_isBusy) return;
+
+        if (DatabaseManager.Instance != null)
+            DatabaseManager.Instance.SetOffline(true);
+
+        GoOffline();
+    }
+
+    public void BtnChangeUser()
+    {
+        if (_isBusy) return;
+
+        if (DatabaseManager.Instance != null)
+            DatabaseManager.Instance.ClearUser();
+
+        SetStatus("");
+        if (_mainMenuPanelUI != null) _mainMenuPanelUI.ShowMainMenu();
+        if (_mainMenuContainer != null) _mainMenuContainer.SetActive(false);
+        if (_authPanelContainer != null) _authPanelContainer.SetActive(true);
+    }
+
+    private void GoOffline()
+    {
+        if (_authPanelContainer != null) _authPanelContainer.SetActive(false);
+        if (_mainMenuContainer != null) _mainMenuContainer.SetActive(true);
+        if (_mainMenuPanelUI != null) _mainMenuPanelUI.ShowMainMenu();
+
+        if (_loggedUserLabel != null)
+            _loggedUserLabel.text = "Modo Offline";
+
+        if (_mainMenuSaveUI != null)
+            _ = _mainMenuSaveUI.RefreshSlotsDataAsync();
+    }
+
+    private IEnumerator GoOnline()
+    {
+        yield return StartCoroutine(DatabaseManager.Instance.Characters.GetChars());
 
         if (_authPanelContainer != null) _authPanelContainer.SetActive(false);
         if (_mainMenuContainer != null) _mainMenuContainer.SetActive(true);
+        if (_mainMenuPanelUI != null) _mainMenuPanelUI.ShowMainMenu();
 
         if (_loggedUserLabel != null)
             _loggedUserLabel.text = "Cuenta: " + DatabaseManager.Instance.currentUsername;
@@ -143,22 +195,22 @@ public class AuthAndRankingUI : MonoBehaviour
             _ = _mainMenuSaveUI.RefreshSlotsDataAsync();
     }
 
-    public void OpenRankingPanel()
+    public void OpenRanking()
     {
         if (_rankingPanelContainer != null)
             _rankingPanelContainer.SetActive(true);
 
-        StartCoroutine(LoadRankingsProcess());
+        StartCoroutine(LoadRanking());
     }
 
-    private IEnumerator LoadRankingsProcess()
+    private IEnumerator LoadRanking()
     {
-        if (_conventionalRankingText != null) _conventionalRankingText.text = "cargando...";
-        if (_testersRankingText != null) _testersRankingText.text = "cargando...";
+        if (_conventionalRankingText != null) _conventionalRankingText.text = "Cargando...";
+        if (_testersRankingText != null) _testersRankingText.text = "Cargando...";
 
         if (DatabaseManager.Instance == null) yield break;
 
-        yield return StartCoroutine(DatabaseManager.Instance.World.GetRankingsCoroutine());
+        yield return StartCoroutine(DatabaseManager.Instance.World.GetRankings());
 
         RankingsResponse data = DatabaseManager.Instance.World.lastRankings;
 
@@ -186,7 +238,7 @@ public class AuthAndRankingUI : MonoBehaviour
         {
             if (data == null || data.testers == null || data.testers.Length == 0)
             {
-                _testersRankingText.text = "no hay testers.";
+                _testersRankingText.text = "No hay testers.";
             }
             else
             {
@@ -202,7 +254,7 @@ public class AuthAndRankingUI : MonoBehaviour
         }
     }
 
-    public void CloseRankingPanel()
+    public void CloseRanking()
     {
         if (_rankingPanelContainer != null)
             _rankingPanelContainer.SetActive(false);

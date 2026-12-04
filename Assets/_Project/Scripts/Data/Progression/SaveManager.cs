@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using UnityEngine;
@@ -151,9 +152,13 @@ public class SaveManager : MonoBehaviour
             _hasActiveSession = true;
             _isLoadingFromDisk = false;
 
-            if (DatabaseManager.Instance != null)
-                DatabaseManager.Instance.Characters.CreateCharacter(_currentRun.player.nickname, _currentRun);
-
+            if (DatabaseManager.Instance != null && DatabaseManager.Instance.IsOnline())
+            {
+                bool done = false;
+                StartCoroutine(CreateCloudCharacterRoutine(_currentRun.player.nickname, _currentRun, () => done = true));
+                while (!done)
+                    await Task.Yield();
+            }
 
             await BinarySaveService.SaveSlotAsync(_activeSlotIndex, _currentRun);
             await LoadSceneWithFadeAsync(_introSetupSceneName);
@@ -162,6 +167,11 @@ public class SaveManager : MonoBehaviour
         {
             GameLogger.LogError($"Error al iniciar nueva partida en Slot {slotIndex + 1}: {ex.Message}");
         }
+    }
+    private IEnumerator CreateCloudCharacterRoutine(string nickname, GameSaveContainer container, Action onDone)
+    {
+        yield return StartCoroutine(DatabaseManager.Instance.Characters.AddChar(nickname, container));
+        onDone?.Invoke();
     }
     /// <summary>
     /// Guarda las estadísticas iniciales elegidas por el jugador antes de iniciar el diálogo de introducción.
@@ -176,9 +186,9 @@ public class SaveManager : MonoBehaviour
         _currentRun.player.statAgilidad = Mathf.Clamp(agilidadLevel, 1, 10);
 
         await BinarySaveService.SaveSlotAsync(_activeSlotIndex, _currentRun);
-        
-        if (DatabaseManager.Instance != null)
-            DatabaseManager.Instance.Characters.SaveProgress(_currentRun);
+
+        if (DatabaseManager.Instance != null && DatabaseManager.Instance.IsOnline())
+            DatabaseManager.Instance.Characters.SaveChar(_currentRun);
     }
     /// <summary>
     /// Carga la partida guardada del slot seleccionado y transiciona directamente a su escena guardada.
@@ -231,8 +241,8 @@ public class SaveManager : MonoBehaviour
             CollectCurrentGameData(overrideSceneName);
             await BinarySaveService.SaveSlotAsync(_activeSlotIndex, _currentRun);
 
-            if (DatabaseManager.Instance != null)
-                DatabaseManager.Instance.Characters.SaveProgress(_currentRun);
+            if (DatabaseManager.Instance != null && DatabaseManager.Instance.IsOnline())
+                DatabaseManager.Instance.Characters.SaveChar(_currentRun);
         }
         catch (Exception ex)
         {
@@ -287,8 +297,8 @@ public class SaveManager : MonoBehaviour
         try
         {
             await BinarySaveService.SaveSlotAsync(_activeSlotIndex, _currentRun);
-            if (DatabaseManager.Instance != null)
-                DatabaseManager.Instance.Characters.SaveProgress(_currentRun);
+            if (DatabaseManager.Instance != null && DatabaseManager.Instance.IsOnline())
+                DatabaseManager.Instance.Characters.SaveChar(_currentRun);
         }
         finally
         {
@@ -340,7 +350,7 @@ public class SaveManager : MonoBehaviour
     }
     public async Task HandlePermadeathAsync()
     {
-        if (_currentRun != null && DatabaseManager.Instance != null)
+        if (_currentRun != null && DatabaseManager.Instance != null && DatabaseManager.Instance.IsOnline())
         {
             CollectCurrentGameData();
             int finalScore = CalculateFinalScore(false);
@@ -348,7 +358,7 @@ public class SaveManager : MonoBehaviour
                 ? GameManager.Instance.Player.transform.position
                 : Vector3.zero;
 
-            DatabaseManager.Instance.Characters.FinishRunLose(
+            DatabaseManager.Instance.Characters.SendLose(
                 _currentRun.player.characterId,
                 finalScore,
                 _currentRun.player.playTimeSeconds,
@@ -369,12 +379,12 @@ public class SaveManager : MonoBehaviour
     }
     public async Task HandleVictoryAsync()
     {
-        if (_currentRun != null && DatabaseManager.Instance != null)
+        if (_currentRun != null && DatabaseManager.Instance != null && DatabaseManager.Instance.IsOnline())
         {
             CollectCurrentGameData();
             int finalScore = CalculateFinalScore(true);
 
-            DatabaseManager.Instance.Characters.FinishRunWin(
+            DatabaseManager.Instance.Characters.SendWin(
                 _currentRun.player.characterId,
                 finalScore,
                 _currentRun.player.playTimeSeconds
@@ -412,12 +422,25 @@ public class SaveManager : MonoBehaviour
         return Mathf.Max(100, rawScore);
     }
 
-    public async Task ContinueFromCloudAsync(int slotIndex, string saveJsonFromDb)
+    public async Task ContinueFromCloudAsync(int slotIndex, string saveJsonFromDb, int characterId = -1, string fallbackNickname = "Faulvalier", float fallbackPlayTime = 0f)
     {
-        if (string.IsNullOrWhiteSpace(saveJsonFromDb)) return;
+        GameSaveContainer cloudRun = null;
 
-        GameSaveContainer cloudRun = JsonUtility.FromJson<GameSaveContainer>(saveJsonFromDb);
-        if (cloudRun == null) return;
+        if (!string.IsNullOrWhiteSpace(saveJsonFromDb))
+        {
+            cloudRun = JsonUtility.FromJson<GameSaveContainer>(saveJsonFromDb);
+        }
+
+        if (cloudRun == null)
+        {
+            cloudRun = new GameSaveContainer();
+            cloudRun.player.nickname = string.IsNullOrWhiteSpace(fallbackNickname) ? "Faulvalier" : fallbackNickname;
+            cloudRun.player.currentScene = _stage1SceneName;
+            cloudRun.player.playTimeSeconds = fallbackPlayTime;
+        }
+
+        if (cloudRun.player.characterId <= 0 && characterId > 0)
+            cloudRun.player.characterId = characterId;
 
         cloudRun.player.slotIndex = slotIndex;
         await BinarySaveService.SaveSlotAsync(slotIndex, cloudRun);

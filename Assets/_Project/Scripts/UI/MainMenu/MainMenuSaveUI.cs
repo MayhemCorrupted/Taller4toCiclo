@@ -1,6 +1,7 @@
 using System;
 using System.Threading.Tasks;
 using TMPro;
+using System.Collections;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -122,7 +123,7 @@ public class MainMenuSaveUI : MonoBehaviour
         _cachedSummaries = new SaveSlotSummary[BinarySaveService.MAX_SLOTS];
         _cloudJsonPerSlot = new string[BinarySaveService.MAX_SLOTS];
 
-        if (DatabaseManager.Instance != null && DatabaseManager.Instance.IsLoggedIn())
+        if (DatabaseManager.Instance != null && DatabaseManager.Instance.IsOnline())
         {
             var cloudChars = DatabaseManager.Instance.Characters.myCharacters;
 
@@ -268,13 +269,14 @@ public class MainMenuSaveUI : MonoBehaviour
 
         if (_currentMode == SlotMenuMode.LoadGame)
         {
-            if (!_cachedSummaries[slotIndex].isOccupied) return;
+            var summary = _cachedSummaries[slotIndex];
+            if (!summary.isOccupied) return;
 
             _isStartingGame = true;
             if (SaveManager.Instance != null)
             {
-                if (!string.IsNullOrEmpty(_cloudJsonPerSlot[slotIndex]))
-                    await SaveManager.Instance.ContinueFromCloudAsync(slotIndex, _cloudJsonPerSlot[slotIndex]);
+                if (DatabaseManager.Instance != null && DatabaseManager.Instance.IsOnline())
+                    await SaveManager.Instance.ContinueFromCloudAsync(slotIndex, _cloudJsonPerSlot[slotIndex], summary.characterId, summary.nickname, summary.playTimeSeconds);
                 else
                     await SaveManager.Instance.ContinueSavedGameAsync(slotIndex);
             }
@@ -312,12 +314,30 @@ public class MainMenuSaveUI : MonoBehaviour
         var summary = _cachedSummaries[slotIndex];
         if (!summary.isOccupied) return;
 
-        BinarySaveService.DeleteSlotSave(slotIndex);
+        UpdateSlotButtonsVisuals(slotsInteractable: false);
 
-        if (DatabaseManager.Instance != null && summary.characterId > 0)
-            DatabaseManager.Instance.Characters.DeleteCharacter(summary.characterId);
+        if (DatabaseManager.Instance != null && DatabaseManager.Instance.IsOnline())
+        {
+            if (summary.characterId > 0)
+            {
+                bool done = false;
+                StartCoroutine(DeleteCloudCharacterRoutine(summary.characterId, () => done = true));
+                while (!done)
+                    await Task.Yield();
+            }
+        }
+        else
+        {
+            BinarySaveService.DeleteSlotSave(slotIndex);
+        }
 
         await RefreshSlotsDataAsync();
+    }
+
+    private IEnumerator DeleteCloudCharacterRoutine(int characterId, Action onDone)
+    {
+        yield return StartCoroutine(DatabaseManager.Instance.Characters.DeleteChar(characterId));
+        onDone?.Invoke();
     }
 
     private void OnClickCancelNameInput()
@@ -343,6 +363,18 @@ public class MainMenuSaveUI : MonoBehaviour
         string chosenNickname = _nicknameInputField != null && !string.IsNullOrWhiteSpace(_nicknameInputField.text)
             ? _nicknameInputField.text.Trim()
             : _defaultNickname;
+
+        if (_cachedSummaries != null && _selectedSlotIndex < _cachedSummaries.Length)
+        {
+            var existing = _cachedSummaries[_selectedSlotIndex];
+            if (existing.isOccupied && DatabaseManager.Instance != null && DatabaseManager.Instance.IsOnline() && existing.characterId > 0)
+            {
+                bool done = false;
+                StartCoroutine(DeleteCloudCharacterRoutine(existing.characterId, () => done = true));
+                while (!done)
+                    await Task.Yield();
+            }
+        }
 
         if (SaveManager.Instance != null)
         {

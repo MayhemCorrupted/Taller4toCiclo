@@ -4,11 +4,11 @@ using UnityEngine.Networking;
 
 public class AuthDatabaseController : MonoBehaviour
 {
-    public AuthResponse lastAuthResponse;
+    public AuthResponse lastResponse;
 
-    public IEnumerator LoginCoroutine(string username, string password)
+    public IEnumerator LoginUser(string username, string password)
     {
-        WWWForm form = new ();
+        WWWForm form = new();
         form.AddField("username", username);
         form.AddField("password", password);
 
@@ -20,24 +20,25 @@ public class AuthDatabaseController : MonoBehaviour
 
             if (www.result == UnityWebRequest.Result.Success)
             {
-                lastAuthResponse = JsonUtility.FromJson<AuthResponse>(www.downloadHandler.text);
-                if (lastAuthResponse.success)
+                lastResponse = JsonUtility.FromJson<AuthResponse>(www.downloadHandler.text);
+                if (lastResponse != null && lastResponse.success)
                 {
-                    DatabaseManager.Instance.currentUserId = lastAuthResponse.user_id;
-                    DatabaseManager.Instance.currentUsername = lastAuthResponse.username;
+                    DatabaseManager.Instance.isOfflineMode = false;
+                    DatabaseManager.Instance.currentUserId = lastResponse.user_id;
+                    DatabaseManager.Instance.currentUsername = lastResponse.username;
                 }
             }
             else
             {
-                lastAuthResponse = new AuthResponse { success = false, message = "error de conexion con el servidor" };
-                Debug.LogError("error en login: " + www.error);
+                lastResponse = new AuthResponse { success = false, message = "Error de conexion con el servidor" };
+                Debug.LogError("Error en login: " + www.error);
             }
         }
     }
 
-    public IEnumerator RegisterCoroutine(string username, string password)
+    public IEnumerator RegisterUser(string username, string password)
     {
-        WWWForm form = new ();
+        WWWForm form = new();
         form.AddField("username", username);
         form.AddField("password", password);
 
@@ -49,17 +50,18 @@ public class AuthDatabaseController : MonoBehaviour
 
             if (www.result == UnityWebRequest.Result.Success)
             {
-                lastAuthResponse = JsonUtility.FromJson<AuthResponse>(www.downloadHandler.text);
-                if (lastAuthResponse.success)
+                lastResponse = JsonUtility.FromJson<AuthResponse>(www.downloadHandler.text);
+                if (lastResponse != null && lastResponse.success)
                 {
-                    DatabaseManager.Instance.currentUserId = lastAuthResponse.user_id;
-                    DatabaseManager.Instance.currentUsername = lastAuthResponse.username;
+                    DatabaseManager.Instance.isOfflineMode = false;
+                    DatabaseManager.Instance.currentUserId = lastResponse.user_id;
+                    DatabaseManager.Instance.currentUsername = lastResponse.username;
                 }
             }
             else
             {
-                lastAuthResponse = new AuthResponse { success = false, message = "error de conexion con el servidor" };
-                Debug.LogError("error en register: " + www.error);
+                lastResponse = new AuthResponse { success = false, message = "Error de conexion con el servidor" };
+                Debug.LogError("Error en register: " + www.error);
             }
         }
     }

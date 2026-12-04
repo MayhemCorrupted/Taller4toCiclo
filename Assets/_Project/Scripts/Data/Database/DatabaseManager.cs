@@ -11,6 +11,7 @@ public class DatabaseManager : MonoBehaviour
 
     public int currentUserId = -1;
     public string currentUsername = "";
+    public bool isOfflineMode = false;
 
     public AuthDatabaseController Auth { get; private set; }
     public CharacterDatabaseController Characters { get; private set; }
@@ -34,8 +35,27 @@ public class DatabaseManager : MonoBehaviour
         World = GetComponent<WorldDatabaseController>();
     }
 
-    public bool IsLoggedIn()
+    public bool IsOnline()
     {
-        return currentUserId > 0;
+        return !isOfflineMode && currentUserId > 0;
+    }
+
+    public void SetOffline(bool value)
+    {
+        isOfflineMode = value;
+        if (value)
+        {
+            currentUserId = -1;
+            currentUsername = "";
+        }
+    }
+
+    public void ClearUser()
+    {
+        currentUserId = -1;
+        currentUsername = "";
+        isOfflineMode = false;
+        if (Characters != null)
+            Characters.myCharacters = new CloudCharacterData[0];
     }
 }

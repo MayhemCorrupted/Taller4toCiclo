@@ -1,17 +1,18 @@
-using UnityEngine;
 using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
 using UnityEngine.Networking;
 
 public class CharacterDatabaseController : MonoBehaviour
 {
     public CloudCharacterData[] myCharacters;
 
-    public IEnumerator GetCharactersCoroutine()
+    public IEnumerator GetChars()
     {
         myCharacters = new CloudCharacterData[0];
-        if (!DatabaseManager.Instance.IsLoggedIn()) yield break;
+        if (!DatabaseManager.Instance.IsOnline()) yield break;
 
-        WWWForm form = new WWWForm();
+        WWWForm form = new ();
         form.AddField("user_id", DatabaseManager.Instance.currentUserId);
 
         string url = DatabaseManager.Instance.BaseUrl + "/get_characters.php";
@@ -30,23 +31,19 @@ public class CharacterDatabaseController : MonoBehaviour
             }
             else
             {
-                Debug.LogError("Error al obtener personajes: " + www.error);
+                Debug.LogError("Error al descargar tus partidas: " + www.error);
             }
         }
     }
 
-    public void CreateCharacter(string nickname, GameSaveContainer container)
+    public IEnumerator AddChar(string nickname, GameSaveContainer data)
     {
-        if (!DatabaseManager.Instance.IsLoggedIn()) return;
-        StartCoroutine(CreateCharacterCoroutine(nickname, container));
-    }
+        if (!DatabaseManager.Instance.IsOnline() || data == null) yield break;
 
-    private IEnumerator CreateCharacterCoroutine(string nickname, GameSaveContainer container)
-    {
         WWWForm form = new WWWForm();
         form.AddField("user_id", DatabaseManager.Instance.currentUserId);
         form.AddField("nickname", nickname);
-        form.AddField("save_json", JsonUtility.ToJson(container, false));
+        form.AddField("save_json", JsonUtility.ToJson(data, false));
 
         string url = DatabaseManager.Instance.BaseUrl + "/create_character.php";
 
@@ -57,9 +54,10 @@ public class CharacterDatabaseController : MonoBehaviour
             if (www.result == UnityWebRequest.Result.Success)
             {
                 CreateCharacterResponse res = JsonUtility.FromJson<CreateCharacterResponse>(www.downloadHandler.text);
-                if (res != null && res.success && container != null)
+                if (res != null && res.success)
                 {
-                    container.player.characterId = res.character_id;
+                    data.player.characterId = res.character_id;
+                    yield return StartCoroutine(PostSaveChar(data));
                 }
             }
             else
@@ -69,18 +67,18 @@ public class CharacterDatabaseController : MonoBehaviour
         }
     }
 
-    public void SaveProgress(GameSaveContainer container)
+    public void SaveChar(GameSaveContainer data)
     {
-        if (!DatabaseManager.Instance.IsLoggedIn() || container == null || container.player.characterId <= 0) return;
-        StartCoroutine(SaveProgressCoroutine(container));
+        if (!DatabaseManager.Instance.IsOnline() || data == null || data.player.characterId <= 0) return;
+        StartCoroutine(PostSaveChar(data));
     }
 
-    private IEnumerator SaveProgressCoroutine(GameSaveContainer container)
+    private IEnumerator PostSaveChar(GameSaveContainer data)
     {
-        WWWForm form = new ();
-        form.AddField("character_id", container.player.characterId);
-        form.AddField("play_time", Mathf.RoundToInt(container.player.playTimeSeconds));
-        form.AddField("save_json", JsonUtility.ToJson(container, false));
+        WWWForm form = new();
+        form.AddField("character_id", data.player.characterId);
+        form.AddField("play_time", Mathf.RoundToInt(data.player.playTimeSeconds));
+        form.AddField("save_json", JsonUtility.ToJson(data, false));
 
         string url = DatabaseManager.Instance.BaseUrl + "/save_progress.php";
 
@@ -90,22 +88,22 @@ public class CharacterDatabaseController : MonoBehaviour
 
             if (www.result != UnityWebRequest.Result.Success)
             {
-                Debug.LogError("Error al guardar progreso: " + www.error);
+                Debug.LogError("Error al guardar partida: " + www.error);
             }
         }
     }
 
-    public void FinishRunLose(int characterId, int score, float playTimeSeconds, string sceneName, Vector3 deathPos)
+    public void SendLose(int characterId, int score, float playTimeSeconds, string sceneName, Vector3 deahtPos)
     {
-        if (!DatabaseManager.Instance.IsLoggedIn() || characterId <= 0) return;
-        StartCoroutine(FinishRunLoseCoroutine(characterId, score, Mathf.RoundToInt(playTimeSeconds), sceneName, deathPos));
+        if (!DatabaseManager.Instance.IsOnline() || characterId <= 0) return;
+        StartCoroutine(PostLose(characterId, score, Mathf.RoundToInt(playTimeSeconds), sceneName, deahtPos));
     }
 
-    private IEnumerator FinishRunLoseCoroutine(int characterId, int score, int playTime, string sceneName, Vector3 deathPos)
+    private IEnumerator PostLose(int characterId, int score, int playTime, string sceneName, Vector3 deahtPos)
     {
-        string posX = deathPos.x.ToString().Replace(',', '.');
-        string posY = deathPos.y.ToString().Replace(',', '.');
-        string posZ = deathPos.z.ToString().Replace(',', '.');
+        string posX = deahtPos.x.ToString().Replace(',', '.');
+        string posY = deahtPos.y.ToString().Replace(',', '.');
+        string posZ = deahtPos.z.ToString().Replace(',', '.');
 
         WWWForm form = new WWWForm();
         form.AddField("character_id", characterId);
@@ -125,18 +123,18 @@ public class CharacterDatabaseController : MonoBehaviour
 
             if (www.result != UnityWebRequest.Result.Success)
             {
-                Debug.LogError("Error al guardar derrota: " + www.error);
+                Debug.LogError("Error al guardar muerte: " + www.error);
             }
         }
     }
 
-    public void FinishRunWin(int characterId, int score, float playTimeSeconds)
+    public void SendWin(int characterId, int score, float playTimeSeconds)
     {
-        if (!DatabaseManager.Instance.IsLoggedIn() || characterId <= 0) return;
-        StartCoroutine(FinishRunWinCoroutine(characterId, score, Mathf.RoundToInt(playTimeSeconds)));
+        if (!DatabaseManager.Instance.IsOnline() || characterId <= 0) return;
+        StartCoroutine(PostWin(characterId, score, Mathf.RoundToInt(playTimeSeconds)));
     }
 
-    private IEnumerator FinishRunWinCoroutine(int characterId, int score, int playTime)
+    private IEnumerator PostWin(int characterId, int score, int playTime)
     {
         WWWForm form = new WWWForm();
         form.AddField("character_id", characterId);
@@ -157,14 +155,10 @@ public class CharacterDatabaseController : MonoBehaviour
         }
     }
 
-    public void DeleteCharacter(int characterId)
+    public IEnumerator DeleteChar(int characterId)
     {
-        if (!DatabaseManager.Instance.IsLoggedIn() || characterId <= 0) return;
-        StartCoroutine(DeleteCharacterCoroutine(characterId));
-    }
+        if (!DatabaseManager.Instance.IsOnline() || characterId <= 0) yield break;
 
-    private IEnumerator DeleteCharacterCoroutine(int characterId)
-    {
         WWWForm form = new WWWForm();
         form.AddField("character_id", characterId);
         form.AddField("user_id", DatabaseManager.Instance.currentUserId);
@@ -175,9 +169,23 @@ public class CharacterDatabaseController : MonoBehaviour
         {
             yield return www.SendWebRequest();
 
-            if (www.result != UnityWebRequest.Result.Success)
+            if (www.result == UnityWebRequest.Result.Success)
             {
-                Debug.LogError("Error al borrar personaje: " + www.error);
+                if (myCharacters != null)
+                {
+                    List<CloudCharacterData> list = new();
+                    for (int i = 0; i < myCharacters.Length; i++)
+                    {
+                        if (myCharacters[i].character_id != characterId)
+                            list.Add(myCharacters[i]);
+                    }
+                    myCharacters = list.ToArray();
+                }
+                yield return StartCoroutine(GetChars());
+            }
+            else
+            {
+                Debug.LogError("Error al borrar tu partida: " + www.error);
             }
         }
     }
