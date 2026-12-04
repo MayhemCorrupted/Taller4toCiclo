@@ -58,6 +58,19 @@ public class CathedralPortal : MonoBehaviour, IInteractable
             playerCC = cachedPlayer.GetComponent<CharacterController>();
             playerInputs = cachedPlayer.GetComponent<PlayerInputs>();
         }
+
+        if (!isUnlocked &&
+            SaveManager.Instance != null &&
+            SaveManager.Instance.HasActiveSession &&
+            SaveManager.Instance.CurrentRun != null &&
+            SaveManager.Instance.CurrentRun.player.isPortalUnlocked)
+        {
+            isUnlocked = true;
+            if (portalInteriorVisual != null)
+            {
+                portalInteriorVisual.SetActive(true);
+            }
+        }
     }
 
     public void Interact()
@@ -85,6 +98,12 @@ public class CathedralPortal : MonoBehaviour, IInteractable
         if (portalInteriorVisual != null)
         {
             portalInteriorVisual.SetActive(true);
+        }
+
+        if (SaveManager.Instance != null && SaveManager.Instance.HasActiveSession && SaveManager.Instance.CurrentRun != null)
+        {
+            SaveManager.Instance.CurrentRun.player.isPortalUnlocked = true;
+            _ = SaveManager.Instance.AutoSaveRunAsync();
         }
 
         onPortalUnlocked?.Invoke();

@@ -10,6 +10,7 @@ using System.Collections.Generic;
     public bool isCheckpointActivated = false;
     public int remainingLives = 0;
     public int baseVesania = 0;
+    public bool isPortalUnlocked = false;
 
     public int totalDeaths = 0;
     public float playTimeSeconds = 0f;

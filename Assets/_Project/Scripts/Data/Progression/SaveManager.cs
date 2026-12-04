@@ -126,7 +126,9 @@ public class SaveManager : MonoBehaviour
 
         try
         {
-            BinarySaveService.DeleteSlotSave(slotIndex);
+            bool isOnline = DatabaseManager.Instance != null && DatabaseManager.Instance.IsOnline();
+            if (!isOnline)
+                BinarySaveService.DeleteSlotSave(slotIndex);
 
             _activeSlotIndex = slotIndex;
             _currentRun = new GameSaveContainer();
@@ -152,15 +154,18 @@ public class SaveManager : MonoBehaviour
             _hasActiveSession = true;
             _isLoadingFromDisk = false;
 
-            if (DatabaseManager.Instance != null && DatabaseManager.Instance.IsOnline())
+            if (isOnline)
             {
                 bool done = false;
                 StartCoroutine(CreateCloudCharacterRoutine(_currentRun.player.nickname, _currentRun, () => done = true));
                 while (!done)
                     await Task.Yield();
             }
+            else
+            {
+                await BinarySaveService.SaveSlotAsync(_activeSlotIndex, _currentRun);
+            }
 
-            await BinarySaveService.SaveSlotAsync(_activeSlotIndex, _currentRun);
             await LoadSceneWithFadeAsync(_introSetupSceneName);
         }
         catch (Exception ex)
@@ -185,10 +190,10 @@ public class SaveManager : MonoBehaviour
         _currentRun.player.statFuerza = Mathf.Clamp(fuerzaLevel, 1, 10);
         _currentRun.player.statAgilidad = Mathf.Clamp(agilidadLevel, 1, 10);
 
-        await BinarySaveService.SaveSlotAsync(_activeSlotIndex, _currentRun);
-
         if (DatabaseManager.Instance != null && DatabaseManager.Instance.IsOnline())
             DatabaseManager.Instance.Characters.SaveChar(_currentRun);
+        else
+            await BinarySaveService.SaveSlotAsync(_activeSlotIndex, _currentRun);
     }
     /// <summary>
     /// Carga la partida guardada del slot seleccionado y transiciona directamente a su escena guardada.
@@ -239,10 +244,11 @@ public class SaveManager : MonoBehaviour
         try
         {
             CollectCurrentGameData(overrideSceneName);
-            await BinarySaveService.SaveSlotAsync(_activeSlotIndex, _currentRun);
 
             if (DatabaseManager.Instance != null && DatabaseManager.Instance.IsOnline())
                 DatabaseManager.Instance.Characters.SaveChar(_currentRun);
+            else
+                await BinarySaveService.SaveSlotAsync(_activeSlotIndex, _currentRun);
         }
         catch (Exception ex)
         {
@@ -296,9 +302,10 @@ public class SaveManager : MonoBehaviour
         _isSaving = true;
         try
         {
-            await BinarySaveService.SaveSlotAsync(_activeSlotIndex, _currentRun);
             if (DatabaseManager.Instance != null && DatabaseManager.Instance.IsOnline())
                 DatabaseManager.Instance.Characters.SaveChar(_currentRun);
+            else
+                await BinarySaveService.SaveSlotAsync(_activeSlotIndex, _currentRun);
         }
         finally
         {
@@ -350,7 +357,9 @@ public class SaveManager : MonoBehaviour
     }
     public async Task HandlePermadeathAsync()
     {
-        if (_currentRun != null && DatabaseManager.Instance != null && DatabaseManager.Instance.IsOnline())
+        bool isOnline = DatabaseManager.Instance != null && DatabaseManager.Instance.IsOnline();
+
+        if (_currentRun != null && isOnline)
         {
             CollectCurrentGameData();
             int finalScore = CalculateFinalScore(false);
@@ -372,14 +381,16 @@ public class SaveManager : MonoBehaviour
         _activeSlotIndex = -1;
         _currentRun = null;
 
-        if (slotToDelete >= 0)
+        if (!isOnline && slotToDelete >= 0)
             BinarySaveService.DeleteSlotSave(slotToDelete);
 
         await Task.CompletedTask;
     }
     public async Task HandleVictoryAsync()
     {
-        if (_currentRun != null && DatabaseManager.Instance != null && DatabaseManager.Instance.IsOnline())
+        bool isOnline = DatabaseManager.Instance != null && DatabaseManager.Instance.IsOnline();
+
+        if (_currentRun != null && isOnline)
         {
             CollectCurrentGameData();
             int finalScore = CalculateFinalScore(true);
@@ -396,7 +407,7 @@ public class SaveManager : MonoBehaviour
         _activeSlotIndex = -1;
         _currentRun = null;
 
-        if (slotToDelete >= 0)
+        if (!isOnline && slotToDelete >= 0)
             BinarySaveService.DeleteSlotSave(slotToDelete);
 
         await Task.CompletedTask;
@@ -424,6 +435,8 @@ public class SaveManager : MonoBehaviour
 
     public async Task ContinueFromCloudAsync(int slotIndex, string saveJsonFromDb, int characterId = -1, string fallbackNickname = "Faulvalier", float fallbackPlayTime = 0f)
     {
+        if (_isTransitioningScene) return;
+
         GameSaveContainer cloudRun = null;
 
         if (!string.IsNullOrWhiteSpace(saveJsonFromDb))
@@ -443,8 +456,17 @@ public class SaveManager : MonoBehaviour
             cloudRun.player.characterId = characterId;
 
         cloudRun.player.slotIndex = slotIndex;
-        await BinarySaveService.SaveSlotAsync(slotIndex, cloudRun);
-        await ContinueSavedGameAsync(slotIndex);
+
+        _activeSlotIndex = slotIndex;
+        _currentRun = cloudRun;
+        _hasActiveSession = true;
+        _isLoadingFromDisk = true;
+
+        string targetScene = string.IsNullOrWhiteSpace(_currentRun.player.currentScene)
+            ? _stage1SceneName
+            : _currentRun.player.currentScene;
+
+        await LoadSceneWithFadeAsync(targetScene);
     }
 
     private async Task LoadSceneWithFadeAsync(string sceneName)
