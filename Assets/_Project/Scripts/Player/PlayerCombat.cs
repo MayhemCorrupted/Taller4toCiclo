@@ -25,7 +25,11 @@ public class PlayerCombat : MonoBehaviour
     [SerializeField] private float _lightAttackImpulse = 3f;
     [SerializeField] private float _heavyAttackImpulse = 4.5f;
     [SerializeField] private LayerMask _enemyLayer;
-
+    [Header("Mobile Aim-Assist Settings")]
+    [Tooltip("Radio de auto-apuntado suave hacia enemigos cuando se juega en móvil sin Lock-On.")]
+    [SerializeField] private float _mobileSoftAimRadius = 6.5f;
+    [Tooltip("Ángulo máximo (en grados) respecto a la dirección del jugador/joystick para asistir el golpe.")]
+    [Range(15f, 180f)][SerializeField] private float _mobileSoftAimAngle = 85f;
     [Header("Lock-On Settings")]
     [SerializeField] private float _lockOnRadius = 15f;
     [Tooltip("Cooldown breve para evitar saltar múltiples enemigos con un solo giro de la rueda.")]
@@ -501,10 +505,79 @@ public class PlayerCombat : MonoBehaviour
                 transform.rotation = Quaternion.LookRotation(directionToTarget);
             }
         }
+        else if (_playerInputs.CurrentDeviceMode == "Mobile_Touch")
+        {
+            SnapForMobileTouch();
+        }
         else
         {
             SnapToMouse();
         }
+    }
+    private void SnapForMobileTouch()
+    {
+        Vector3 desiredDir = GetMobileStickWorldDirection();
+        Vector3 searchForward = desiredDir.sqrMagnitude > 0.01f ? desiredDir : transform.forward;
+
+        Transform assistedEnemy = FindBestMobileSoftAimTarget(searchForward);
+        if (assistedEnemy != null)
+        {
+            Vector3 toEnemy = assistedEnemy.position - transform.position;
+            toEnemy.y = 0f;
+            if (toEnemy.sqrMagnitude > 0.01f)
+            {
+                transform.rotation = Quaternion.LookRotation(toEnemy.normalized);
+                return;
+            }
+        }
+
+        if (desiredDir.sqrMagnitude > 0.01f)
+        {
+            transform.rotation = Quaternion.LookRotation(desiredDir);
+        }
+    }
+    private Vector3 GetMobileStickWorldDirection()
+    {
+        Vector2 input = _playerInputs.MoveInput;
+        if (input.sqrMagnitude < 0.01f) return Vector3.zero;
+
+        float targetAngle = Mathf.Atan2(input.x, input.y) * Mathf.Rad2Deg;
+        if (_mainCamera != null)
+        {
+            targetAngle += _mainCamera.transform.eulerAngles.y;
+        }
+
+        return (Quaternion.Euler(0f, targetAngle, 0f) * Vector3.forward).normalized;
+    }
+    private Transform FindBestMobileSoftAimTarget(Vector3 referenceDirection)
+    {
+        int hitCount = Physics.OverlapSphereNonAlloc(transform.position, _mobileSoftAimRadius, _hitEnemiesBuffer, _enemyLayer);
+        Transform bestTarget = null;
+        float bestScore = float.MaxValue;
+
+        for (int i = 0; i < hitCount; i++)
+        {
+            Transform candidate = _hitEnemiesBuffer[i].transform;
+            if (!IsEnemyValid(candidate)) continue;
+
+            Vector3 toCandidate = candidate.position - transform.position;
+            toCandidate.y = 0f;
+            float dist = toCandidate.magnitude;
+            if (dist < 0.05f) continue;
+
+            float angle = Vector3.Angle(referenceDirection, toCandidate / dist);
+            if (angle <= _mobileSoftAimAngle)
+            {
+                float score = dist + (angle * 0.04f);
+                if (score < bestScore)
+                {
+                    bestScore = score;
+                    bestTarget = candidate;
+                }
+            }
+        }
+
+        return bestTarget;
     }
     private void SnapToMouse()
     {
@@ -527,8 +600,8 @@ public class PlayerCombat : MonoBehaviour
     private void CombatRotation()
     {
         if (_playerFSM.CurrentState == PlayerState.Dodging ||
-            _playerFSM.CurrentState == PlayerState.Attacking ||
-            _playerFSM.CurrentState == PlayerState.Skill)
+              _playerFSM.CurrentState == PlayerState.Attacking ||
+              _playerFSM.CurrentState == PlayerState.Skill)
         {
             return;
         }
@@ -545,7 +618,18 @@ public class PlayerCombat : MonoBehaviour
         }
         else if (_playerFSM.CurrentState == PlayerState.Blocking)
         {
-            SnapToMouse();
+            if (_playerInputs.CurrentDeviceMode == "Mobile_Touch")
+            {
+                Vector3 stickDir = GetMobileStickWorldDirection();
+                if (stickDir.sqrMagnitude > 0.01f)
+                {
+                    transform.rotation = Quaternion.LookRotation(stickDir);
+                }
+            }
+            else
+            {
+                SnapToMouse();
+            }
         }
     }
 }

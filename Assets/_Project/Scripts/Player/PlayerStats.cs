@@ -8,7 +8,7 @@ public class PlayerStats : MonoBehaviour
     [Range(1, 10)] public int _staminaLevel = 1;
     [Range(1, 10)] public int _strengthLevel = 1;
     [Range(1, 10)] public int _agilityLevel = 1;
-
+    [SerializeField] private int _invulnerableFrames = 12;
     public float _armorDefense = 0;
     public float MaxHealth { get; private set; }
     public float MaxStamina { get; private set; }
@@ -81,7 +81,7 @@ public class PlayerStats : MonoBehaviour
         FuerzaMult = strengthBonus;
 
         SpeedMultiplier = 1 + (_agilityLevel * 0.03f);
-        Iframes = Mathf.CeilToInt(12 + (_agilityLevel - 1) / 2f);
+        Iframes = Mathf.CeilToInt(_invulnerableFrames + (_agilityLevel - 1) / 2f);
         Defense = 10f + _armorDefense;
         OnStatsUpdated?.Invoke();
     }

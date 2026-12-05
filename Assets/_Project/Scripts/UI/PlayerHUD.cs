@@ -12,8 +12,8 @@ public class PlayerHUD : MonoBehaviour
     [SerializeField] private Image _staminaFillImage;
     [SerializeField] private float _staminaLerpSpeed = 10f;
 
-    [Header("Interfaz de Habilidades (Ataques)")]
-    [Tooltip("Contenedor padre de la UI de ataques/habilidades que se ocultará cuando IsWeaponActive sea falso.")]
+    [Header("Interfaz de Habilidades (Ataques - Solo PC/Gamepad)")]
+    [Tooltip("Contenedor padre de la UI de ataques/habilidades que se ocultará cuando IsWeaponActive sea falso o en modo Mobile_Touch.")]
     [SerializeField] private GameObject _attacksContainer;
     [SerializeField] private Image _skillIconImage;
     [SerializeField] private Image _skillCooldownFill;
@@ -34,6 +34,7 @@ public class PlayerHUD : MonoBehaviour
     private PlayerStamina _playerStamina;
     private PlayerStats _playerStats;
     private PlayerCombat _playerCombat;
+    private PlayerInputs _playerInputs;
     private InventoryManager _inventoryManager;
 
     private float _targetStaminaFill;
@@ -66,6 +67,11 @@ public class PlayerHUD : MonoBehaviour
             _playerCombat.OnWeaponActiveChanged += HandleWeaponActiveChanged;
         }
 
+        if (_playerInputs != null)
+        {
+            _playerInputs.OnDeviceModeChanged += HandleDeviceModeChanged;
+        }
+
         if (_inventoryManager != null) _inventoryManager.OnConsumableEquipped += HandleConsumableEquipped;
 
         SyncAllHUDData();
@@ -79,6 +85,11 @@ public class PlayerHUD : MonoBehaviour
         {
             _playerCombat.OnSkillSwapped -= HandleSkillSwappedAnimated;
             _playerCombat.OnWeaponActiveChanged -= HandleWeaponActiveChanged;
+        }
+
+        if (_playerInputs != null)
+        {
+            _playerInputs.OnDeviceModeChanged -= HandleDeviceModeChanged;
         }
 
         if (_inventoryManager != null) _inventoryManager.OnConsumableEquipped -= HandleConsumableEquipped;
@@ -98,7 +109,8 @@ public class PlayerHUD : MonoBehaviour
         if (_staminaFillImage != null)
             _staminaFillImage.fillAmount = Mathf.Lerp(_staminaFillImage.fillAmount, _targetStaminaFill, dt * _staminaLerpSpeed);
 
-        if (_playerCombat != null && _skillCooldownFill != null)
+        bool isMobile = _playerInputs != null && _playerInputs.IsMobileMode;
+        if (!isMobile && _playerCombat != null && _skillCooldownFill != null)
         {
             _skillCooldownFill.fillAmount = _playerCombat.GetSkillCooldownPercentage(_playerCombat.CurrentSkillID);
         }
@@ -109,6 +121,7 @@ public class PlayerHUD : MonoBehaviour
         if (_playerStamina == null) _playerStamina = FindAnyObjectByType<PlayerStamina>();
         if (_playerStats == null) _playerStats = FindAnyObjectByType<PlayerStats>();
         if (_playerCombat == null) _playerCombat = FindAnyObjectByType<PlayerCombat>();
+        if (_playerInputs == null) _playerInputs = FindAnyObjectByType<PlayerInputs>();
         if (_inventoryManager == null) _inventoryManager = FindAnyObjectByType<InventoryManager>();
     }
     public void SyncAllHUDData()
@@ -143,6 +156,11 @@ public class PlayerHUD : MonoBehaviour
 
         UpdateDormantVisibility(force: true);
     }
+    private void HandleDeviceModeChanged(string newMode)
+    {
+        bool isWeaponActive = _playerCombat == null || _playerCombat.IsWeaponActive;
+        HandleWeaponActiveChanged(isWeaponActive);
+    }
     private void UpdateDormantVisibility(bool force = false)
     {
         if (_hudCanvasGroup == null || !_hideOutsideGameplay) return;
@@ -157,9 +175,10 @@ public class PlayerHUD : MonoBehaviour
     }
     private void HandleWeaponActiveChanged(bool isWeaponActive)
     {
+        bool isMobile = _playerInputs != null && _playerInputs.IsMobileMode;
         if (_attacksContainer != null)
         {
-            _attacksContainer.SetActive(isWeaponActive);
+            _attacksContainer.SetActive(isWeaponActive && !isMobile);
         }
     }
     private void UpdateHealthBar()
@@ -174,8 +193,9 @@ public class PlayerHUD : MonoBehaviour
     }
     private void HandleSkillSwappedAnimated(int skillID)
     {
+        bool isMobile = _playerInputs != null && _playerInputs.IsMobileMode;
         bool isGameplay = UIManager.Instance == null || UIManager.Instance.CurrentState == GameState.Gameplay;
-        ApplySkillSprite(skillID, playPunchAnimation: isGameplay && gameObject.activeInHierarchy);
+        ApplySkillSprite(skillID, playPunchAnimation: !isMobile && isGameplay && gameObject.activeInHierarchy);
     }
     private void ApplySkillSprite(int skillID, bool playPunchAnimation)
     {
