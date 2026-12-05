@@ -10550,6 +10550,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DialogueSceneEventHandler
   _eventBindings:
   - eventID: LithosellePerfomed
+    cameraTarget: {fileID: 0}
+    cameraOffset: {x: 0, y: 0, z: 0}
     onEventTriggered:
       m_PersistentCalls:
         m_Calls:
@@ -24332,79 +24334,6 @@ MonoBehaviour:
   references:
     version: 2
     RefIds: []
---- !u!1001 &1563741659
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 0}
-    m_Modifications:
-    - target: {fileID: -8679921383154817045, guid: f1b974262eb8f1e4d93c5c8bd4e5fb18, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: 167.04442
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: f1b974262eb8f1e4d93c5c8bd4e5fb18, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: 3.4661283
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: f1b974262eb8f1e4d93c5c8bd4e5fb18, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: -132.8449
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: f1b974262eb8f1e4d93c5c8bd4e5fb18, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: f1b974262eb8f1e4d93c5c8bd4e5fb18, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: f1b974262eb8f1e4d93c5c8bd4e5fb18, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: f1b974262eb8f1e4d93c5c8bd4e5fb18, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: f1b974262eb8f1e4d93c5c8bd4e5fb18, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: f1b974262eb8f1e4d93c5c8bd4e5fb18, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: f1b974262eb8f1e4d93c5c8bd4e5fb18, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -5439339606850108285, guid: f1b974262eb8f1e4d93c5c8bd4e5fb18, type: 3}
-      propertyPath: 'm_Materials.Array.data[0]'
-      value: 
-      objectReference: {fileID: 2100000, guid: 2b05388ef2c37e8478a05973d861ec40, type: 2}
-    - target: {fileID: -1130279798227702345, guid: f1b974262eb8f1e4d93c5c8bd4e5fb18, type: 3}
-      propertyPath: 'm_Materials.Array.data[0]'
-      value: 
-      objectReference: {fileID: 2100000, guid: 2b05388ef2c37e8478a05973d861ec40, type: 2}
-    - target: {fileID: -742575964717167576, guid: f1b974262eb8f1e4d93c5c8bd4e5fb18, type: 3}
-      propertyPath: 'm_Materials.Array.data[0]'
-      value: 
-      objectReference: {fileID: 2100000, guid: 2b05388ef2c37e8478a05973d861ec40, type: 2}
-    - target: {fileID: 919132149155446097, guid: f1b974262eb8f1e4d93c5c8bd4e5fb18, type: 3}
-      propertyPath: m_Name
-      value: Candelabro 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 2733044377064741245, guid: f1b974262eb8f1e4d93c5c8bd4e5fb18, type: 3}
-      propertyPath: 'm_Materials.Array.data[0]'
-      value: 
-      objectReference: {fileID: 2100000, guid: 2b05388ef2c37e8478a05973d861ec40, type: 2}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: f1b974262eb8f1e4d93c5c8bd4e5fb18, type: 3}
 --- !u!1 &1571696361
 GameObject:
   m_ObjectHideFlags: 0
@@ -34469,6 +34398,8 @@ MonoBehaviour:
     m_LocalVariables: []
   _defaultDialogue: {fileID: 0}
   _branches: []
+  _defaultCameraTarget: {fileID: 0}
+  _defaultCameraOffset: {x: 0, y: 0, z: 0}
   _defaultUIID: 
   _canRepeat: 1
   OnInteract:
@@ -34964,6 +34895,63 @@ MeshCollider:
   m_Convex: 0
   m_CookingOptions: 30
   m_Mesh: {fileID: -8757087134715015575, guid: 82b51be42fd0aeb49adc377fcd9cb526, type: 3}
+--- !u!1001 &6948363952822045550
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 1502624514412843462, guid: 5c6d0e4ceaa319640bb25b5a21ee24d4, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 167.04442
+      objectReference: {fileID: 0}
+    - target: {fileID: 1502624514412843462, guid: 5c6d0e4ceaa319640bb25b5a21ee24d4, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 2.473
+      objectReference: {fileID: 0}
+    - target: {fileID: 1502624514412843462, guid: 5c6d0e4ceaa319640bb25b5a21ee24d4, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: -132.8449
+      objectReference: {fileID: 0}
+    - target: {fileID: 1502624514412843462, guid: 5c6d0e4ceaa319640bb25b5a21ee24d4, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 1502624514412843462, guid: 5c6d0e4ceaa319640bb25b5a21ee24d4, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1502624514412843462, guid: 5c6d0e4ceaa319640bb25b5a21ee24d4, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1502624514412843462, guid: 5c6d0e4ceaa319640bb25b5a21ee24d4, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1502624514412843462, guid: 5c6d0e4ceaa319640bb25b5a21ee24d4, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1502624514412843462, guid: 5c6d0e4ceaa319640bb25b5a21ee24d4, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1502624514412843462, guid: 5c6d0e4ceaa319640bb25b5a21ee24d4, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8110696860858609188, guid: 5c6d0e4ceaa319640bb25b5a21ee24d4, type: 3}
+      propertyPath: m_Name
+      value: ChandelierV2
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 5c6d0e4ceaa319640bb25b5a21ee24d4, type: 3}
 --- !u!33 &6970650759136341963
 MeshFilter:
   m_ObjectHideFlags: 0
@@ -35040,6 +35028,6 @@ SceneRoots:
   - {fileID: 137282115}
   - {fileID: 348194960}
   - {fileID: 1278759284}
-  - {fileID: 1563741659}
+  - {fileID: 6948363952822045550}
   - {fileID: 83641176}
   - {fileID: 1078907801}

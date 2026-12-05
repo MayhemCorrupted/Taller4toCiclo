@@ -5199,6 +5199,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ItemPickUp
   _itemData: {fileID: 11400000, guid: 52fcdb34ce689b245b2876ef1e82eae8, type: 2}
   _amount: 1
+  _showInteractionPrompt: 1
   _interactionPrompt:
     m_TableReference:
       m_TableCollectionName: 
@@ -12766,6 +12767,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 23202aee96e49ef4ab0f6368c3f3fc9d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DoorController
+  _showInteractionPrompt: 1
   _interactionPrompt:
     m_TableReference:
       m_TableCollectionName: 
@@ -28894,6 +28896,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DialogueSceneEventHandler
   _eventBindings:
   - eventID: LithosellePerfomed
+    cameraTarget: {fileID: 0}
+    cameraOffset: {x: 0, y: 0, z: 0}
     onEventTriggered:
       m_PersistentCalls:
         m_Calls:
@@ -39825,6 +39829,10 @@ MonoBehaviour:
   _orbitDirectionChangeInterval: 3.5
   _retreatSpeedMultiplier: 1.15
   _combatRotationSpeed: 14
+  _repathInterval: 0.12
+  _obstacleLookahead: 1.25
+  _evasionStepDistance: 2.4
+  _stuckDetectionTime: 0.35
   _stunDuration: 0.5
   _knockbackForce: 8.5
   _knockbackFriction: 8
@@ -61446,6 +61454,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ItemPickUp
   _itemData: {fileID: 11400000, guid: 4af4af80d0ef7ec46899e6e61c768c18, type: 2}
   _amount: 1
+  _showInteractionPrompt: 1
   _interactionPrompt:
     m_TableReference:
       m_TableCollectionName: 
@@ -69495,6 +69504,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ItemPickUp
   _itemData: {fileID: 11400000, guid: 52fcdb34ce689b245b2876ef1e82eae8, type: 2}
   _amount: 1
+  _showInteractionPrompt: 1
   _interactionPrompt:
     m_TableReference:
       m_TableCollectionName: 
@@ -77326,6 +77336,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 23202aee96e49ef4ab0f6368c3f3fc9d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DoorController
+  _showInteractionPrompt: 1
   _interactionPrompt:
     m_TableReference:
       m_TableCollectionName: 
@@ -77790,6 +77801,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ded70407f7c0a82419b76bf6e4af5410, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DialogueInteraction
+  _showInteractionPrompt: 1
   _interactionPrompt:
     m_TableReference:
       m_TableCollectionName: 
@@ -77801,6 +77813,8 @@ MonoBehaviour:
     m_LocalVariables: []
   _defaultDialogue: {fileID: 0}
   _branches: []
+  _defaultCameraTarget: {fileID: 0}
+  _defaultCameraOffset: {x: 0, y: 0, z: 0}
   _defaultUIID: 
   _canRepeat: 1
   OnInteract:
