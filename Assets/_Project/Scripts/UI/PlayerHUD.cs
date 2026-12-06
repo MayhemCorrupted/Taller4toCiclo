@@ -21,9 +21,7 @@ public class PlayerHUD : MonoBehaviour
     [SerializeField] private Sprite _areaSkillSprite;
 
     [Header("Animación Cambio de Habilidad (LeanTween)")]
-    [Tooltip("El impulso de escala al cambiar de habilidad (ej: x=1.3, y=1.3 para que crezca y vuelva a 1)")]
     [SerializeField] private Vector3 _skillSwapPunchScale = new(1.3f, 1.3f, 1f);
-    [Tooltip("La distancia en Y hacia la que salta rápido al cambiar (ej: 15)")]
     [SerializeField] private float _skillSwapPunchDistanceY = 15f;
     [SerializeField] private float _skillSwapTweenDuration = 0.25f;
 
@@ -68,11 +66,13 @@ public class PlayerHUD : MonoBehaviour
         }
 
         if (_playerInputs != null)
-        {
             _playerInputs.OnDeviceModeChanged += HandleDeviceModeChanged;
-        }
 
-        if (_inventoryManager != null) _inventoryManager.OnConsumableEquipped += HandleConsumableEquipped;
+        if (_inventoryManager != null)
+            _inventoryManager.OnConsumableEquipped += HandleConsumableEquipped;
+
+        if (UIManager.Instance != null)
+            UIManager.Instance.OnGameStateChanged += HandleGameStateChanged;
 
         SyncAllHUDData();
     }
@@ -88,20 +88,26 @@ public class PlayerHUD : MonoBehaviour
         }
 
         if (_playerInputs != null)
-        {
             _playerInputs.OnDeviceModeChanged -= HandleDeviceModeChanged;
-        }
 
-        if (_inventoryManager != null) _inventoryManager.OnConsumableEquipped -= HandleConsumableEquipped;
+        if (_inventoryManager != null)
+            _inventoryManager.OnConsumableEquipped -= HandleConsumableEquipped;
+
+        if (UIManager.Instance != null)
+            UIManager.Instance.OnGameStateChanged -= HandleGameStateChanged;
     }
     private void Start()
     {
+        if (UIManager.Instance != null)
+        {
+            UIManager.Instance.OnGameStateChanged -= HandleGameStateChanged;
+            UIManager.Instance.OnGameStateChanged += HandleGameStateChanged;
+        }
+
         SyncAllHUDData();
     }
     private void Update()
     {
-        UpdateDormantVisibility();
-
         float dt = Time.unscaledDeltaTime;
 
         _healthBar.Tick(dt);
@@ -156,6 +162,10 @@ public class PlayerHUD : MonoBehaviour
 
         UpdateDormantVisibility(force: true);
     }
+    private void HandleGameStateChanged(GameState newState)
+    {
+        UpdateDormantVisibility(force: false);
+    }
     private void HandleDeviceModeChanged(string newMode)
     {
         bool isWeaponActive = _playerCombat == null || _playerCombat.IsWeaponActive;
@@ -165,7 +175,7 @@ public class PlayerHUD : MonoBehaviour
     {
         if (_hudCanvasGroup == null || !_hideOutsideGameplay) return;
 
-        bool shouldHide = UIManager.Instance != null && UIManager.Instance.CurrentState != GameState.Gameplay;
+        bool shouldHide = UIManager.Instance != null && UIManager.Instance.ShouldHideHUD;
         if (!force && shouldHide == _lastDormantHiddenState) return;
 
         _lastDormantHiddenState = shouldHide;

@@ -1,5 +1,4 @@
 using TMPro;
-using Unity.VisualScripting;
 using UnityEngine;
 using UnityEngine.UI;
 public class MobileHUDController : MonoBehaviour
@@ -7,8 +6,10 @@ public class MobileHUDController : MonoBehaviour
     [Header("Contenedores de Interfaz")]
     [Tooltip("Contenedor raíz del HUD táctil (solo activo en Mobile_Touch).")]
     [SerializeField] private GameObject _mobileHudRoot;
-    [Tooltip("Contenedor de controles de combate y movimiento (se oculta en Diálogos, Pausa o Inventario).")]
+    [Tooltip("Contenedor de controles de combate y movimiento (se oculta cuando un panel restringe acciones del jugador).")]
     [SerializeField] private GameObject _gameplayControlsGroup;
+    [Tooltip("Opcional: Contenedor de botones superiores (Inventario/Pausa) que pueden mantenerse visibles sobre paneles.")]
+    [SerializeField] private GameObject _topMenuControlsGroup;
     [Tooltip("Botón transparente de pantalla completa que aparece solo en Diálogos para avanzar el texto al tocar.")]
     [SerializeField] private Button _dialogueTapAdvanceButton;
 
@@ -32,6 +33,7 @@ public class MobileHUDController : MonoBehaviour
     [SerializeField] private MobileActionButton _switchTargetButton;
     [SerializeField] private Button _inventoryButton;
     [SerializeField] private Button _pauseButton;
+    [SerializeField] private Button _statsButton;
 
     [Header("Visual de Habilidades en Botón")]
     [SerializeField] private Image _skillIconImage;
@@ -44,12 +46,10 @@ public class MobileHUDController : MonoBehaviour
     [Header("Visual de Consumible en Botón")]
     [SerializeField] private Image _consumableIconImage;
     [SerializeField] private TextMeshProUGUI _consumableCountText;
-
     private PlayerInputs _playerInputs;
     private PlayerCombat _playerCombat;
     private PlayerInteraction _playerInteraction;
     private InventoryManager _inventoryManager;
-    private GameState _lastKnownState = (GameState)(-1);
     private void Awake()
     {
         ResolveReferences();
@@ -81,6 +81,9 @@ public class MobileHUDController : MonoBehaviour
         if (_inventoryManager != null)
             _inventoryManager.OnConsumableEquipped += HandleConsumableEquipped;
 
+        if (UIManager.Instance != null)
+            UIManager.Instance.OnGameStateChanged += HandleGameStateChanged;
+
         BindButtons();
         RefreshAllVisibility();
     }
@@ -102,10 +105,19 @@ public class MobileHUDController : MonoBehaviour
         if (_inventoryManager != null)
             _inventoryManager.OnConsumableEquipped -= HandleConsumableEquipped;
 
+        if (UIManager.Instance != null)
+            UIManager.Instance.OnGameStateChanged -= HandleGameStateChanged;
+
         UnbindButtons();
     }
     private void Start()
     {
+        if (UIManager.Instance != null)
+        {
+            UIManager.Instance.OnGameStateChanged -= HandleGameStateChanged;
+            UIManager.Instance.OnGameStateChanged += HandleGameStateChanged;
+        }
+
         RefreshAllVisibility();
     }
     private void BindButtons()
@@ -148,6 +160,9 @@ public class MobileHUDController : MonoBehaviour
 
         if (_pauseButton != null)
             _pauseButton.onClick.AddListener(OnPauseClick);
+
+        if (_statsButton != null)
+            _statsButton.onClick.AddListener(OnStatsClick);
 
         if (_dialogueTapAdvanceButton != null)
             _dialogueTapAdvanceButton.onClick.AddListener(OnInteractTap);
@@ -193,29 +208,18 @@ public class MobileHUDController : MonoBehaviour
         if (_pauseButton != null)
             _pauseButton.onClick.RemoveListener(OnPauseClick);
 
+        if (_statsButton != null)
+            _statsButton.onClick.RemoveListener(OnStatsClick);
+
         if (_dialogueTapAdvanceButton != null)
             _dialogueTapAdvanceButton.onClick.RemoveListener(OnInteractTap);
     }
     private void Update()
     {
-        if (_playerInputs == null) return;
+        if (_playerInputs == null || !_playerInputs.IsMobileMode) return;
 
-        bool isMobile = _playerInputs.IsMobileMode;
-        if (_mobileHudRoot != null && _mobileHudRoot.activeSelf != isMobile)
-        {
-            _mobileHudRoot.SetActive(isMobile);
-        }
-
-        if (!isMobile) return;
-
-        GameState currentState = UIManager.Instance != null ? UIManager.Instance.CurrentState : GameState.Gameplay;
-        if (currentState != _lastKnownState)
-        {
-            _lastKnownState = currentState;
-            UpdateStateGroups(currentState);
-        }
-
-        if (currentState == GameState.Gameplay && _moveJoystick != null)
+        bool canMove = UIManager.Instance == null || !UIManager.Instance.IsGameplayRestricted;
+        if (canMove && _moveJoystick != null)
         {
             _playerInputs.SetMobileMoveInput(_moveJoystick.InputVector, _moveJoystick.IsAutoRunning);
         }
@@ -230,7 +234,6 @@ public class MobileHUDController : MonoBehaviour
         if (_mobileHudRoot != null) _mobileHudRoot.SetActive(isMobile);
 
         GameState currentState = UIManager.Instance != null ? UIManager.Instance.CurrentState : GameState.Gameplay;
-        _lastKnownState = currentState;
         UpdateStateGroups(currentState);
 
         HandleCanInteractChanged(_playerInteraction != null && _playerInteraction.CanInteract);
@@ -243,17 +246,22 @@ public class MobileHUDController : MonoBehaviour
             HandleConsumableEquipped(_inventoryManager.EquippedConsumable, _inventoryManager.ConsumableCount);
         }
     }
+    private void HandleGameStateChanged(GameState newState)
+    {
+        UpdateStateGroups(newState);
+    }
     private void UpdateStateGroups(GameState state)
     {
-        bool isGameplay = state == GameState.Gameplay;
-
-        if (!isGameplay && _playerInputs != null)
-        {
-            _playerInputs.ResetContinuousInputs();
-        }
+        bool isRestricted = UIManager.Instance != null && UIManager.Instance.IsGameplayRestricted;
 
         if (_gameplayControlsGroup != null)
-            _gameplayControlsGroup.SetActive(isGameplay);
+            _gameplayControlsGroup.SetActive(!isRestricted);
+
+        if (_topMenuControlsGroup != null)
+        {
+            bool showTopMenus = state != GameState.Dialogue && state != GameState.GameOver;
+            _topMenuControlsGroup.SetActive(showTopMenus);
+        }
 
         if (_dialogueTapAdvanceButton != null)
             _dialogueTapAdvanceButton.gameObject.SetActive(state == GameState.Dialogue);
@@ -322,12 +330,13 @@ public class MobileHUDController : MonoBehaviour
     private void OnAttackHold() { if (_playerInputs != null) _playerInputs.TriggerMobileHeavyAttack(); }
     private void OnBlockChanged(bool pressed) { if (_playerInputs != null) _playerInputs.SetMobileBlockInput(pressed); }
     private void OnDodgeTap() { if (_playerInputs != null) _playerInputs.TriggerMobileDodge(); }
-    private void OnSkillTap() { if (_playerInputs != null) _playerInputs?.TriggerMobileSkill(); }
-    private void OnSwapSkillTap() { if (_playerInputs != null) _playerInputs?.TriggerMobileSwap(); }
-    private void OnUseItemTap() { if (_playerInputs != null) _playerInputs?.TriggerMobileUseItem(); }
-    private void OnInteractTap() { if (_playerInputs != null) _playerInputs?.TriggerMobileInteract(); }
-    private void OnLockOnTap() { if (_playerInputs != null) _playerInputs?.TriggerMobileLockOn(); }
-    private void OnSwitchTargetTap() { if (_playerInputs != null) _playerInputs?.TriggerMobileSwitchTarget(1f); }
-    private void OnInventoryClick() { if (_playerInputs != null) _playerInputs?.TriggerMobileOpenInventory(); }
-    private void OnPauseClick() { if (_playerInputs != null) _playerInputs?.TriggerMobilePause(); }
+    private void OnSkillTap() { if (_playerInputs != null) _playerInputs.TriggerMobileSkill(); }
+    private void OnSwapSkillTap() { if (_playerInputs != null) _playerInputs.TriggerMobileSwap(); }
+    private void OnUseItemTap() { if (_playerInputs != null) _playerInputs.TriggerMobileUseItem(); }
+    private void OnInteractTap() { if (_playerInputs != null) _playerInputs.TriggerMobileInteract(); }
+    private void OnLockOnTap() { if (_playerInputs != null) _playerInputs.TriggerMobileLockOn(); }
+    private void OnSwitchTargetTap() { if (_playerInputs != null) _playerInputs.TriggerMobileSwitchTarget(1f); }
+    private void OnInventoryClick() { if (_playerInputs != null) _playerInputs.TriggerMobileOpenInventory(); }
+    private void OnPauseClick() { if (_playerInputs != null) _playerInputs.TriggerMobilePause(); }
+    private void OnStatsClick() { if (UIManager.Instance != null) UIManager.Instance.TogglePanel(GameState.Stadistics); }
 }

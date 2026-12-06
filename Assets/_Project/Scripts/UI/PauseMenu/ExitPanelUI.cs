@@ -11,7 +11,7 @@ public class ExitPanelUI : MonoBehaviour
     [SerializeField] private Button _leaveGameButton;
     [SerializeField] private Button _continueButton;
 
-    [Header("Escena de Menú Principal")]
+    [Header("Escena de Menú Principal (Respaldo si no hay SaveManager)")]
     [SerializeField] private string _mainMenuSceneName;
 
     [Header("LeanTween Slide Settings")]
@@ -47,14 +47,24 @@ public class ExitPanelUI : MonoBehaviour
     }
     private void LeaveGame()
     {
-        if (string.IsNullOrWhiteSpace(_mainMenuSceneName))
+        bool hasSaveManager = SaveManager.Instance != null;
+        string targetScene = (hasSaveManager && !string.IsNullOrWhiteSpace(SaveManager.Instance.MainMenuSceneName))
+            ? SaveManager.Instance.MainMenuSceneName
+            : _mainMenuSceneName;
+
+        if (string.IsNullOrWhiteSpace(targetScene))
         {
             GameLogger.LogWarning("[ExitPanelUI] Falta asignar el nombre de la escena de menú principal.");
             return;
         }
 
+        if (hasSaveManager)
+        {
+            SaveManager.Instance.ClearActiveSession();
+        }
+
         Time.timeScale = 1f;
-        SceneManager.LoadScene(_mainMenuSceneName);
+        SceneManager.LoadScene(targetScene);
     }
     private void RequestReturnToMain()
     {

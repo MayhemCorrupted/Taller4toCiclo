@@ -378,7 +378,6 @@ Transform:
   - {fileID: 1489273649}
   - {fileID: 851241652}
   - {fileID: 1876121609}
-  - {fileID: 1768172765}
   - {fileID: 493622541}
   - {fileID: 908257635}
   - {fileID: 1563363927}
@@ -3908,6 +3907,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 46838acd8b23bef4e8e62845c1d1aeeb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PauseMenuUI
+  _restrictPlayerActions: 1
+  _hideHUDWhenOpen: 1
   _mainContainer: {fileID: 1724346327}
   _mainCanvasGroup: {fileID: 1724346334}
   _selectionContainer: {fileID: 643514341}
@@ -11937,6 +11938,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a0dcd4a60b7203f40aef5f83310fd617, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GameOverUI
+  _restrictPlayerActions: 1
+  _hideHUDWhenOpen: 1
   _canvasGroup: {fileID: 1188018069}
   _panelObject: {fileID: 1188018067}
   _victoryPanel: {fileID: 448358089}
@@ -12427,17 +12430,6 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 811507646}
   m_CullTransparentMesh: 1
---- !u!114 &812672202 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 5817562936608286061, guid: eba498c149562fe42849b8512350a024, type: 3}
-  m_PrefabInstance: {fileID: 564528346}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: f6b8b365f41fc3342b453cab12b7ce43, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::InventoryPanelUI
 --- !u!1 &815559350
 GameObject:
   m_ObjectHideFlags: 0
@@ -17656,6 +17648,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d39371e171b75d947a547711d9ba2061, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::StatsUI
+  _restrictPlayerActions: 1
+  _hideHUDWhenOpen: 1
   _statsContainer: {fileID: 2115372682}
   _availablePointsText: {fileID: 1025771028}
   _renderPreviewCamera: {fileID: 1223180314}
@@ -17675,6 +17669,7 @@ MonoBehaviour:
   - {fileID: 832299780}
   - {fileID: 1148370449}
   _confirmButton: {fileID: 1979921285}
+  _closeButton: {fileID: 0}
 --- !u!1 &1095184343
 GameObject:
   m_ObjectHideFlags: 0
@@ -29113,7 +29108,7 @@ GameObject:
   - component: {fileID: 1768172765}
   - component: {fileID: 1768172766}
   m_Layer: 0
-  m_Name: UI
+  m_Name: UI Manager
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -29127,12 +29122,12 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1768172764}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 3.26656, y: 2.17138, z: -11.43978}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 7824747}
+  m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &1768172766
 MonoBehaviour:
@@ -29146,9 +29141,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e8d74e9f7bce4ad40a3043f1529a2e02, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::UIManager
-  _pauseMenuUI: {fileID: 225891066}
-  _inventoryPanelUI: {fileID: 812672202}
-  _gameOverUI: {fileID: 755469869}
   _panelToggleCooldown: 0.1
   _gameplayCursorTexture: {fileID: 2800000, guid: eff1a78f9ce85dc4ba16d5a438c3994d, type: 3}
   _gameplayCursorHotspot: {x: 16, y: 16}
@@ -30341,6 +30333,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::MobileHUDController
   _mobileHudRoot: {fileID: 1774359632}
   _gameplayControlsGroup: {fileID: 621337018}
+  _topMenuControlsGroup: {fileID: 0}
   _dialogueTapAdvanceButton: {fileID: 2136121568}
   _moveJoystick: {fileID: 1404740726}
   _attackButton: {fileID: 1487885159}
@@ -30355,6 +30348,7 @@ MonoBehaviour:
   _switchTargetButton: {fileID: 499470364}
   _inventoryButton: {fileID: 664543718}
   _pauseButton: {fileID: 1484263177}
+  _statsButton: {fileID: 0}
   _skillIconImage: {fileID: 5500785581105229227}
   _skillCooldownFill: {fileID: 7216824995432402109}
   _distanceSkillSprite: {fileID: 1996173994, guid: 440bfc25fe2e9e94b93a011698a6e0ad, type: 3}
@@ -37073,6 +37067,7 @@ SceneRoots:
   - {fileID: 1337709983}
   - {fileID: 1145476256224936130}
   - {fileID: 308470455}
+  - {fileID: 1768172765}
   - {fileID: 7824747}
   - {fileID: 1709965398}
   - {fileID: 1399852358}

@@ -1,9 +1,12 @@
 using System.Collections;
 using UnityEngine;
 using UnityEngine.Events;
-
 public class GameOverUI : MonoBehaviour, IPanel
 {
+    [Header("Configuración de Panel")]
+    [SerializeField] private bool _restrictPlayerActions = true;
+    [SerializeField] private bool _hideHUDWhenOpen = true;
+
     [Header("Referencias de UI")]
     [SerializeField] private CanvasGroup _canvasGroup;
     [SerializeField] private GameObject _panelObject;
@@ -27,7 +30,10 @@ public class GameOverUI : MonoBehaviour, IPanel
     public UnityEvent OnGameOverOpenStart;
     [Tooltip("Se dispara cuando el Fade In termina (Alpha = 1) y los botones ya son interactuables.")]
     public UnityEvent OnGameOverFadeInComplete;
+    public GameState PanelState => GameState.GameOver;
     public bool IsOpen => _isOpen;
+    public bool RestrictPlayerActions => _restrictPlayerActions;
+    public bool HideHUDWhenOpen => _hideHUDWhenOpen;
     private Coroutine _fadeInCoroutine;
     private bool _isOpen;
     private void Awake()
@@ -40,38 +46,27 @@ public class GameOverUI : MonoBehaviour, IPanel
 
         ResetPanelVisuals();
     }
-    public void OpenVictoryPanel()
+    private void OnEnable()
     {
-        OpenOutcomePanel(isVictory: true);
+        if (UIManager.Instance != null)
+            UIManager.Instance.RegisterPanel(this);
     }
-    public void OpenDefeatPanel()
-    {
-        OpenOutcomePanel(isVictory: false);
-    }
-    public void OpenPanel()
-    {
-        OpenDefeatPanel();
-    }
+    public void OpenVictoryPanel() => OpenOutcomePanel(isVictory: true);
+    public void OpenDefeatPanel() => OpenOutcomePanel(isVictory: false);
+    public void OpenPanel() => OpenDefeatPanel();
     private void OpenOutcomePanel(bool isVictory)
     {
         if (_isOpen) return;
         _isOpen = true;
 
-        if (_victoryPanel != null)
-            _victoryPanel.SetActive(isVictory);
+        if (_victoryPanel != null) _victoryPanel.SetActive(isVictory);
+        if (_defeatPanel != null) _defeatPanel.SetActive(!isVictory);
 
-        if (_defeatPanel != null)
-            _defeatPanel.SetActive(!isVictory);
-
-        if (UIManager.Instance != null && UIManager.Instance.CurrentState != GameState.GameOver)
-        {
-            UIManager.Instance.SetGameState(GameState.GameOver);
-        }
+        if (UIManager.Instance != null)
+            UIManager.Instance.NotifyPanelOpened(this);
 
         if (_fadeInCoroutine != null)
-        {
             StopCoroutine(_fadeInCoroutine);
-        }
 
         _fadeInCoroutine = StartCoroutine(FadeInRoutine());
     }
@@ -86,10 +81,8 @@ public class GameOverUI : MonoBehaviour, IPanel
         _isOpen = false;
         ResetPanelVisuals();
 
-        if (UIManager.Instance != null && UIManager.Instance.CurrentState == GameState.GameOver)
-        {
-            UIManager.Instance.SetGameState(GameState.Gameplay);
-        }
+        if (UIManager.Instance != null)
+            UIManager.Instance.NotifyPanelClosed(this);
     }
     private IEnumerator FadeInRoutine()
     {
@@ -107,10 +100,8 @@ public class GameOverUI : MonoBehaviour, IPanel
 
         if (_startDelay > 0f)
         {
-            if (_useUnscaledTime)
-                yield return new WaitForSecondsRealtime(_startDelay);
-            else
-                yield return new WaitForSeconds(_startDelay);
+            if (_useUnscaledTime) yield return new WaitForSecondsRealtime(_startDelay);
+            else yield return new WaitForSeconds(_startDelay);
         }
 
         if (_canvasGroup != null && _fadeInDuration > 0f)
@@ -145,15 +136,8 @@ public class GameOverUI : MonoBehaviour, IPanel
             _canvasGroup.blocksRaycasts = false;
         }
 
-        if (_victoryPanel != null)
-            _victoryPanel.SetActive(false);
-
-        if (_defeatPanel != null)
-            _defeatPanel.SetActive(false);
-
-        if (_panelObject != null && _panelObject != gameObject)
-        {
-            _panelObject.SetActive(false);
-        }
+        if (_victoryPanel != null) _victoryPanel.SetActive(false);
+        if (_defeatPanel != null) _defeatPanel.SetActive(false);
+        if (_panelObject != null && _panelObject != gameObject) _panelObject.SetActive(false);
     }
 }

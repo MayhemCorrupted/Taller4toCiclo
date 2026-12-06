@@ -17,7 +17,7 @@ public class CorpseSpawner : MonoBehaviour
         RemainsData[] corpses = DatabaseManager.Instance.World.zoneRemains;
         for (int i = 0; i < corpses.Length; i++)
         {
-            Vector3 spawnPos = new Vector3(corpses[i].pos_x, corpses[i].pos_y + _yOffset, corpses[i].pos_z);
+            Vector3 spawnPos = new(corpses[i].pos_x, corpses[i].pos_y + _yOffset, corpses[i].pos_z);
             GameObject corpseObj = Instantiate(_corpsePrefab, spawnPos, Quaternion.identity);
             corpseObj.name = "Corpse_" + corpses[i].nickname;
         }

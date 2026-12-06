@@ -1,13 +1,33 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Tasks;
 using UnityEngine;
+[Serializable] public class PendingRunResult
+{
+    public int userId;
+    public int characterId;
+    public string result;
+    public int score;
+    public int playTime;
+    public string zoneName;
+    public float posX;
+    public float posY;
+    public float posZ;
+    public int isTester;
+}
+[Serializable] public class PendingRunsContainer
+{
+    public List<PendingRunResult> items = new();
+}
 public static class BinarySaveService
 {
     public const int MAX_SLOTS = 3;
     private const string SLOT_FILE_PREFIX = "rotbound_slot_";
+    private const string CLOUD_PREFIX = "rotbound_cloud_";
+    private const string PENDING_RUNS_FILE = "rotbound_pending_runs.bin";
     private const string SLOT_FILE_EXT = ".bin";
 
     private static readonly byte[] AES_KEY = Encoding.UTF8.GetBytes("Rotbound_Pandemoniac_Key_2026_32");
@@ -27,6 +47,18 @@ public static class BinarySaveService
         int clampedSlot = Mathf.Clamp(slotIndex, 0, MAX_SLOTS - 1);
         return Path.Combine(_baseDirectory, $"{SLOT_FILE_PREFIX}{clampedSlot}{SLOT_FILE_EXT}");
     }
+    private static string GetCloudCachePath(int userId, int slotIndex)
+    {
+        if (!_isInitialized) Initialize();
+        int clampedSlot = Mathf.Clamp(slotIndex, 0, MAX_SLOTS - 1);
+        return Path.Combine(_baseDirectory, $"{CLOUD_PREFIX}{userId}_slot_{clampedSlot}{SLOT_FILE_EXT}");
+    }
+    private static string GetPendingRunsPath()
+    {
+        if (!_isInitialized) Initialize();
+        return Path.Combine(_baseDirectory, PENDING_RUNS_FILE);
+    }
+    #region Slots Offline
     public static bool HasSlotSave(int slotIndex)
     {
         if (slotIndex < 0 || slotIndex >= MAX_SLOTS) return false;
@@ -114,19 +146,104 @@ public static class BinarySaveService
     public static void DeleteSlotSave(int slotIndex)
     {
         if (slotIndex < 0 || slotIndex >= MAX_SLOTS) return;
+        DeleteFileSafe(GetSlotPath(slotIndex), $"Slot {slotIndex + 1} eliminado del disco.");
+    }
+    #endregion
+    #region Caché Local de Partidas Online
+    public static async Task SaveCloudCacheAsync(int userId, int slotIndex, GameSaveContainer container)
+    {
+        if (userId <= 0 || container == null || slotIndex < 0 || slotIndex >= MAX_SLOTS) return;
+
+        container.player.slotIndex = slotIndex;
+        string path = GetCloudCachePath(userId, slotIndex);
+        string plainJson = JsonUtility.ToJson(container, false);
+
+        await Task.Run(() => WriteEncryptedBinary(path, plainJson));
+    }
+    public static async Task<GameSaveContainer> LoadCloudCacheAsync(int userId, int slotIndex)
+    {
+        if (userId <= 0 || slotIndex < 0 || slotIndex >= MAX_SLOTS) return null;
+
+        string path = GetCloudCachePath(userId, slotIndex);
+        if (!File.Exists(path)) return null;
 
         try
         {
-            string path = GetSlotPath(slotIndex);
+            string plainJson = await Task.Run(() => ReadEncryptedBinary(path));
+            return string.IsNullOrWhiteSpace(plainJson) ? null : JsonUtility.FromJson<GameSaveContainer>(plainJson);
+        }
+        catch
+        {
+            DeleteCloudCache(userId, slotIndex);
+            return null;
+        }
+    }
+    public static void DeleteCloudCache(int userId, int slotIndex)
+    {
+        if (userId <= 0 || slotIndex < 0 || slotIndex >= MAX_SLOTS) return;
+        DeleteFileSafe(GetCloudCachePath(userId, slotIndex));
+    }
+    #endregion
+    #region Cola Cifrada de Runs Finalizadas (Win / Lose)
+    public static void EnqueuePendingRun(PendingRunResult pending)
+    {
+        if (pending == null || pending.characterId <= 0) return;
+
+        PendingRunsContainer container = LoadPendingRunsContainer();
+        container.items.RemoveAll(r => r.characterId == pending.characterId);
+        container.items.Add(pending);
+
+        string json = JsonUtility.ToJson(container, false);
+        WriteEncryptedBinary(GetPendingRunsPath(), json);
+    }
+    public static List<PendingRunResult> GetPendingRuns()
+    {
+        return LoadPendingRunsContainer().items;
+    }
+    public static void OverwritePendingRuns(List<PendingRunResult> remaining)
+    {
+        string path = GetPendingRunsPath();
+        if (remaining == null || remaining.Count == 0)
+        {
+            DeleteFileSafe(path);
+            return;
+        }
+
+        PendingRunsContainer container = new() { items = remaining };
+        WriteEncryptedBinary(path, JsonUtility.ToJson(container, false));
+    }
+    private static PendingRunsContainer LoadPendingRunsContainer()
+    {
+        string path = GetPendingRunsPath();
+        if (!File.Exists(path)) return new PendingRunsContainer();
+
+        try
+        {
+            string json = ReadEncryptedBinary(path);
+            PendingRunsContainer loaded = JsonUtility.FromJson<PendingRunsContainer>(json);
+            return loaded ?? new PendingRunsContainer();
+        }
+        catch
+        {
+            DeleteFileSafe(path);
+            return new PendingRunsContainer();
+        }
+    }
+    #endregion
+    private static void DeleteFileSafe(string path, string logMessage = null)
+    {
+        try
+        {
             if (File.Exists(path))
             {
                 File.Delete(path);
-                GameLogger.LogInfo($"Slot {slotIndex + 1} eliminado del disco.");
+                if (!string.IsNullOrEmpty(logMessage))
+                    GameLogger.LogInfo(logMessage);
             }
         }
         catch (Exception ex)
         {
-            GameLogger.LogError($"Error al borrar Slot {slotIndex + 1}: {ex.Message}");
+            GameLogger.LogError($"Error al borrar archivo local: {ex.Message}");
         }
     }
     private static void WriteEncryptedBinary(string filePath, string plainJson)

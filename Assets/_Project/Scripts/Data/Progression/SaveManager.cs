@@ -4,9 +4,15 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+
 public class SaveManager : MonoBehaviour
 {
     public static SaveManager Instance { get; private set; }
+
+    [Header("Modo Testing (Build)")]
+    [Tooltip("Activa esta casilla antes de compilar una build de pruebas para marcar la sesion y sus runs en el ranking de Testers.")]
+    [SerializeField] private bool _isTesterBuild = false;
+
     [Header("Nombres de Escenas (Build Settings)")]
     [SerializeField] private string _mainMenuSceneName = "MainMenu";
     [SerializeField] private string _introSetupSceneName = "Intro_CharacterSetup";
@@ -28,13 +34,17 @@ public class SaveManager : MonoBehaviour
     private bool _isSaving;
     private bool _isTransitioningScene;
     private readonly Dictionary<string, ItemData> _runtimeItemCache = new(StringComparer.OrdinalIgnoreCase);
+
+    public bool IsTesterBuild => _isTesterBuild;
     public GameSaveContainer CurrentRun => _currentRun;
     public int ActiveSlotIndex => _activeSlotIndex;
     public bool HasActiveSession => _hasActiveSession;
     public bool IsLoadingFromDisk => _isLoadingFromDisk;
     public bool IsTransitioningScene => _isTransitioningScene;
+    public string MainMenuSceneName => _mainMenuSceneName;
     public string Stage1SceneName => _stage1SceneName;
     public string Stage2SceneName => _stage2SceneName;
+
     private void Awake()
     {
         if (Instance != null && Instance != this)
@@ -50,6 +60,7 @@ public class SaveManager : MonoBehaviour
         if (_transitionFadeUI == null)
             _transitionFadeUI = GetComponentInChildren<FadeUI>(true);
     }
+
     private void Update()
     {
         if (!_hasActiveSession || _currentRun == null) return;
@@ -57,9 +68,7 @@ public class SaveManager : MonoBehaviour
 
         _currentRun.player.playTimeSeconds += Time.unscaledDeltaTime;
     }
-    /// <summary>
-    /// Registra un ItemData en la caché persistente de SaveManager para transferirlo entre escenas.
-    /// </summary>
+
     public void RegisterKnownItem(ItemData item)
     {
         if (item == null) return;
@@ -70,17 +79,13 @@ public class SaveManager : MonoBehaviour
         if (!string.IsNullOrWhiteSpace(item.name))
             _runtimeItemCache[item.name.Trim()] = item;
     }
-    /// <summary>
-    /// Recupera un ItemData previamente registrado en la sesión por su ID o nombre de asset.
-    /// </summary>
+
     public ItemData ResolveCachedItem(string itemID)
     {
         if (string.IsNullOrWhiteSpace(itemID)) return null;
         return _runtimeItemCache.TryGetValue(itemID.Trim(), out ItemData cached) ? cached : null;
     }
-    /// <summary>
-    /// Sincroniza en memoria el inventario actual cada vez que el jugador obtiene, equipa o consume un ítem.
-    /// </summary>
+
     public void SyncInventoryFromManager(InventoryManager inventoryManager)
     {
         if (!_hasActiveSession || _currentRun == null || inventoryManager == null) return;
@@ -88,10 +93,7 @@ public class SaveManager : MonoBehaviour
         _currentRun.inventory ??= new InventorySaveData();
         inventoryManager.ExportInventoryData(_currentRun.inventory);
     }
-    /// <summary>
-    /// Determina si el jugador debe comenzar tirado en el suelo al cargar la escena actual.
-    /// Solo aplica al iniciar en Stage 1 antes de alcanzar su checkpoint.
-    /// </summary>
+
     public bool ShouldPlayerStartLaying()
     {
         if (!_hasActiveSession || _currentRun == null)
@@ -107,18 +109,21 @@ public class SaveManager : MonoBehaviour
 
         return !checkpointReached;
     }
-    /// <summary>
-    /// Sincroniza en memoria que el checkpoint de la escena actual fue alcanzado.
-    /// </summary>
+
     public void NotifyCheckpointActivated()
     {
         if (!_hasActiveSession || _currentRun == null) return;
         _currentRun.player.isCheckpointActivated = true;
     }
-    /// <summary>
-    /// Inicia una nueva partida en el slot elegido, guarda los datos iniciales
-    /// y carga de forma asíncrona la escena intermedia de Estadísticas + Diálogo.
-    /// </summary>
+
+    public void ClearActiveSession()
+    {
+        _hasActiveSession = false;
+        _activeSlotIndex = -1;
+        _currentRun = null;
+        _isLoadingFromDisk = false;
+    }
+
     public async Task StartNewGameAsync(int slotIndex, string playerNickname)
     {
         if (_isTransitioningScene || slotIndex < 0 || slotIndex >= BinarySaveService.MAX_SLOTS)
@@ -129,6 +134,8 @@ public class SaveManager : MonoBehaviour
             bool isOnline = DatabaseManager.Instance != null && DatabaseManager.Instance.IsOnline();
             if (!isOnline)
                 BinarySaveService.DeleteSlotSave(slotIndex);
+            else
+                BinarySaveService.DeleteCloudCache(DatabaseManager.Instance.currentUserId, slotIndex);
 
             _activeSlotIndex = slotIndex;
             _currentRun = new GameSaveContainer();
@@ -157,9 +164,11 @@ public class SaveManager : MonoBehaviour
             if (isOnline)
             {
                 bool done = false;
-                StartCoroutine(CreateCloudCharacterRoutine(_currentRun.player.nickname, _currentRun, () => done = true));
+                StartCoroutine(CreateCloudCharacterRoutine(slotIndex, _currentRun.player.nickname, _currentRun, () => done = true));
                 while (!done)
                     await Task.Yield();
+
+                await BinarySaveService.SaveCloudCacheAsync(DatabaseManager.Instance.currentUserId, _activeSlotIndex, _currentRun);
             }
             else
             {
@@ -173,14 +182,13 @@ public class SaveManager : MonoBehaviour
             GameLogger.LogError($"Error al iniciar nueva partida en Slot {slotIndex + 1}: {ex.Message}");
         }
     }
-    private IEnumerator CreateCloudCharacterRoutine(string nickname, GameSaveContainer container, Action onDone)
+
+    private IEnumerator CreateCloudCharacterRoutine(int slotIndex, string nickname, GameSaveContainer container, Action onDone)
     {
-        yield return StartCoroutine(DatabaseManager.Instance.Characters.AddChar(nickname, container));
+        yield return StartCoroutine(DatabaseManager.Instance.Characters.AddChar(slotIndex, nickname, container));
         onDone?.Invoke();
     }
-    /// <summary>
-    /// Guarda las estadísticas iniciales elegidas por el jugador antes de iniciar el diálogo de introducción.
-    /// </summary>
+
     public async Task ConfirmInitialStatsAsync(int vidaLevel, int staminaLevel, int fuerzaLevel, int agilidadLevel)
     {
         if (!_hasActiveSession || _currentRun == null) return;
@@ -190,14 +198,9 @@ public class SaveManager : MonoBehaviour
         _currentRun.player.statFuerza = Mathf.Clamp(fuerzaLevel, 1, 10);
         _currentRun.player.statAgilidad = Mathf.Clamp(agilidadLevel, 1, 10);
 
-        if (DatabaseManager.Instance != null && DatabaseManager.Instance.IsOnline())
-            DatabaseManager.Instance.Characters.SaveChar(_currentRun);
-        else
-            await BinarySaveService.SaveSlotAsync(_activeSlotIndex, _currentRun);
+        await PersistActiveRunAsync();
     }
-    /// <summary>
-    /// Carga la partida guardada del slot seleccionado y transiciona directamente a su escena guardada.
-    /// </summary>
+
     public async Task ContinueSavedGameAsync(int slotIndex)
     {
         if (_isTransitioningScene || slotIndex < 0 || slotIndex >= BinarySaveService.MAX_SLOTS)
@@ -223,7 +226,6 @@ public class SaveManager : MonoBehaviour
 
             await LoadSceneWithFadeAsync(targetScene);
         }
-
         catch (Exception ex)
         {
             GameLogger.LogError($"Error al cargar partida del Slot {slotIndex + 1}: {ex.Message}");
@@ -244,11 +246,7 @@ public class SaveManager : MonoBehaviour
         try
         {
             CollectCurrentGameData(overrideSceneName);
-
-            if (DatabaseManager.Instance != null && DatabaseManager.Instance.IsOnline())
-                DatabaseManager.Instance.Characters.SaveChar(_currentRun);
-            else
-                await BinarySaveService.SaveSlotAsync(_activeSlotIndex, _currentRun);
+            await PersistActiveRunAsync();
         }
         catch (Exception ex)
         {
@@ -259,10 +257,6 @@ public class SaveManager : MonoBehaviour
             _isSaving = false;
         }
     }
-    /// <summary>
-    /// Guarda el progreso actual (estado, inventario, estadísticas) y carga de forma asíncrona
-    /// el siguiente escenario manteniendo el mismo currentState entre ambas escenas.
-    /// </summary>
     public async Task TransitionToNextStageAsync(string nextSceneName, int newStateValue = -1)
     {
         if (_isTransitioningScene) return;
@@ -302,10 +296,7 @@ public class SaveManager : MonoBehaviour
         _isSaving = true;
         try
         {
-            if (DatabaseManager.Instance != null && DatabaseManager.Instance.IsOnline())
-                DatabaseManager.Instance.Characters.SaveChar(_currentRun);
-            else
-                await BinarySaveService.SaveSlotAsync(_activeSlotIndex, _currentRun);
+            await PersistActiveRunAsync();
         }
         finally
         {
@@ -313,6 +304,22 @@ public class SaveManager : MonoBehaviour
         }
 
         await LoadSceneWithFadeAsync(nextSceneName);
+    }
+    private async Task PersistActiveRunAsync()
+    {
+        if (_currentRun == null || _activeSlotIndex < 0) return;
+
+        bool isOnline = DatabaseManager.Instance != null && DatabaseManager.Instance.IsOnline();
+        if (isOnline)
+        {
+            int userId = DatabaseManager.Instance.currentUserId;
+            await BinarySaveService.SaveCloudCacheAsync(userId, _activeSlotIndex, _currentRun);
+            DatabaseManager.Instance.Characters.SaveChar(_currentRun);
+        }
+        else
+        {
+            await BinarySaveService.SaveSlotAsync(_activeSlotIndex, _currentRun);
+        }
     }
     public StageSaveData GetActiveStageSaveData()
     {
@@ -358,6 +365,7 @@ public class SaveManager : MonoBehaviour
     public async Task HandlePermadeathAsync()
     {
         bool isOnline = DatabaseManager.Instance != null && DatabaseManager.Instance.IsOnline();
+        int slotToDelete = _activeSlotIndex;
 
         if (_currentRun != null && isOnline)
         {
@@ -374,9 +382,11 @@ public class SaveManager : MonoBehaviour
                 SceneManager.GetActiveScene().name,
                 deathPos
             );
+
+            if (slotToDelete >= 0)
+                BinarySaveService.DeleteCloudCache(DatabaseManager.Instance.currentUserId, slotToDelete);
         }
 
-        int slotToDelete = _activeSlotIndex;
         _hasActiveSession = false;
         _activeSlotIndex = -1;
         _currentRun = null;
@@ -389,6 +399,7 @@ public class SaveManager : MonoBehaviour
     public async Task HandleVictoryAsync()
     {
         bool isOnline = DatabaseManager.Instance != null && DatabaseManager.Instance.IsOnline();
+        int slotToDelete = _activeSlotIndex;
 
         if (_currentRun != null && isOnline)
         {
@@ -400,9 +411,11 @@ public class SaveManager : MonoBehaviour
                 finalScore,
                 _currentRun.player.playTimeSeconds
             );
+
+            if (slotToDelete >= 0)
+                BinarySaveService.DeleteCloudCache(DatabaseManager.Instance.currentUserId, slotToDelete);
         }
 
-        int slotToDelete = _activeSlotIndex;
         _hasActiveSession = false;
         _activeSlotIndex = -1;
         _currentRun = null;
@@ -412,7 +425,7 @@ public class SaveManager : MonoBehaviour
 
         await Task.CompletedTask;
     }
-
+    public int CalculateCurrentScore() => CalculateFinalScore(false);
     public int CalculateFinalScore(bool isVictory)
     {
         int totalKills = 0;
@@ -432,10 +445,45 @@ public class SaveManager : MonoBehaviour
         int rawScore = (totalKills * 150) + (currentState * 200) + livesBonus + victoryBonus;
         return Mathf.Max(100, rawScore);
     }
+    public async Task ContinueFromCloudAsync(CloudCharacterData cloudData)
+    {
+        if (cloudData == null || !cloudData.is_occupied) return;
 
+        await ContinueFromCloudAsync(
+            cloudData.slot_index,
+            cloudData.save_json,
+            cloudData.character_id,
+            cloudData.nickname,
+            cloudData.play_time
+        );
+    }
     public async Task ContinueFromCloudAsync(int slotIndex, string saveJsonFromDb, int characterId = -1, string fallbackNickname = "Faulvalier", float fallbackPlayTime = 0f)
     {
         if (_isTransitioningScene) return;
+
+        int userId = DatabaseManager.Instance != null ? DatabaseManager.Instance.currentUserId : -1;
+        GameSaveContainer localCache = await BinarySaveService.LoadCloudCacheAsync(userId, slotIndex);
+
+        if (localCache != null &&
+            characterId > 0 &&
+            localCache.player.characterId == characterId &&
+            localCache.player.playTimeSeconds > fallbackPlayTime + 2f)
+        {
+            localCache.player.slotIndex = slotIndex;
+            _activeSlotIndex = slotIndex;
+            _currentRun = localCache;
+            _hasActiveSession = true;
+            _isLoadingFromDisk = true;
+
+            DatabaseManager.Instance.Characters.SaveChar(_currentRun);
+
+            string cachedScene = string.IsNullOrWhiteSpace(_currentRun.player.currentScene)
+                ? _stage1SceneName
+                : _currentRun.player.currentScene;
+
+            await LoadSceneWithFadeAsync(cachedScene);
+            return;
+        }
 
         GameSaveContainer cloudRun = null;
 
@@ -462,13 +510,14 @@ public class SaveManager : MonoBehaviour
         _hasActiveSession = true;
         _isLoadingFromDisk = true;
 
+        await BinarySaveService.SaveCloudCacheAsync(userId, _activeSlotIndex, _currentRun);
+
         string targetScene = string.IsNullOrWhiteSpace(_currentRun.player.currentScene)
             ? _stage1SceneName
             : _currentRun.player.currentScene;
 
         await LoadSceneWithFadeAsync(targetScene);
     }
-
     private async Task LoadSceneWithFadeAsync(string sceneName)
     {
         if (_isTransitioningScene) return;

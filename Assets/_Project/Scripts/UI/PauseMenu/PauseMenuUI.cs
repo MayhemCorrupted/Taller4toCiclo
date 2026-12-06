@@ -6,6 +6,10 @@ using UnityEngine.UI;
 public enum SectionOpened { Exit, Options, Configurations, Main }
 public class PauseMenuUI : MonoBehaviour, IPanel
 {
+    [Header("Configuración de Panel")]
+    [SerializeField] private bool _restrictPlayerActions = true;
+    [SerializeField] private bool _hideHUDWhenOpen = true;
+
     [Header("Contenedor Principal (Fade)")]
     [SerializeField] private GameObject _mainContainer;
     [SerializeField] private CanvasGroup _mainCanvasGroup;
@@ -32,6 +36,10 @@ public class PauseMenuUI : MonoBehaviour, IPanel
     public Action<bool> IsOpen;
     public SectionOpened CurrentSection { get; private set; } = SectionOpened.Main;
     public bool IsMenuOpen => _isMenuOpen;
+    public GameState PanelState => GameState.PauseMenu;
+    bool IPanel.IsOpen => _isMenuOpen;
+    public bool RestrictPlayerActions => _restrictPlayerActions;
+    public bool HideHUDWhenOpen => _hideHUDWhenOpen;
 
     private bool _isMenuOpen = false;
     private bool _isTransitioning = false;
@@ -68,6 +76,11 @@ public class PauseMenuUI : MonoBehaviour, IPanel
         EnforceLayerOrder();
         IsOpen?.Invoke(false);
     }
+    private void OnEnable()
+    {
+        if (UIManager.Instance != null)
+            UIManager.Instance.RegisterPanel(this);
+    }
     private void OnDestroy()
     {
         if (_resumeButton != null) _resumeButton.onClick.RemoveAllListeners();
@@ -77,10 +90,6 @@ public class PauseMenuUI : MonoBehaviour, IPanel
         if (_mainContainer != null) LeanTween.cancel(_mainContainer);
         if (_selectionRect != null) LeanTween.cancel(_selectionRect.gameObject);
     }
-    /// <summary>
-    /// Mantiene el orden de profundidad de atrás hacia adelante:
-    /// Config (fondo) -> Exit / Options (medio) -> Selection (frente).
-    /// </summary>
     public void EnforceLayerOrder()
     {
         if (_configPanelUI != null && _configPanelUI.PanelRect != null)
@@ -98,21 +107,27 @@ public class PauseMenuUI : MonoBehaviour, IPanel
     public void OpenPanel()
     {
         if (_isTransitioning || _isMenuOpen) return;
+
+        if (UIManager.Instance != null)
+            UIManager.Instance.NotifyPanelOpened(this);
+
         StartCoroutine(OpenMenuRoutine());
     }
-
     public void ClosePanel()
     {
-        if (_isTransitioning || !_isMenuOpen) return;
+        if (!_isMenuOpen) return;
+
+        if (_isTransitioning)
+        {
+            StopAllCoroutines();
+            _isTransitioning = false;
+        }
+
         StartCoroutine(CloseMenuRoutine());
     }
     private void ResumeGame()
     {
         if (_isTransitioning || !_isMenuOpen) return;
-
-        if (UIManager.Instance != null)
-            UIManager.Instance.SetGameState(GameState.Gameplay);
-
         ClosePanel();
     }
     public void OpenOptions()
@@ -191,6 +206,9 @@ public class PauseMenuUI : MonoBehaviour, IPanel
         _isTransitioning = true;
         _isMenuOpen = false;
         IsOpen?.Invoke(false);
+
+        if (UIManager.Instance != null)
+            UIManager.Instance.NotifyPanelClosed(this);
 
         float maxSlideOutTime = SlideOutSelection();
 

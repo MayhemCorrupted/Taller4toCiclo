@@ -693,7 +693,7 @@ GameObject:
   - component: {fileID: 156113889}
   - component: {fileID: 156113888}
   m_Layer: 5
-  m_Name: Decrease
+  m_Name: DecreaseSTR
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -2511,7 +2511,7 @@ GameObject:
   - component: {fileID: 515401789}
   - component: {fileID: 515401788}
   m_Layer: 5
-  m_Name: Decrease
+  m_Name: DecreaseSTA
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -3611,8 +3611,8 @@ RectTransform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 140958544}
-  - {fileID: 18411157}
   - {fileID: 626749474}
+  - {fileID: 18411157}
   - {fileID: 919923446}
   m_Father: {fileID: 481452351}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
@@ -4587,7 +4587,7 @@ GameObject:
   - component: {fileID: 1224738539}
   - component: {fileID: 1224738538}
   m_Layer: 5
-  m_Name: Increase
+  m_Name: IncreaseHP
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -5354,8 +5354,8 @@ RectTransform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 760506626}
-  - {fileID: 1728079965}
   - {fileID: 381224034}
+  - {fileID: 1728079965}
   - {fileID: 1331992356}
   m_Father: {fileID: 1972775068}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
@@ -5865,7 +5865,7 @@ GameObject:
   - component: {fileID: 1537848022}
   - component: {fileID: 1537848021}
   m_Layer: 5
-  m_Name: Increase
+  m_Name: IncreaseSTA
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -6654,7 +6654,7 @@ GameObject:
   - component: {fileID: 1757870864}
   - component: {fileID: 1757870863}
   m_Layer: 5
-  m_Name: Increase
+  m_Name: IncreaseSPD
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -6850,7 +6850,7 @@ GameObject:
   - component: {fileID: 1787695300}
   - component: {fileID: 1787695299}
   m_Layer: 5
-  m_Name: Increase
+  m_Name: IncreaseSTR
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -7272,8 +7272,8 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 2030410840}
-  - component: {fileID: 2030410844}
   - component: {fileID: 2030410843}
+  - component: {fileID: 2030410844}
   - component: {fileID: 2030410842}
   - component: {fileID: 2030410841}
   m_Layer: 5
@@ -7368,7 +7368,7 @@ MonoBehaviour:
   _staminaLevelText: {fileID: 1451606855}
   _staminaPreviewText: {fileID: 381224035}
   _staminaPlusButton: {fileID: 1537848021}
-  _staminaMinusButton: {fileID: 156113888}
+  _staminaMinusButton: {fileID: 515401788}
   _fuerzaLevelText: {fileID: 1343747998}
   _fuerzaPreviewText: {fileID: 1728079966}
   _fuerzaPlusButton: {fileID: 1787695299}
@@ -7448,7 +7448,7 @@ GameObject:
   - component: {fileID: 2066676550}
   - component: {fileID: 2066676549}
   m_Layer: 5
-  m_Name: Decrease
+  m_Name: DecreaseSPD
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -7569,7 +7569,7 @@ GameObject:
   - component: {fileID: 2069017345}
   - component: {fileID: 2069017344}
   m_Layer: 5
-  m_Name: Decrease
+  m_Name: DecreaseHP
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0

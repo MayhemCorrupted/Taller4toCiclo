@@ -60,7 +60,7 @@ public class StateManager : MonoBehaviour
                 _instance = FindAnyObjectByType<StateManager>(FindObjectsInactive.Include);
                 if (_instance == null && Application.isPlaying)
                 {
-                    GameObject autoObj = new GameObject("StateManager (Auto)");
+                    GameObject autoObj = new("StateManager (Auto)");
                     _instance = autoObj.AddComponent<StateManager>();
                     _isAutoCreated = true;
                 }

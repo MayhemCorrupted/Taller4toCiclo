@@ -16,6 +16,7 @@ public class PlayerInputs : MonoBehaviour
     public event Action OnUseItem;
     public event Action<string> OnDeviceModeChanged;
     [Header("Configuración Móvil / Editor")]
+    [Tooltip("Para probar el HUD y controles táctiles con el mouse.")]
     [SerializeField] private bool _simulateMobileInEditor = false;
     public Vector2 MoveInput { get; private set; }
     public bool InputRun { get; private set; }
@@ -32,23 +33,44 @@ public class PlayerInputs : MonoBehaviour
     {
         _inputActions = new();
 
-        _inputActions.Gameplay.Move.performed += ctx => MoveInput = ctx.ReadValue<Vector2>();
-        _inputActions.Gameplay.Move.canceled += ctx => MoveInput = _virtualMoveInput;
+        _inputActions.Gameplay.Move.performed += ctx =>
+        {
+            if (AreGameplayInputsEnabled) MoveInput = ctx.ReadValue<Vector2>();
+        };
+        _inputActions.Gameplay.Move.canceled += ctx =>
+        {
+            MoveInput = AreGameplayInputsEnabled ? _virtualMoveInput : Vector2.zero;
+        };
 
-        _inputActions.Gameplay.Run.performed += ctx => InputRun = true;
-        _inputActions.Gameplay.Run.canceled += ctx => InputRun = _virtualRunInput;
+        _inputActions.Gameplay.Run.performed += ctx =>
+        {
+            if (AreGameplayInputsEnabled) InputRun = true;
+        };
+        _inputActions.Gameplay.Run.canceled += ctx =>
+        {
+            InputRun = AreGameplayInputsEnabled && _virtualRunInput;
+        };
 
-        _inputActions.Gameplay.Block.performed += ctx => InputBlock = true;
-        _inputActions.Gameplay.Block.canceled += ctx => InputBlock = _virtualBlockInput;
+        _inputActions.Gameplay.Block.performed += ctx =>
+        {
+            if (AreGameplayInputsEnabled) InputBlock = true;
+        };
+        _inputActions.Gameplay.Block.canceled += ctx =>
+        {
+            InputBlock = AreGameplayInputsEnabled && _virtualBlockInput;
+        };
 
-        _inputActions.Gameplay.LightAttack.performed += ctx => OnLightAttack?.Invoke();
-        _inputActions.Gameplay.HeavyAttack.performed += ctx => OnHeavyAttack?.Invoke();
-        _inputActions.Gameplay.Skill.performed += ctx => OnSkill?.Invoke();
-        _inputActions.Gameplay.Dodge.performed += ctx => OnDodge?.Invoke();
-        _inputActions.Gameplay.Interact.performed += ctx => OnInteract?.Invoke();
-        _inputActions.Gameplay.LockOn.performed += ctx => OnLockOn?.Invoke();
-        _inputActions.Gameplay.UseItem.performed += ctx => OnUseItem?.Invoke();
-        _inputActions.Gameplay.Swap.performed += ctx => OnSwap?.Invoke();
+        _inputActions.Gameplay.LightAttack.performed += ctx => { if (AreGameplayInputsEnabled) OnLightAttack?.Invoke(); };
+        _inputActions.Gameplay.HeavyAttack.performed += ctx => { if (AreGameplayInputsEnabled) OnHeavyAttack?.Invoke(); };
+        _inputActions.Gameplay.Skill.performed += ctx => { if (AreGameplayInputsEnabled) OnSkill?.Invoke(); };
+        _inputActions.Gameplay.Dodge.performed += ctx => { if (AreGameplayInputsEnabled) OnDodge?.Invoke(); };
+        _inputActions.Gameplay.Interact.performed += ctx =>
+        {
+            if (AreGameplayInputsEnabled || IsDialogueInteractEnabled) OnInteract?.Invoke();
+        };
+        _inputActions.Gameplay.LockOn.performed += ctx => { if (AreGameplayInputsEnabled) OnLockOn?.Invoke(); };
+        _inputActions.Gameplay.UseItem.performed += ctx => { if (AreGameplayInputsEnabled) OnUseItem?.Invoke(); };
+        _inputActions.Gameplay.Swap.performed += ctx => { if (AreGameplayInputsEnabled) OnSwap?.Invoke(); };
 
         _inputActions.UI.OpenInventory.performed += ctx => OnOpenInventory?.Invoke();
         _inputActions.UI.Pause.performed += ctx => OnPause?.Invoke();
@@ -59,8 +81,14 @@ public class PlayerInputs : MonoBehaviour
     {
         _inputActions.UI.Enable();
 
-        GameState currentState = UIManager.Instance != null ? UIManager.Instance.CurrentState : GameState.Gameplay;
-        ApplyGameStateInputs(currentState);
+        if (UIManager.Instance != null)
+        {
+            SetGameplayRestricted(UIManager.Instance.IsGameplayRestricted, UIManager.Instance.CurrentState == GameState.Dialogue);
+        }
+        else
+        {
+            SetGameplayRestricted(false, false);
+        }
     }
     private void OnDisable()
     {
@@ -71,33 +99,37 @@ public class PlayerInputs : MonoBehaviour
     {
         _inputActions.Dispose();
     }
-    public void ApplyGameStateInputs(GameState state)
+    /// <summary>
+    /// Controla si el jugador puede moverse, atacar o usar habilidades según la configuración del panel abierto.
+    /// </summary>
+    public void SetGameplayRestricted(bool restrict, bool allowDialogueInteract = false)
     {
         if (_inputActions == null) return;
 
         _inputActions.UI.Enable();
 
-        if (state == GameState.Gameplay)
+        if (!restrict)
         {
             AreGameplayInputsEnabled = true;
             IsDialogueInteractEnabled = true;
             _inputActions.Gameplay.Enable();
         }
-        else if (state == GameState.Dialogue)
-        {
-            AreGameplayInputsEnabled = false;
-            IsDialogueInteractEnabled = true;
-            ResetContinuousInputs();
-            _inputActions.Gameplay.Disable();
-            _inputActions.Gameplay.Interact.Enable();
-        }
         else
         {
             AreGameplayInputsEnabled = false;
-            IsDialogueInteractEnabled = false;
+            IsDialogueInteractEnabled = allowDialogueInteract;
             ResetContinuousInputs();
             _inputActions.Gameplay.Disable();
+
+            if (allowDialogueInteract)
+            {
+                _inputActions.Gameplay.Interact.Enable();
+            }
         }
+    }
+    public void ApplyGameStateInputs(GameState state)
+    {
+        SetGameplayRestricted(state != GameState.Gameplay, state == GameState.Dialogue);
     }
     public void ResetContinuousInputs()
     {
@@ -201,51 +233,18 @@ public class PlayerInputs : MonoBehaviour
         _virtualBlockInput = isBlocking;
         InputBlock = isBlocking;
     }
-    public void TriggerMobileLightAttack()
-    {
-        if (AreGameplayInputsEnabled) OnLightAttack?.Invoke();
-    }
-    public void TriggerMobileHeavyAttack()
-    {
-        if (AreGameplayInputsEnabled) OnHeavyAttack?.Invoke();
-    }
-    public void TriggerMobileSkill()
-    {
-        if (AreGameplayInputsEnabled) OnSkill?.Invoke();
-    }
-    public void TriggerMobileDodge()
-    {
-        if (AreGameplayInputsEnabled) OnDodge?.Invoke();
-    }
-    public void TriggerMobileInteract()
-    {
-        if (AreGameplayInputsEnabled || IsDialogueInteractEnabled)
-            OnInteract?.Invoke();
-    }
-    public void TriggerMobileLockOn()
-    {
-        if (AreGameplayInputsEnabled) OnLockOn?.Invoke();
-    }
-    public void TriggerMobileSwitchTarget(float direction = 1f)
-    {
-        if (AreGameplayInputsEnabled) OnSwitchTarget?.Invoke(direction);
-    }
-    public void TriggerMobileSwap()
-    {
-        if (AreGameplayInputsEnabled) OnSwap?.Invoke();
-    }
-    public void TriggerMobileUseItem()
-    {
-        if (AreGameplayInputsEnabled) OnUseItem?.Invoke();
-    }
-    public void TriggerMobileOpenInventory()
-    {
-        OnOpenInventory?.Invoke();
-    }
-    public void TriggerMobilePause()
-    {
-        OnPause?.Invoke();
-    }
+    public void TriggerMobileLightAttack() { if (AreGameplayInputsEnabled) OnLightAttack?.Invoke(); }
+    public void TriggerMobileHeavyAttack() { if (AreGameplayInputsEnabled) OnHeavyAttack?.Invoke(); }
+    public void TriggerMobileSkill() { if (AreGameplayInputsEnabled) OnSkill?.Invoke(); }
+    public void TriggerMobileDodge() { if (AreGameplayInputsEnabled) OnDodge?.Invoke(); }
+    public void TriggerMobileInteract() { if (AreGameplayInputsEnabled || IsDialogueInteractEnabled) OnInteract?.Invoke(); }
+    public void TriggerMobileLockOn() { if (AreGameplayInputsEnabled) OnLockOn?.Invoke(); }
+    public void TriggerMobileSwitchTarget(float direction = 1f) { if (AreGameplayInputsEnabled) OnSwitchTarget?.Invoke(direction); }
+    public void TriggerMobileSwap() { if (AreGameplayInputsEnabled) OnSwap?.Invoke(); }
+    public void TriggerMobileUseItem() { if (AreGameplayInputsEnabled) OnUseItem?.Invoke(); }
+    public void TriggerMobileOpenInventory() => OnOpenInventory?.Invoke();
+    public void TriggerMobilePause() => OnPause?.Invoke();
+
     #endregion
     public void RebindAction(InputAction actionToRebind, int bindingIndex, Action onRebindComplete)
     {
@@ -260,13 +259,7 @@ public class PlayerInputs : MonoBehaviour
             })
             .Start();
     }
-    public void ResetAllBindings()
-    {
-        _inputActions.RemoveAllBindingOverrides();
-    }
-    public void ResetSpecificBinding(InputAction actionToReset)
-    {
-        actionToReset.RemoveAllBindingOverrides();
-    }
+    public void ResetAllBindings() => _inputActions.RemoveAllBindingOverrides();
+    public void ResetSpecificBinding(InputAction actionToReset) => actionToReset.RemoveAllBindingOverrides();
     public PlayerInputActions InputSystemAsset => _inputActions;
 }

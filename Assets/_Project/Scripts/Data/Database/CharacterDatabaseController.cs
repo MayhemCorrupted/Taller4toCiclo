@@ -1,29 +1,35 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Globalization;
 using UnityEngine;
 using UnityEngine.Networking;
-
 public class CharacterDatabaseController : MonoBehaviour
 {
+    private const int MAX_RETRIES = 3;
+    private const int REQUEST_TIMEOUT_SECONDS = 8;
     public CloudCharacterData[] myCharacters;
-
+    private bool _isUploadingSave;
     public IEnumerator GetChars()
     {
         myCharacters = new CloudCharacterData[0];
         if (!DatabaseManager.Instance.IsOnline()) yield break;
 
-        WWWForm form = new ();
-        form.AddField("user_id", DatabaseManager.Instance.currentUserId);
+        yield return StartCoroutine(FlushPendingRuns());
 
         string url = DatabaseManager.Instance.BaseUrl + "/get_characters.php";
 
-        using (UnityWebRequest www = UnityWebRequest.Post(url, form))
+        yield return StartCoroutine(SendPostWithRetry(url, () =>
         {
-            yield return www.SendWebRequest();
-
-            if (www.result == UnityWebRequest.Result.Success)
+            WWWForm form = new();
+            form.AddField("user_id", DatabaseManager.Instance.currentUserId);
+            return form;
+        },
+        (success, responseText) =>
+        {
+            if (success)
             {
-                CharacterListResponse res = JsonUtility.FromJson<CharacterListResponse>(www.downloadHandler.text);
+                CharacterListResponse res = JsonUtility.FromJson<CharacterListResponse>(responseText);
                 if (res != null && res.characters != null)
                 {
                     myCharacters = res.characters;
@@ -31,162 +37,238 @@ public class CharacterDatabaseController : MonoBehaviour
             }
             else
             {
-                Debug.LogError("Error al descargar tus partidas: " + www.error);
+                Debug.LogWarning("[Database] No se pudieron descargar tus partidas tras reintentos.");
             }
-        }
+        }));
     }
-
     public IEnumerator AddChar(string nickname, GameSaveContainer data)
+    {
+        int slotIdx = data != null ? data.player.slotIndex : 0;
+        yield return StartCoroutine(AddChar(slotIdx, nickname, data));
+    }
+    public IEnumerator AddChar(int slotIndex, string nickname, GameSaveContainer data)
     {
         if (!DatabaseManager.Instance.IsOnline() || data == null) yield break;
 
-        WWWForm form = new WWWForm();
-        form.AddField("user_id", DatabaseManager.Instance.currentUserId);
-        form.AddField("nickname", nickname);
-        form.AddField("save_json", JsonUtility.ToJson(data, false));
-
         string url = DatabaseManager.Instance.BaseUrl + "/create_character.php";
 
-        using (UnityWebRequest www = UnityWebRequest.Post(url, form))
+        yield return StartCoroutine(SendPostWithRetry(url, () =>
         {
-            yield return www.SendWebRequest();
-
-            if (www.result == UnityWebRequest.Result.Success)
+            WWWForm form = new();
+            form.AddField("user_id", DatabaseManager.Instance.currentUserId);
+            form.AddField("slot_index", slotIndex);
+            form.AddField("nickname", nickname);
+            form.AddField("zone_name", data.player.currentScene);
+            form.AddField("save_json", JsonUtility.ToJson(data, false));
+            return form;
+        },
+        (success, responseText) =>
+        {
+            if (success)
             {
-                CreateCharacterResponse res = JsonUtility.FromJson<CreateCharacterResponse>(www.downloadHandler.text);
+                CreateCharacterResponse res = JsonUtility.FromJson<CreateCharacterResponse>(responseText);
                 if (res != null && res.success)
                 {
                     data.player.characterId = res.character_id;
-                    yield return StartCoroutine(PostSaveChar(data));
+                    data.player.slotIndex = slotIndex;
                 }
             }
             else
             {
-                Debug.LogError("Error al crear personaje: " + www.error);
+                Debug.LogError("[Database] Error al crear personaje en la nube.");
             }
+        }));
+
+        if (data.player.characterId > 0)
+        {
+            yield return StartCoroutine(PostSaveChar(data));
         }
     }
-
     public void SaveChar(GameSaveContainer data)
     {
         if (!DatabaseManager.Instance.IsOnline() || data == null || data.player.characterId <= 0) return;
+        if (_isUploadingSave) return;
+
         StartCoroutine(PostSaveChar(data));
     }
-
     private IEnumerator PostSaveChar(GameSaveContainer data)
     {
-        WWWForm form = new();
-        form.AddField("character_id", data.player.characterId);
-        form.AddField("play_time", Mathf.RoundToInt(data.player.playTimeSeconds));
-        form.AddField("save_json", JsonUtility.ToJson(data, false));
-
+        _isUploadingSave = true;
         string url = DatabaseManager.Instance.BaseUrl + "/save_progress.php";
 
-        using (UnityWebRequest www = UnityWebRequest.Post(url, form))
+        yield return StartCoroutine(SendPostWithRetry(url, () => BuildProgressForm(data), (success, _) =>
         {
-            yield return www.SendWebRequest();
-
-            if (www.result != UnityWebRequest.Result.Success)
+            if (!success)
             {
-                Debug.LogError("Error al guardar partida: " + www.error);
+                Debug.LogWarning("[Database] Fallo sincronizacion en la nube. Progreso resguardado en cache local.");
             }
-        }
-    }
+        }));
 
-    public void SendLose(int characterId, int score, float playTimeSeconds, string sceneName, Vector3 deahtPos)
+        _isUploadingSave = false;
+    }
+    private WWWForm BuildProgressForm(GameSaveContainer data)
+    {
+        PlayerSaveData p = data.player;
+        int currentState = data.world != null && data.world.stage1 != null ? data.world.stage1.currentState : 0;
+        int currentScore = SaveManager.Instance != null ? SaveManager.Instance.CalculateCurrentScore() : 0;
+
+        WWWForm form = new();
+        form.AddField("character_id", p.characterId);
+        form.AddField("score", currentScore);
+        form.AddField("play_time", Mathf.RoundToInt(p.playTimeSeconds));
+        form.AddField("zone_name", p.currentScene);
+        form.AddField("current_state", currentState);
+        form.AddField("is_checkpoint_activated", p.isCheckpointActivated ? 1 : 0);
+        form.AddField("remaining_lives", p.remainingLives);
+        form.AddField("base_vesania", p.baseVesania);
+        form.AddField("total_deaths", p.totalDeaths);
+        form.AddField("stat_vida", p.statVida);
+        form.AddField("stat_stamina", p.statStamina);
+        form.AddField("stat_fuerza", p.statFuerza);
+        form.AddField("stat_agilidad", p.statAgilidad);
+        form.AddField("save_json", JsonUtility.ToJson(data, false));
+        return form;
+    }
+    public void SendLose(int characterId, int score, float playTimeSeconds, string sceneName, Vector3 deathPos)
     {
         if (!DatabaseManager.Instance.IsOnline() || characterId <= 0) return;
-        StartCoroutine(PostLose(characterId, score, Mathf.RoundToInt(playTimeSeconds), sceneName, deahtPos));
-    }
 
-    private IEnumerator PostLose(int characterId, int score, int playTime, string sceneName, Vector3 deahtPos)
-    {
-        string posX = deahtPos.x.ToString().Replace(',', '.');
-        string posY = deahtPos.y.ToString().Replace(',', '.');
-        string posZ = deahtPos.z.ToString().Replace(',', '.');
+        int testerFlag = DatabaseManager.Instance.IsTesterSession() ? 1 : 0;
 
-        WWWForm form = new WWWForm();
-        form.AddField("character_id", characterId);
-        form.AddField("result", "lose");
-        form.AddField("score", score);
-        form.AddField("play_time", playTime);
-        form.AddField("zone_name", sceneName);
-        form.AddField("pos_x", posX);
-        form.AddField("pos_y", posY);
-        form.AddField("pos_z", posZ);
-
-        string url = DatabaseManager.Instance.BaseUrl + "/finish_run.php";
-
-        using (UnityWebRequest www = UnityWebRequest.Post(url, form))
+        PendingRunResult pending = new()
         {
-            yield return www.SendWebRequest();
+            userId = DatabaseManager.Instance.currentUserId,
+            characterId = characterId,
+            result = "lose",
+            score = score,
+            playTime = Mathf.RoundToInt(playTimeSeconds),
+            zoneName = sceneName,
+            posX = deathPos.x,
+            posY = deathPos.y,
+            posZ = deathPos.z,
+            isTester = testerFlag
+        };
 
-            if (www.result != UnityWebRequest.Result.Success)
-            {
-                Debug.LogError("Error al guardar muerte: " + www.error);
-            }
-        }
+        BinarySaveService.EnqueuePendingRun(pending);
+        StartCoroutine(FlushPendingRuns());
     }
-
     public void SendWin(int characterId, int score, float playTimeSeconds)
     {
         if (!DatabaseManager.Instance.IsOnline() || characterId <= 0) return;
-        StartCoroutine(PostWin(characterId, score, Mathf.RoundToInt(playTimeSeconds)));
+
+        int testerFlag = DatabaseManager.Instance.IsTesterSession() ? 1 : 0;
+
+        PendingRunResult pending = new()
+        {
+            userId = DatabaseManager.Instance.currentUserId,
+            characterId = characterId,
+            result = "win",
+            score = score,
+            playTime = Mathf.RoundToInt(playTimeSeconds),
+            isTester = testerFlag
+        };
+
+        BinarySaveService.EnqueuePendingRun(pending);
+        StartCoroutine(FlushPendingRuns());
     }
-
-    private IEnumerator PostWin(int characterId, int score, int playTime)
+    public IEnumerator FlushPendingRuns()
     {
-        WWWForm form = new WWWForm();
-        form.AddField("character_id", characterId);
-        form.AddField("result", "win");
-        form.AddField("score", score);
-        form.AddField("play_time", playTime);
+        if (!DatabaseManager.Instance.IsOnline()) yield break;
 
+        List<PendingRunResult> pendingList = BinarySaveService.GetPendingRuns();
+        if (pendingList == null || pendingList.Count == 0) yield break;
+
+        List<PendingRunResult> stillPending = new();
         string url = DatabaseManager.Instance.BaseUrl + "/finish_run.php";
 
-        using (UnityWebRequest www = UnityWebRequest.Post(url, form))
+        for (int i = 0; i < pendingList.Count; i++)
         {
-            yield return www.SendWebRequest();
-
-            if (www.result != UnityWebRequest.Result.Success)
+            PendingRunResult item = pendingList[i];
+            if (item.userId != DatabaseManager.Instance.currentUserId)
             {
-                Debug.LogError("Error al guardar victoria: " + www.error);
+                stillPending.Add(item);
+                continue;
+            }
+
+            bool uploaded = false;
+            yield return StartCoroutine(SendPostWithRetry(url, () =>
+            {
+                WWWForm form = new();
+                form.AddField("character_id", item.characterId);
+                form.AddField("result", item.result);
+                form.AddField("score", item.score);
+                form.AddField("play_time", item.playTime);
+                form.AddField("is_tester", item.isTester);
+
+                if (item.result == "lose")
+                {
+                    form.AddField("zone_name", item.zoneName ?? "Stage1_Bosque");
+                    form.AddField("pos_x", item.posX.ToString(CultureInfo.InvariantCulture));
+                    form.AddField("pos_y", item.posY.ToString(CultureInfo.InvariantCulture));
+                    form.AddField("pos_z", item.posZ.ToString(CultureInfo.InvariantCulture));
+                }
+
+                return form;
+            },
+            (success, _) => uploaded = success));
+
+            if (!uploaded)
+            {
+                stillPending.Add(item);
             }
         }
-    }
 
+        BinarySaveService.OverwritePendingRuns(stillPending);
+    }
     public IEnumerator DeleteChar(int characterId)
     {
         if (!DatabaseManager.Instance.IsOnline() || characterId <= 0) yield break;
 
-        WWWForm form = new WWWForm();
-        form.AddField("character_id", characterId);
-        form.AddField("user_id", DatabaseManager.Instance.currentUserId);
-
         string url = DatabaseManager.Instance.BaseUrl + "/delete_character.php";
 
-        using (UnityWebRequest www = UnityWebRequest.Post(url, form))
+        yield return StartCoroutine(SendPostWithRetry(url, () =>
         {
-            yield return www.SendWebRequest();
+            WWWForm form = new();
+            form.AddField("character_id", characterId);
+            form.AddField("user_id", DatabaseManager.Instance.currentUserId);
+            return form;
+        },
+        (success, _) =>
+        {
+            if (!success)
+                Debug.LogError("[Database] Error al borrar tu partida.");
+        }));
 
-            if (www.result == UnityWebRequest.Result.Success)
+        yield return StartCoroutine(GetChars());
+    }
+    private IEnumerator SendPostWithRetry(string url, Func<WWWForm> formFactory, Action<bool, string> onComplete)
+    {
+        for (int attempt = 1; attempt <= MAX_RETRIES; attempt++)
+        {
+            using (UnityWebRequest www = UnityWebRequest.Post(url, formFactory()))
             {
-                if (myCharacters != null)
+                www.timeout = REQUEST_TIMEOUT_SECONDS;
+                yield return www.SendWebRequest();
+
+                if (www.result == UnityWebRequest.Result.Success)
                 {
-                    List<CloudCharacterData> list = new();
-                    for (int i = 0; i < myCharacters.Length; i++)
-                    {
-                        if (myCharacters[i].character_id != characterId)
-                            list.Add(myCharacters[i]);
-                    }
-                    myCharacters = list.ToArray();
+                    if (DatabaseManager.Instance != null)
+                        DatabaseManager.Instance.NotifyConnectionRestored();
+
+                    onComplete?.Invoke(true, www.downloadHandler.text);
+                    yield break;
                 }
-                yield return StartCoroutine(GetChars());
             }
-            else
+
+            if (attempt < MAX_RETRIES)
             {
-                Debug.LogError("Error al borrar tu partida: " + www.error);
+                yield return new WaitForSecondsRealtime(attempt);
             }
         }
+
+        if (DatabaseManager.Instance != null)
+            DatabaseManager.Instance.NotifyConnectionLost();
+
+        onComplete?.Invoke(false, null);
     }
 }
