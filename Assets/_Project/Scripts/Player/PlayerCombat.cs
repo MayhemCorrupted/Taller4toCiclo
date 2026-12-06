@@ -3,7 +3,6 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
-
 [RequireComponent(typeof(PlayerInputs))]
 [RequireComponent(typeof(PlayerFSM))]
 [RequireComponent(typeof(PlayerStats))]
@@ -18,7 +17,6 @@ public class PlayerCombat : MonoBehaviour
     [SerializeField] private bool _isWeaponActive = true;
     [Tooltip("Opcional: Objeto visual del arma en la mano del jugador para activarlo/desactivarlo junto con el estado.")]
     [SerializeField] private GameObject _weaponVisualObject;
-
     [Header("Weapon & Damage")]
     [SerializeField] private WeaponHitbox _weaponHitbox;
     [SerializeField] private float _baseWeaponDamage = 20f;
@@ -38,6 +36,16 @@ public class PlayerCombat : MonoBehaviour
     [SerializeField] private GameObject _lockOnFootIndicatorPrefab;
     [SerializeField] private float _indicatorGroundOffset = 0.05f;
 
+    [Header("Lock-On Indicator Animation (LeanTween)")]
+    [Tooltip("Multiplicador de escala en reposo respecto al tamaño base del Prefab.")]
+    [SerializeField] private float _indicatorNormalScale = 1f;
+    [Tooltip("Multiplicador inicial al fijar enemigo (ej: 2.4 = aparece al 240% y se encoge).")]
+    [SerializeField] private float _indicatorStartScaleMultiplier = 2.4f;
+    [Tooltip("Duración en segundos de la contracción hacia la escala normal.")]
+    [SerializeField] private float _indicatorAppearDuration = 0.18f;
+    [Tooltip("Curva de suavizado de LeanTween para la contracción del aro.")]
+    [SerializeField] private LeanTweenType _indicatorEaseType = LeanTweenType.easeOutCubic;
+
     [Header("Skills Settings")]
     [SerializeField] private GameObject _rangedProjectilePrefab;
     [SerializeField] private Transform _projectileSpawnPoint;
@@ -53,16 +61,15 @@ public class PlayerCombat : MonoBehaviour
     [SerializeField] private float _distanceSkillCooldownDuration = 3f;
     [SerializeField] private float _areaSkillCooldownDuration = 5f;
     [SerializeField] private float _swapCooldownDuration = 0.5f;
-
     private float _distanceSkillTimer = 0f;
     private float _areaSkillTimer = 0f;
     private float _swapCooldownTimer = 0f;
     private float _switchTargetTimer = 0f;
-
     private Transform _lockOnTarget;
     private GameObject _footIndicatorInstance;
+    private Vector3 _baseIndicatorScale = Vector3.one;
+    private int _indicatorTweenId = -1;
     private readonly List<Transform> _nearbyEnemiesCache = new(15);
-
     private PlayerInputs _playerInputs;
     private PlayerFSM _playerFSM;
     private PlayerStats _playerStats;
@@ -106,23 +113,38 @@ public class PlayerCombat : MonoBehaviour
     {
         ApplyWeaponActiveState(_isWeaponActive);
     }
-
     private void OnEnable()
     {
         _playerInputs.OnLockOn += ToggleLockOn;
         _playerInputs.OnSwitchTarget += SwitchLockOnTarget;
         _playerInputs.OnSwap += SwapSkill;
+        _playerHealth.OnPlayerDeath += HandlePlayerDeath;
     }
     private void OnDisable()
     {
         _playerInputs.OnLockOn -= ToggleLockOn;
         _playerInputs.OnSwitchTarget -= SwitchLockOnTarget;
         _playerInputs.OnSwap -= SwapSkill;
+        _playerHealth.OnPlayerDeath -= HandlePlayerDeath;
     }
     private void OnDestroy()
     {
+        CancelIndicatorTween();
         if (_footIndicatorInstance != null)
             Destroy(_footIndicatorInstance);
+    }
+    private void HandlePlayerDeath()
+    {
+        DeactivateWeapon();
+        SetLockOnTarget(null);
+    }
+    private bool IsPlayerDead()
+    {
+        if (_playerHealth != null && _playerHealth.CurrentHealth <= 0f)
+            return true;
+
+        return _playerFSM != null &&
+               (_playerFSM.CurrentState == PlayerState.Death || _playerFSM.CurrentState == PlayerState.Knockout);
     }
     private bool IsBlockedByLayingOrStandUp()
     {
@@ -147,7 +169,7 @@ public class PlayerCombat : MonoBehaviour
         UpdateCooldowns();
         CheckLockTargetValid();
 
-        if (_playerInputs.AreGameplayInputsEnabled && !IsBlockedByLayingOrStandUp())
+        if (_playerInputs.AreGameplayInputsEnabled && !IsBlockedByLayingOrStandUp() && !IsPlayerDead())
         {
             CombatRotation();
         }
@@ -161,6 +183,7 @@ public class PlayerCombat : MonoBehaviour
         if (_lockOnFootIndicatorPrefab != null)
         {
             _footIndicatorInstance = Instantiate(_lockOnFootIndicatorPrefab);
+            _baseIndicatorScale = _footIndicatorInstance.transform.localScale;
         }
         else
         {
@@ -168,7 +191,8 @@ public class PlayerCombat : MonoBehaviour
             _footIndicatorInstance.name = "LockOnFootIndicator_Temp";
             if (_footIndicatorInstance.TryGetComponent(out Collider col)) Destroy(col);
             _footIndicatorInstance.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
-            _footIndicatorInstance.transform.localScale = Vector3.one * 0.85f;
+            _baseIndicatorScale = Vector3.one * 0.85f;
+            _footIndicatorInstance.transform.localScale = _baseIndicatorScale;
         }
 
         _footIndicatorInstance.SetActive(false);
@@ -199,6 +223,30 @@ public class PlayerCombat : MonoBehaviour
             _lockOnTarget.position.z
         );
     }
+    private void PlayFootIndicatorScaleTween()
+    {
+        if (_footIndicatorInstance == null) return;
+
+        CancelIndicatorTween();
+
+        _footIndicatorInstance.transform.localScale =
+            _baseIndicatorScale * (_indicatorNormalScale * _indicatorStartScaleMultiplier);
+
+        Vector3 targetScale = _baseIndicatorScale * _indicatorNormalScale;
+        _indicatorTweenId = LeanTween
+            .scale(_footIndicatorInstance, targetScale, _indicatorAppearDuration)
+            .setEase(_indicatorEaseType)
+            .setOnComplete(() => _indicatorTweenId = -1)
+            .id;
+    }
+    private void CancelIndicatorTween()
+    {
+        if (_indicatorTweenId != -1)
+        {
+            LeanTween.cancel(_indicatorTweenId);
+            _indicatorTweenId = -1;
+        }
+    }
     private void UpdateCooldowns()
     {
         if (_distanceSkillTimer > 0f) _distanceSkillTimer -= Time.deltaTime;
@@ -213,7 +261,7 @@ public class PlayerCombat : MonoBehaviour
     }
     public void SwapSkill()
     {
-        if (!_playerInputs.AreGameplayInputsEnabled || IsBlockedByLayingOrStandUp()) return;
+        if (!_playerInputs.AreGameplayInputsEnabled || IsBlockedByLayingOrStandUp() || IsPlayerDead()) return;
         if (!_isWeaponActive || _swapCooldownTimer > 0f) return;
 
         CurrentSkillID = CurrentSkillID == 0 ? 1 : 0;
@@ -227,7 +275,7 @@ public class PlayerCombat : MonoBehaviour
     }
     public bool TrySkillAttack()
     {
-        if (!_playerInputs.AreGameplayInputsEnabled || IsBlockedByLayingOrStandUp()) return false;
+        if (!_playerInputs.AreGameplayInputsEnabled || IsBlockedByLayingOrStandUp() || IsPlayerDead()) return false;
         if (!_isWeaponActive) return false;
 
         if (_playerFSM.CurrentState != PlayerState.Idle &&
@@ -326,7 +374,7 @@ public class PlayerCombat : MonoBehaviour
     }
     public bool TryLightAttack()
     {
-        if (!_playerInputs.AreGameplayInputsEnabled || IsBlockedByLayingOrStandUp()) return false;
+        if (!_playerInputs.AreGameplayInputsEnabled || IsBlockedByLayingOrStandUp() || IsPlayerDead()) return false;
         if (!_isWeaponActive) return false;
 
         if (_playerFSM.CurrentState != PlayerState.Idle &&
@@ -340,7 +388,7 @@ public class PlayerCombat : MonoBehaviour
     }
     public bool TryHeavyAttack()
     {
-        if (!_playerInputs.AreGameplayInputsEnabled || IsBlockedByLayingOrStandUp()) return false;
+        if (!_playerInputs.AreGameplayInputsEnabled || IsBlockedByLayingOrStandUp() || IsPlayerDead()) return false;
         if (!_isWeaponActive) return false;
 
         if (_playerFSM.CurrentState != PlayerState.Idle &&
@@ -363,7 +411,7 @@ public class PlayerCombat : MonoBehaviour
     }
     public void ActivateWeapon(bool isHeavyAttack)
     {
-        if (!_isWeaponActive) return;
+        if (!_isWeaponActive || IsPlayerDead()) return;
 
         IsHeavyAttackActive = isHeavyAttack;
 
@@ -387,13 +435,24 @@ public class PlayerCombat : MonoBehaviour
         IsHeavyAttackActive = false;
         if (_weaponHitbox != null) _weaponHitbox.DisableHitbox();
     }
-
     private void SetLockOnTarget(Transform newTarget)
     {
         if (_lockOnTarget == newTarget) return;
 
         _lockOnTarget = newTarget;
-        UpdateFootIndicatorPosition();
+
+        if (_lockOnTarget != null)
+        {
+            UpdateFootIndicatorPosition();
+            PlayFootIndicatorScaleTween();
+        }
+        else
+        {
+            CancelIndicatorTween();
+            if (_footIndicatorInstance != null && _footIndicatorInstance.activeSelf)
+                _footIndicatorInstance.SetActive(false);
+        }
+
         OnLockOnTargetChanged?.Invoke(_lockOnTarget);
     }
     private bool IsEnemyValid(Transform enemyTransform)
@@ -431,7 +490,7 @@ public class PlayerCombat : MonoBehaviour
     }
     private void ToggleLockOn()
     {
-        if (!_playerInputs.AreGameplayInputsEnabled || IsBlockedByLayingOrStandUp()) return;
+        if (!_playerInputs.AreGameplayInputsEnabled || IsBlockedByLayingOrStandUp() || IsPlayerDead()) return;
 
         if (_lockOnTarget != null)
         {
@@ -443,7 +502,7 @@ public class PlayerCombat : MonoBehaviour
     }
     private void SwitchLockOnTarget(float scrollDirection)
     {
-        if (!_playerInputs.AreGameplayInputsEnabled || IsBlockedByLayingOrStandUp()) return;
+        if (!_playerInputs.AreGameplayInputsEnabled || IsBlockedByLayingOrStandUp() || IsPlayerDead()) return;
         if (_lockOnTarget == null || _switchTargetTimer > 0f) return;
 
         int hitCount = Physics.OverlapSphereNonAlloc(transform.position, _lockOnRadius, _hitEnemiesBuffer, _enemyLayer);
@@ -458,6 +517,7 @@ public class PlayerCombat : MonoBehaviour
             if (!_nearbyEnemiesCache.Contains(candidate))
                 _nearbyEnemiesCache.Add(candidate);
         }
+
         if (IsEnemyValid(_lockOnTarget) && !_nearbyEnemiesCache.Contains(_lockOnTarget))
         {
             _nearbyEnemiesCache.Add(_lockOnTarget);
@@ -487,6 +547,12 @@ public class PlayerCombat : MonoBehaviour
     private void CheckLockTargetValid()
     {
         if (_lockOnTarget == null) return;
+
+        if (IsPlayerDead())
+        {
+            SetLockOnTarget(null);
+            return;
+        }
 
         if (!IsEnemyValid(_lockOnTarget))
         {
@@ -600,8 +666,8 @@ public class PlayerCombat : MonoBehaviour
     private void CombatRotation()
     {
         if (_playerFSM.CurrentState == PlayerState.Dodging ||
-              _playerFSM.CurrentState == PlayerState.Attacking ||
-              _playerFSM.CurrentState == PlayerState.Skill)
+            _playerFSM.CurrentState == PlayerState.Attacking ||
+            _playerFSM.CurrentState == PlayerState.Skill)
         {
             return;
         }

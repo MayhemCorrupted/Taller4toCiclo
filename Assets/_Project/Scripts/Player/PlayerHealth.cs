@@ -9,7 +9,7 @@ public class PlayerHealth : Health
     public event Action OnHurt;
     public event Action OnHealed;
     public event Action OnBlockHit;
-
+    public event Action OnPlayerDeath;
     [SerializeField] private float _invulnerabilityDuration = 0.5f;
     private float _invulnerabilityTimer = 0f;
     private PlayerStats _statsSystem;
@@ -139,9 +139,10 @@ public class PlayerHealth : Health
     }
     protected override void Die()
     {
+        OnPlayerDeath?.Invoke();
         if (GameManager.Instance != null)
         {
-            if (GameManager.Instance.CurrentLives <= 1) 
+            if (GameManager.Instance.CurrentLives <= 1)
             {
                 _playerFSM.ChangeState(PlayerState.Death);
             }

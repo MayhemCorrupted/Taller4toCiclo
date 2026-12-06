@@ -859,6 +859,7 @@ GameObject:
   - component: {fileID: 6549579314429324720}
   - component: {fileID: 5425864771136907361}
   - component: {fileID: 8560937364936908712}
+  - component: {fileID: 4240091591432061961}
   - component: {fileID: 6509747470416353054}
   - component: {fileID: 981606772073517996}
   - component: {fileID: 7971053874470664046}
@@ -1013,6 +1014,32 @@ MonoBehaviour:
   _knockbackForce: 9.5
   _knockbackFriction: 8
   _disableCollidersOnDeath: 1
+--- !u!114 &4240091591432061961
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3722455436666024862}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fed9581dfc1a77b4d8641f765cdd0cf6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DamageHitFeedback
+  _health: {fileID: 2627649867585659250}
+  _targetRenderers:
+  - {fileID: 3496705357543451123}
+  - {fileID: 5298598730931058374}
+  - {fileID: 5433552445323455076}
+  - {fileID: 1611124474850734438}
+  - {fileID: 8007241943875362446}
+  _hitEmissionColor: {r: 2.5, g: 0.25, b: 0.25, a: 1}
+  _flashDuration: 0.2
+  _hitParticlePrefab: {fileID: 259789809473877546, guid: c15fc16816bf4d940844f22d583b411b, type: 3}
+  _particleSpawnPoint: {fileID: 2459939758490529220}
+  _particleOffset: {x: 0, y: 0, z: 0}
+  _randomYRotation: 1
+  _particleLifetime: 2.5
 --- !u!136 &6509747470416353054
 CapsuleCollider:
   m_ObjectHideFlags: 0
