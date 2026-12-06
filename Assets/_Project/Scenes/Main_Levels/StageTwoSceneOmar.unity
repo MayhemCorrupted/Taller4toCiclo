@@ -933,17 +933,6 @@ RectTransform:
   m_CorrespondingSourceObject: {fileID: 5751668501964662121, guid: eba498c149562fe42849b8512350a024, type: 3}
   m_PrefabInstance: {fileID: 3532042635201711751}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &110998165 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 5817562936608286061, guid: eba498c149562fe42849b8512350a024, type: 3}
-  m_PrefabInstance: {fileID: 3532042635201711751}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: f6b8b365f41fc3342b453cab12b7ce43, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::InventoryPanelUI
 --- !u!43 &129464879
 Mesh:
   m_ObjectHideFlags: 0
@@ -1802,6 +1791,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 46838acd8b23bef4e8e62845c1d1aeeb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PauseMenuUI
+  _restrictPlayerActions: 1
+  _hideHUDWhenOpen: 1
   _mainContainer: {fileID: 0}
   _mainCanvasGroup: {fileID: 0}
   _selectionContainer: {fileID: 0}
@@ -10972,6 +10963,87 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 3014035706127421481, guid: b75c9aa0f13f9d64a8f78ec5fe05de77, type: 3}
   m_PrefabInstance: {fileID: 99941353}
   m_PrefabAsset: {fileID: 0}
+--- !u!1001 &975431877
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: -8679921383154817045, guid: 64736e8da1c9c8947a0f0f64881334e0, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 150.43817
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 64736e8da1c9c8947a0f0f64881334e0, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 2.7521029
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 64736e8da1c9c8947a0f0f64881334e0, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: -148.84213
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 64736e8da1c9c8947a0f0f64881334e0, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 64736e8da1c9c8947a0f0f64881334e0, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 64736e8da1c9c8947a0f0f64881334e0, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 64736e8da1c9c8947a0f0f64881334e0, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 64736e8da1c9c8947a0f0f64881334e0, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 64736e8da1c9c8947a0f0f64881334e0, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 64736e8da1c9c8947a0f0f64881334e0, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8163894766602736875, guid: 64736e8da1c9c8947a0f0f64881334e0, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: cee15a1663d45b84984f07fa400ad13c, type: 2}
+    - target: {fileID: -6904173500199925493, guid: 64736e8da1c9c8947a0f0f64881334e0, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: cee15a1663d45b84984f07fa400ad13c, type: 2}
+    - target: {fileID: -6581863086329954935, guid: 64736e8da1c9c8947a0f0f64881334e0, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: cee15a1663d45b84984f07fa400ad13c, type: 2}
+    - target: {fileID: -5978497216398901656, guid: 64736e8da1c9c8947a0f0f64881334e0, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: cee15a1663d45b84984f07fa400ad13c, type: 2}
+    - target: {fileID: -170325866417474256, guid: 64736e8da1c9c8947a0f0f64881334e0, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: cee15a1663d45b84984f07fa400ad13c, type: 2}
+    - target: {fileID: 919132149155446097, guid: 64736e8da1c9c8947a0f0f64881334e0, type: 3}
+      propertyPath: m_Name
+      value: Atlast_low
+      objectReference: {fileID: 0}
+    - target: {fileID: 7650939534384952025, guid: 64736e8da1c9c8947a0f0f64881334e0, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: cee15a1663d45b84984f07fa400ad13c, type: 2}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 64736e8da1c9c8947a0f0f64881334e0, type: 3}
 --- !u!1 &975862166
 GameObject:
   m_ObjectHideFlags: 0
@@ -14830,6 +14902,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d39371e171b75d947a547711d9ba2061, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::StatsUI
+  _restrictPlayerActions: 1
+  _hideHUDWhenOpen: 1
   _statsContainer: {fileID: 2115372682}
   _availablePointsText: {fileID: 1025771028}
   _renderPreviewCamera: {fileID: 0}
@@ -14849,6 +14923,7 @@ MonoBehaviour:
   - {fileID: 832299780}
   - {fileID: 1148370449}
   _confirmButton: {fileID: 1979921285}
+  _closeButton: {fileID: 0}
 --- !u!1 &1132017676
 GameObject:
   m_ObjectHideFlags: 0
@@ -27910,9 +27985,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e8d74e9f7bce4ad40a3043f1529a2e02, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::UIManager
-  _pauseMenuUI: {fileID: 225891066}
-  _inventoryPanelUI: {fileID: 110998165}
-  _gameOverUI: {fileID: 0}
   _panelToggleCooldown: 0.1
   _gameplayCursorTexture: {fileID: 0}
   _gameplayCursorHotspot: {x: 16, y: 16}
@@ -35031,3 +35103,4 @@ SceneRoots:
   - {fileID: 6948363952822045550}
   - {fileID: 83641176}
   - {fileID: 1078907801}
+  - {fileID: 975431877}
