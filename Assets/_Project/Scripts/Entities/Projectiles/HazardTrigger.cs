@@ -1,10 +1,12 @@
 
 using UnityEngine;
+using System.Collections;
 
 public enum HazardTriggerMode
 {
     Projectile,
-    ContactHazard
+    ContactHazard,
+    ExtendableHazard
 }
 
 [RequireComponent(typeof(Collider))]
@@ -40,13 +42,29 @@ public class HazardTrigger : MonoBehaviour
     [SerializeField] private GameObject _visualPrefab;
     [Tooltip("Segundos antes de destruir el objeto visual instanciado (0 = no destruir automáticamente).")]
     [Min(0f)][SerializeField] private float _visualLifetime = 2f;
+
+    [Header("Configuración: Modo ExtendableHazard (Pinchos retráctiles)")]
+    [Tooltip("Objeto de la escena que se moverá (ej. los pinchos escondidos en la pared).")]
+    [SerializeField] private Transform _movingHazard;
+    [Tooltip("Distancia en metros que avanzará hacia su eje azul (Forward).")]
+    [SerializeField] private float _extendDistance = 2f;
+    [Tooltip("Velocidad a la que sale de la pared.")]
+    [Min(0.1f)][SerializeField] private float _extendSpeed = 15f;
+    [Tooltip("Segundos que se queda afuera antes de retraerse.")]
+    [Min(0f)][SerializeField] private float _stayExtendedTime = 1.5f;
+    [Tooltip("Velocidad a la que regresa dentro de la pared.")]
+    [Min(0.1f)][SerializeField] private float _retractSpeed = 5f;
+
     private float _nextTriggerTime;
     private bool _hasTriggered;
+    private bool _isExtending;
+
     private void Reset()
     {
         Collider col = GetComponent<Collider>();
         if (col != null) col.isTrigger = true;
     }
+
     private void Awake()
     {
         Collider col = GetComponent<Collider>();
@@ -55,19 +73,23 @@ public class HazardTrigger : MonoBehaviour
             col.isTrigger = true;
         }
     }
+
     private void OnTriggerEnter(Collider other)
     {
         TryActivateHazard(other);
     }
+
     private void OnTriggerStay(Collider other)
     {
         if (!_retriggerWhileInside) return;
         TryActivateHazard(other);
     }
+
     private void TryActivateHazard(Collider other)
     {
         if (_triggerOnce && _hasTriggered) return;
         if (Time.time < _nextTriggerTime) return;
+        if (_mode == HazardTriggerMode.ExtendableHazard && _isExtending) return;
 
         PlayerHealth playerHealth = other.GetComponentInParent<PlayerHealth>();
         if (playerHealth == null) return;
@@ -79,11 +101,16 @@ public class HazardTrigger : MonoBehaviour
         {
             ExecuteProjectileMode(playerHealth.transform);
         }
+        else if (_mode == HazardTriggerMode.ExtendableHazard)
+        {
+            StartCoroutine(ExecuteExtendableMode());
+        }
         else
         {
             ExecuteContactHazardMode(playerHealth);
         }
     }
+
     private void ExecuteProjectileMode(Transform playerTransform)
     {
         if (_projectilePrefab == null)
@@ -114,6 +141,7 @@ public class HazardTrigger : MonoBehaviour
         EntityProjectile projectileInstance = Instantiate(_projectilePrefab, origin.position, spawnRotation);
         projectileInstance.Init(fireDirection, _projectileSpeed, _damage, _projectileLifetime, transform, _knockbackForce);
     }
+
     private void ExecuteContactHazardMode(PlayerHealth playerHealth)
     {
         if (_spawnPoint != null && _visualPrefab != null)
@@ -141,5 +169,40 @@ public class HazardTrigger : MonoBehaviour
                 playerMovement.ApplyKnockback(pushDirection, _knockbackForce);
             }
         }
+    }
+
+    private IEnumerator ExecuteExtendableMode()
+    {
+        if (_movingHazard == null)
+        {
+            GameLogger.LogWarning($"[HazardTrigger] '{gameObject.name}' está en modo ExtendableHazard pero no tiene _movingHazard asignado.");
+            yield break;
+        }
+
+        _isExtending = true;
+
+        Vector3 startPos = _movingHazard.position;
+        Vector3 targetPos = startPos + (_movingHazard.forward * _extendDistance);
+
+        while (Vector3.Distance(_movingHazard.position, targetPos) > 0.01f)
+        {
+            _movingHazard.position = Vector3.MoveTowards(_movingHazard.position, targetPos, _extendSpeed * Time.deltaTime);
+            yield return null;
+        }
+        _movingHazard.position = targetPos;
+
+        if (_stayExtendedTime > 0f)
+        {
+            yield return new WaitForSeconds(_stayExtendedTime);
+        }
+
+        while (Vector3.Distance(_movingHazard.position, startPos) > 0.01f)
+        {
+            _movingHazard.position = Vector3.MoveTowards(_movingHazard.position, startPos, _retractSpeed * Time.deltaTime);
+            yield return null;
+        }
+        _movingHazard.position = startPos;
+
+        _isExtending = false;
     }
 }
