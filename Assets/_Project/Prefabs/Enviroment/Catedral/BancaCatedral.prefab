@@ -105,6 +105,7 @@ GameObject:
   - component: {fileID: 6128370498609807411}
   - component: {fileID: 6411978333520864072}
   - component: {fileID: 8443852684822507280}
+  - component: {fileID: 7841986444612409536}
   m_Layer: 9
   m_Name: BancaCatedral
   m_TagString: Untagged
@@ -154,14 +155,16 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 906f5b7d56d1dc643b5663a6dc915a1f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BreakableObject
+  _isBreakable: 1
   _canBeBrokenByAttack: 1
   _canBeBrokenByDash: 1
-  _dashDamageAmount: 999
+  _dashDamageAmount: 9
+  _dashContactMargin: 0.12
   _objectEvents: []
   _intactVisual: {fileID: 0}
   _fracturedContainer: {fileID: 0}
   _meshPieces:
-  - {fileID: 0}
+  - {fileID: 3102960830046239727}
   - {fileID: 3633318819779908798}
   - {fileID: 3034317544466728375}
   - {fileID: 206416286599448263}
@@ -285,6 +288,33 @@ MonoBehaviour:
           m_Key: 
         m_FallbackState: 0
         m_WaitForCompletion: 0
+--- !u!54 &7841986444612409536
+Rigidbody:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1704773733508143908}
+  serializedVersion: 5
+  m_Mass: 1
+  m_LinearDamping: 0
+  m_AngularDamping: 0.05
+  m_CenterOfMass: {x: 0, y: 0, z: 0}
+  m_InertiaTensor: {x: 1, y: 1, z: 1}
+  m_InertiaRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ImplicitCom: 1
+  m_ImplicitTensor: 1
+  m_UseGravity: 0
+  m_IsKinematic: 1
+  m_Interpolate: 0
+  m_Constraints: 0
+  m_CollisionDetection: 2
 --- !u!1 &2448677306286431360
 GameObject:
   m_ObjectHideFlags: 0
