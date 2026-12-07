@@ -30,7 +30,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 36096615715313253}
   serializedVersion: 2
-  m_LocalRotation: {x: -0, y: 0.7071057, z: -0, w: 0.7071079}
+  m_LocalRotation: {x: 0, y: 0.7071068, z: 0, w: 0.7071068}
   m_LocalPosition: {x: 1.8, y: -13.44, z: 10.7}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
@@ -95,16 +95,18 @@ MonoBehaviour:
   - {fileID: 9208780410290716106}
   - {fileID: 2218179361652008712}
   - {fileID: 6704496037846917765}
-  _explosionForce: 3.5
-  _explosionRadius: 1.5
-  _upwardModifier: 0.45
-  _pieceMass: 0.4
+  _explosionForce: 7
+  _explosionRadius: 3
+  _upwardModifier: 0.9
+  _pieceMass: 0.5
   _piecesExcludeLayers:
     serializedVersion: 2
     m_Bits: 0
-  _delayBeforeShrink: 4
-  _shrinkDuration: 0.45
-  _shrinkEaseType: 1
+  _smokeVfxPrefab: {fileID: 2778666185788684185, guid: 62d2f934291e21841a0d3827e4548728, type: 3}
+  _vfxSpawnOffset: {x: 0, y: 0.5, z: 0}
+  _delayBeforeFade: 2
+  _fadeDuration: 0.45
+  _fadeEaseType: 3
 --- !u!114 &6955302433638634017
 MonoBehaviour:
   m_ObjectHideFlags: 0
