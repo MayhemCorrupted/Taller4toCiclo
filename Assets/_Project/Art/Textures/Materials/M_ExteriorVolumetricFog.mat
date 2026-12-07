@@ -8,8 +8,8 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: M_ExteriorVolumetricFog
-  m_Shader: {fileID: -6465566751694194690, guid: f9ec5be41dbf8804995bc01b159d3bec, type: 3}
-  m_Parent: {fileID: 0}
+  m_Shader: {fileID: -6465566751694194690, guid: 4c94de4e2ceb38d4999b7c0d39dad12b, type: 3}
+  m_Parent: {fileID: 2100000, guid: 10076f826462ad846b284b7c671a8fd6, type: 2}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
   m_InvalidKeywords: []
@@ -23,36 +23,10 @@ Material:
   m_LockedProperties: 
   m_SavedProperties:
     serializedVersion: 3
-    m_TexEnvs:
-    - unity_Lightmaps:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - unity_LightmapsInd:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - unity_ShadowMasks:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
+    m_TexEnvs: []
     m_Ints: []
-    m_Floats:
-    - _DepthFadeDistance: 1.5
-    - _ExteriorFogDensity: 0.65
-    - _ExteriorFogFalloff: 2
-    - _ExteriorFogHeight: 1.5
-    - _FogClearFalloff: 3.6
-    - _FogClearRadius: 2.4
-    - _FogPushStrength: 0.35
-    - _NoiseScale: 0.5
-    - _QueueControl: 0
-    - _QueueOffset: 0
-    m_Colors:
-    - _ExteriorFogColor: {r: 0.3584906, g: 0.3584906, b: 0.3584906, a: 1}
-    - _ExteriorFogWindSpeed: {r: 0.04, g: 0.02, b: 0, a: 0}
-    - _PlayerVelocity: {r: 0, g: 0, b: 0, a: 0}
-    - _PlayerWorldPos: {r: 0, g: 0, b: 0, a: 0}
+    m_Floats: []
+    m_Colors: []
   m_BuildTextureStacks: []
   m_AllowLocking: 1
 --- !u!114 &7211290845849353077
