@@ -61,15 +61,21 @@ public class PlayerCombat : MonoBehaviour
     [SerializeField] private float _distanceSkillCooldownDuration = 3f;
     [SerializeField] private float _areaSkillCooldownDuration = 5f;
     [SerializeField] private float _swapCooldownDuration = 0.5f;
+
     private float _distanceSkillTimer = 0f;
     private float _areaSkillTimer = 0f;
     private float _swapCooldownTimer = 0f;
     private float _switchTargetTimer = 0f;
+
     private Transform _lockOnTarget;
     private GameObject _footIndicatorInstance;
     private Vector3 _baseIndicatorScale = Vector3.one;
     private int _indicatorTweenId = -1;
-    private readonly List<Transform> _nearbyEnemiesCache = new(15);
+
+    private readonly List<Transform> _nearbyEnemiesCache = new(32);
+    private readonly List<string> _nearbyTagsCache = new(12);
+    private readonly Collider[] _hitEnemiesBuffer = new Collider[64];
+
     private PlayerInputs _playerInputs;
     private PlayerFSM _playerFSM;
     private PlayerStats _playerStats;
@@ -78,7 +84,6 @@ public class PlayerCombat : MonoBehaviour
     private PlayerHealth _playerHealth;
     private PlayerAnimator _playerAnimator;
     private Camera _mainCamera;
-    private readonly Collider[] _hitEnemiesBuffer = new Collider[15];
     public bool IsHeavyAttackActive { get; private set; } = false;
     public bool IsWeaponActive
     {
@@ -92,7 +97,6 @@ public class PlayerCombat : MonoBehaviour
     }
     public Transform LockOnTarget => _lockOnTarget;
     public int CurrentSkillID { get; private set; } = 0;
-
     public event Action<bool> OnWeaponActiveChanged;
     public event Action<int> OnSkillSwapped;
     public event Action<Transform> OnLockOnTargetChanged;
@@ -115,14 +119,16 @@ public class PlayerCombat : MonoBehaviour
     }
     private void OnEnable()
     {
-        _playerInputs.OnLockOn += ToggleLockOn;
+        _playerInputs.OnLockOnTap += HandleLockOnTap;
+        _playerInputs.OnLockOnHold += HandleLockOnHold;
         _playerInputs.OnSwitchTarget += SwitchLockOnTarget;
         _playerInputs.OnSwap += SwapSkill;
         _playerHealth.OnPlayerDeath += HandlePlayerDeath;
     }
     private void OnDisable()
     {
-        _playerInputs.OnLockOn -= ToggleLockOn;
+        _playerInputs.OnLockOnTap -= HandleLockOnTap;
+        _playerInputs.OnLockOnHold -= HandleLockOnHold;
         _playerInputs.OnSwitchTarget -= SwitchLockOnTarget;
         _playerInputs.OnSwap -= SwapSkill;
         _playerHealth.OnPlayerDeath -= HandlePlayerDeath;
@@ -212,7 +218,10 @@ public class PlayerCombat : MonoBehaviour
             _footIndicatorInstance.SetActive(true);
 
         float footY = _lockOnTarget.position.y;
-        if (_lockOnTarget.TryGetComponent(out Collider targetCollider))
+        if (!_lockOnTarget.TryGetComponent<Collider>(out var targetCollider))
+            targetCollider = _lockOnTarget.GetComponentInChildren<Collider>();
+
+        if (targetCollider != null)
         {
             footY = targetCollider.bounds.min.y;
         }
@@ -331,13 +340,11 @@ public class PlayerCombat : MonoBehaviour
 
             for (int i = 0; i < hitCount; i++)
             {
-                if (_hitEnemiesBuffer[i].TryGetComponent(out Health enemyHealth))
+                Health enemyHealth = _hitEnemiesBuffer[i].GetComponentInParent<Health>();
+                if (enemyHealth != null && enemyHealth.TakeDamage(damage))
                 {
-                    if (enemyHealth.TakeDamage(damage))
-                    {
-                        hitAnyEnemy = true;
-                        OnAreaSkillHitEnemy?.Invoke(enemyHealth);
-                    }
+                    hitAnyEnemy = true;
+                    OnAreaSkillHitEnemy?.Invoke(enemyHealth);
                 }
             }
 
@@ -455,6 +462,32 @@ public class PlayerCombat : MonoBehaviour
 
         OnLockOnTargetChanged?.Invoke(_lockOnTarget);
     }
+    private Transform ResolveTargetTransform(Collider col)
+    {
+        if (col == null) return null;
+
+        Health health = col.GetComponentInParent<Health>();
+        if (health != null)
+            return health.transform;
+
+        if (col.attachedRigidbody != null)
+            return col.attachedRigidbody.transform;
+
+        return col.transform;
+    }
+    private string GetTargetCategoryTag(Transform target)
+    {
+        Transform current = target;
+        while (current != null)
+        {
+            if (!current.CompareTag("Untagged"))
+                return current.tag;
+
+            current = current.parent;
+        }
+
+        return "Untagged";
+    }
     private bool IsEnemyValid(Transform enemyTransform)
     {
         if (enemyTransform == null || !enemyTransform.gameObject.activeInHierarchy)
@@ -466,16 +499,21 @@ public class PlayerCombat : MonoBehaviour
 
         return Vector3.Distance(transform.position, enemyTransform.position) <= _lockOnRadius;
     }
-    private Transform FindClosestEnemyInRange(Transform excludeTarget = null)
+    private Transform FindClosestEnemyInRange(Transform excludeTarget = null, string requiredTag = null)
     {
         int hitCount = Physics.OverlapSphereNonAlloc(transform.position, _lockOnRadius, _hitEnemiesBuffer, _enemyLayer);
         float closestDistance = Mathf.Infinity;
         Transform closestEnemy = null;
 
+        bool filterByTag = !string.IsNullOrEmpty(requiredTag);
+
         for (int i = 0; i < hitCount; i++)
         {
-            Transform candidate = _hitEnemiesBuffer[i].transform;
-            if (candidate == excludeTarget || !IsEnemyValid(candidate))
+            Transform candidate = ResolveTargetTransform(_hitEnemiesBuffer[i]);
+            if (candidate == null || candidate == excludeTarget || !IsEnemyValid(candidate))
+                continue;
+
+            if (filterByTag && !string.Equals(GetTargetCategoryTag(candidate), requiredTag, StringComparison.Ordinal))
                 continue;
 
             float distance = Vector3.Distance(transform.position, candidate.position);
@@ -488,30 +526,46 @@ public class PlayerCombat : MonoBehaviour
 
         return closestEnemy;
     }
-    private void ToggleLockOn()
+    private void HandleLockOnTap()
+    {
+        if (!_playerInputs.AreGameplayInputsEnabled || IsBlockedByLayingOrStandUp() || IsPlayerDead()) return;
+
+        if (_lockOnTarget == null)
+        {
+            SetLockOnTarget(FindClosestEnemyInRange());
+            return;
+        }
+
+        if (!TrySwitchLockOnCategory())
+        {
+            SetLockOnTarget(null);
+        }
+    }
+    private void HandleLockOnHold()
     {
         if (!_playerInputs.AreGameplayInputsEnabled || IsBlockedByLayingOrStandUp() || IsPlayerDead()) return;
 
         if (_lockOnTarget != null)
         {
             SetLockOnTarget(null);
-            return;
         }
-
-        SetLockOnTarget(FindClosestEnemyInRange());
     }
     private void SwitchLockOnTarget(float scrollDirection)
     {
         if (!_playerInputs.AreGameplayInputsEnabled || IsBlockedByLayingOrStandUp() || IsPlayerDead()) return;
         if (_lockOnTarget == null || _switchTargetTimer > 0f) return;
 
+        string currentTag = GetTargetCategoryTag(_lockOnTarget);
         int hitCount = Physics.OverlapSphereNonAlloc(transform.position, _lockOnRadius, _hitEnemiesBuffer, _enemyLayer);
         _nearbyEnemiesCache.Clear();
 
         for (int i = 0; i < hitCount; i++)
         {
-            Transform candidate = _hitEnemiesBuffer[i].transform;
-            if (!IsEnemyValid(candidate))
+            Transform candidate = ResolveTargetTransform(_hitEnemiesBuffer[i]);
+            if (candidate == null || !IsEnemyValid(candidate))
+                continue;
+
+            if (!string.Equals(GetTargetCategoryTag(candidate), currentTag, StringComparison.Ordinal))
                 continue;
 
             if (!_nearbyEnemiesCache.Contains(candidate))
@@ -525,14 +579,18 @@ public class PlayerCombat : MonoBehaviour
 
         if (_nearbyEnemiesCache.Count <= 1) return;
 
-        Vector3 playerPos = transform.position;
         _nearbyEnemiesCache.Sort((a, b) =>
         {
-            Vector3 dirA = a.position - playerPos;
-            Vector3 dirB = b.position - playerPos;
-            float angleA = Mathf.Atan2(dirA.z, dirA.x);
-            float angleB = Mathf.Atan2(dirB.z, dirB.x);
-            return angleA.CompareTo(angleB);
+            if (_mainCamera != null)
+            {
+                float screenXA = _mainCamera.WorldToScreenPoint(a.position).x;
+                float screenXB = _mainCamera.WorldToScreenPoint(b.position).x;
+                return screenXA.CompareTo(screenXB);
+            }
+
+            Vector3 dirA = a.position - transform.position;
+            Vector3 dirB = b.position - transform.position;
+            return Mathf.Atan2(dirA.z, dirA.x).CompareTo(Mathf.Atan2(dirB.z, dirB.x));
         });
 
         int currentIndex = _nearbyEnemiesCache.IndexOf(_lockOnTarget);
@@ -543,6 +601,58 @@ public class PlayerCombat : MonoBehaviour
 
         _switchTargetTimer = _targetSwitchCooldown;
         SetLockOnTarget(_nearbyEnemiesCache[nextIndex]);
+    }
+    public bool TrySwitchLockOnCategory()
+    {
+        if (_lockOnTarget == null) return false;
+
+        string currentTag = GetTargetCategoryTag(_lockOnTarget);
+        int hitCount = Physics.OverlapSphereNonAlloc(transform.position, _lockOnRadius, _hitEnemiesBuffer, _enemyLayer);
+        _nearbyTagsCache.Clear();
+
+        if (!string.IsNullOrEmpty(currentTag))
+        {
+            _nearbyTagsCache.Add(currentTag);
+        }
+
+        for (int i = 0; i < hitCount; i++)
+        {
+            Transform candidate = ResolveTargetTransform(_hitEnemiesBuffer[i]);
+            if (candidate == null || !IsEnemyValid(candidate))
+                continue;
+
+            string candidateTag = GetTargetCategoryTag(candidate);
+            if (string.IsNullOrEmpty(candidateTag))
+                continue;
+
+            if (!_nearbyTagsCache.Contains(candidateTag))
+            {
+                _nearbyTagsCache.Add(candidateTag);
+            }
+        }
+
+        if (_nearbyTagsCache.Count <= 1) return false;
+
+        _nearbyTagsCache.Sort(StringComparer.Ordinal);
+
+        int currentTagIndex = _nearbyTagsCache.IndexOf(currentTag);
+        if (currentTagIndex == -1) currentTagIndex = 0;
+
+        for (int offset = 1; offset < _nearbyTagsCache.Count; offset++)
+        {
+            int nextTagIndex = (currentTagIndex + offset) % _nearbyTagsCache.Count;
+            string nextTag = _nearbyTagsCache[nextTagIndex];
+
+            Transform nextCategoryTarget = FindClosestEnemyInRange(_lockOnTarget, nextTag);
+            if (nextCategoryTarget != null)
+            {
+                _switchTargetTimer = _targetSwitchCooldown;
+                SetLockOnTarget(nextCategoryTarget);
+                return true;
+            }
+        }
+
+        return false;
     }
     private void CheckLockTargetValid()
     {
@@ -556,7 +666,14 @@ public class PlayerCombat : MonoBehaviour
 
         if (!IsEnemyValid(_lockOnTarget))
         {
-            Transform nextEnemy = FindClosestEnemyInRange(_lockOnTarget);
+            string previousTag = GetTargetCategoryTag(_lockOnTarget);
+            Transform nextEnemy = FindClosestEnemyInRange(_lockOnTarget, previousTag);
+
+            if (nextEnemy == null)
+            {
+                nextEnemy = FindClosestEnemyInRange(_lockOnTarget);
+            }
+
             SetLockOnTarget(nextEnemy);
         }
     }
@@ -623,8 +740,8 @@ public class PlayerCombat : MonoBehaviour
 
         for (int i = 0; i < hitCount; i++)
         {
-            Transform candidate = _hitEnemiesBuffer[i].transform;
-            if (!IsEnemyValid(candidate)) continue;
+            Transform candidate = ResolveTargetTransform(_hitEnemiesBuffer[i]);
+            if (candidate == null || !IsEnemyValid(candidate)) continue;
 
             Vector3 toCandidate = candidate.position - transform.position;
             toCandidate.y = 0f;

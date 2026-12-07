@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.Interactions;
 public class PlayerInputs : MonoBehaviour
 {
     public event Action OnLightAttack;
@@ -9,6 +10,8 @@ public class PlayerInputs : MonoBehaviour
     public event Action OnInteract;
     public event Action OnOpenInventory;
     public event Action OnLockOn;
+    public event Action OnLockOnTap;
+    public event Action OnLockOnHold;
     public event Action<float> OnSwitchTarget;
     public event Action OnDodge;
     public event Action OnPause;
@@ -68,7 +71,22 @@ public class PlayerInputs : MonoBehaviour
         {
             if (AreGameplayInputsEnabled || IsDialogueInteractEnabled) OnInteract?.Invoke();
         };
-        _inputActions.Gameplay.LockOn.performed += ctx => { if (AreGameplayInputsEnabled) OnLockOn?.Invoke(); };
+
+        _inputActions.Gameplay.LockOn.performed += ctx =>
+        {
+            if (!AreGameplayInputsEnabled) return;
+
+            if (ctx.interaction is HoldInteraction)
+            {
+                OnLockOnHold?.Invoke();
+            }
+            else
+            {
+                OnLockOn?.Invoke();
+                OnLockOnTap?.Invoke();
+            }
+        };
+
         _inputActions.Gameplay.UseItem.performed += ctx => { if (AreGameplayInputsEnabled) OnUseItem?.Invoke(); };
         _inputActions.Gameplay.Swap.performed += ctx => { if (AreGameplayInputsEnabled) OnSwap?.Invoke(); };
 
@@ -238,13 +256,22 @@ public class PlayerInputs : MonoBehaviour
     public void TriggerMobileSkill() { if (AreGameplayInputsEnabled) OnSkill?.Invoke(); }
     public void TriggerMobileDodge() { if (AreGameplayInputsEnabled) OnDodge?.Invoke(); }
     public void TriggerMobileInteract() { if (AreGameplayInputsEnabled || IsDialogueInteractEnabled) OnInteract?.Invoke(); }
-    public void TriggerMobileLockOn() { if (AreGameplayInputsEnabled) OnLockOn?.Invoke(); }
+    public void TriggerMobileLockOn()
+    {
+        if (!AreGameplayInputsEnabled) return;
+        OnLockOn?.Invoke();
+        OnLockOnTap?.Invoke();
+    }
+    public void TriggerMobileLockOnHold()
+    {
+        if (!AreGameplayInputsEnabled) return;
+        OnLockOnHold?.Invoke();
+    }
     public void TriggerMobileSwitchTarget(float direction = 1f) { if (AreGameplayInputsEnabled) OnSwitchTarget?.Invoke(direction); }
     public void TriggerMobileSwap() { if (AreGameplayInputsEnabled) OnSwap?.Invoke(); }
     public void TriggerMobileUseItem() { if (AreGameplayInputsEnabled) OnUseItem?.Invoke(); }
     public void TriggerMobileOpenInventory() => OnOpenInventory?.Invoke();
     public void TriggerMobilePause() => OnPause?.Invoke();
-
     #endregion
     public void RebindAction(InputAction actionToRebind, int bindingIndex, Action onRebindComplete)
     {

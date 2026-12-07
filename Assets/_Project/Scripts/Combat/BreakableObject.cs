@@ -11,10 +11,21 @@ using UnityEngine.Rendering;
 [RequireComponent(typeof(Health))]
 public class BreakableObject : MonoBehaviour
 {
+    public event Action OnObjectShattered;
+
+    private struct PlayerDashTracker
+    {
+        public PlayerFSM fsm;
+        public CharacterController controller;
+    }
     [Header("Modularidad de Rotura")]
+    [Tooltip("Permite activar o desactivar si el objeto puede romperse (ej: se desactiva mientras un cofre se está abriendo).")]
+    [SerializeField] private bool _isBreakable = true;
     [SerializeField] private bool _canBeBrokenByAttack = true;
     [SerializeField] private bool _canBeBrokenByDash = false;
     [SerializeField] private float _dashDamageAmount = 999f;
+    [Tooltip("Margen extra de contacto (en metros) para detectar al CharacterController pegado a un collider sólido al hacer Dash.")]
+    [SerializeField] private float _dashContactMargin = 0.12f;
 
     [Header("Eventos por Umbral de Vida")]
     [SerializeField] private EntityHealthEvent[] _objectEvents;
@@ -61,13 +72,29 @@ public class BreakableObject : MonoBehaviour
     private static readonly int SrcBlendAlphaId = Shader.PropertyToID("_SrcBlendAlpha");
     private static readonly int DstBlendAlphaId = Shader.PropertyToID("_DstBlendAlpha");
     private static readonly int ZWriteId = Shader.PropertyToID("_ZWrite");
+    private static readonly List<PlayerDashTracker> _cachedPlayers = new();
+    private static int _lastPlayerCacheFrame = -1;
     private Health _health;
     private bool[] _eventTriggeredState;
     private bool _isBroken;
     private PlayerFSM _overlappingPlayer;
+    private readonly List<Collider> _intactColliders = new();
     private readonly List<int> _activeTweenIds = new();
     private readonly List<Material> _instancedMaterials = new();
     private readonly List<ParticleSystem> _activeVfxInstances = new();
+    public bool IsBreakable
+    {
+        get => _isBreakable;
+        set
+        {
+            _isBreakable = value;
+            if (!_isBreakable)
+            {
+                _overlappingPlayer = null;
+            }
+        }
+    }
+    public bool IsBroken => _isBroken;
     private void Awake()
     {
         _health = GetComponent<Health>();
@@ -84,15 +111,24 @@ public class BreakableObject : MonoBehaviour
 
             _health.OnDeath += HandleDeath;
         }
+
+        CacheIntactColliders();
+    }
+    private void Start()
+    {
+        RefreshPlayerCacheIfNeeded();
     }
     private void Update()
     {
-        if (!_canBeBrokenByDash || _isBroken || _overlappingPlayer == null) return;
+        if (!_isBreakable || !_canBeBrokenByDash || _isBroken) return;
 
-        if (_overlappingPlayer.CurrentState == PlayerState.Dodging)
+        if (_overlappingPlayer != null && _overlappingPlayer.CurrentState == PlayerState.Dodging)
         {
             BreakByDash();
+            return;
         }
+
+        CheckCharacterControllerDashContact();
     }
     private void OnDestroy()
     {
@@ -122,6 +158,134 @@ public class BreakableObject : MonoBehaviour
         }
         _activeVfxInstances.Clear();
     }
+    private void CacheIntactColliders()
+    {
+        _intactColliders.Clear();
+
+        Collider[] rootCols = GetComponents<Collider>();
+        for (int i = 0; i < rootCols.Length; i++)
+        {
+            if (rootCols[i] != null && !_intactColliders.Contains(rootCols[i]))
+                _intactColliders.Add(rootCols[i]);
+        }
+
+        if (_intactVisual != null)
+        {
+            Collider[] childCols = _intactVisual.GetComponentsInChildren<Collider>(true);
+            for (int i = 0; i < childCols.Length; i++)
+            {
+                if (childCols[i] != null && !_intactColliders.Contains(childCols[i]))
+                    _intactColliders.Add(childCols[i]);
+            }
+        }
+    }
+    private static void RefreshPlayerCacheIfNeeded()
+    {
+        bool hasInvalidEntry = false;
+        for (int i = 0; i < _cachedPlayers.Count; i++)
+        {
+            if (_cachedPlayers[i].fsm == null)
+            {
+                hasInvalidEntry = true;
+                break;
+            }
+        }
+
+        if (_cachedPlayers.Count > 0 && !hasInvalidEntry) return;
+        if (_lastPlayerCacheFrame == Time.frameCount) return;
+
+        _lastPlayerCacheFrame = Time.frameCount;
+        _cachedPlayers.Clear();
+
+        PlayerFSM[] foundPlayers = FindObjectsByType<PlayerFSM>(FindObjectsSortMode.None);
+        for (int i = 0; i < foundPlayers.Length; i++)
+        {
+            PlayerFSM fsm = foundPlayers[i];
+            if (fsm == null) continue;
+
+            _cachedPlayers.Add(new PlayerDashTracker
+            {
+                fsm = fsm,
+                controller = fsm.GetComponent<CharacterController>()
+            });
+        }
+    }
+    private void CheckCharacterControllerDashContact()
+    {
+        if (_intactColliders.Count == 0) return;
+
+        RefreshPlayerCacheIfNeeded();
+
+        for (int p = 0; p < _cachedPlayers.Count; p++)
+        {
+            PlayerDashTracker tracker = _cachedPlayers[p];
+            if (tracker.fsm == null || !tracker.fsm.gameObject.activeInHierarchy) continue;
+            if (tracker.fsm.CurrentState != PlayerState.Dodging) continue;
+
+            if (tracker.controller != null && tracker.controller.enabled)
+            {
+                if (IsCharacterControllerTouchingIntactColliders(tracker.controller))
+                {
+                    BreakByDash();
+                    return;
+                }
+            }
+        }
+    }
+    private bool IsCharacterControllerTouchingIntactColliders(CharacterController cc)
+    {
+        Transform ccTransform = cc.transform;
+        Vector3 lossyScale = ccTransform.lossyScale;
+
+        float horizontalScale = Mathf.Max(Mathf.Abs(lossyScale.x), Mathf.Abs(lossyScale.z));
+        float verticalScale = Mathf.Abs(lossyScale.y);
+
+        float worldRadius = cc.radius * horizontalScale;
+        float worldHalfHeight = Mathf.Max(cc.height * 0.5f * verticalScale, worldRadius);
+        float segmentOffset = Mathf.Max(0f, worldHalfHeight - worldRadius);
+
+        Vector3 worldCenter = ccTransform.TransformPoint(cc.center);
+        Vector3 upAxis = ccTransform.up * segmentOffset;
+        Vector3 topPoint = worldCenter + upAxis;
+        Vector3 bottomPoint = worldCenter - upAxis;
+
+        float maxContactDistance = worldRadius + cc.skinWidth + _dashContactMargin;
+        float maxContactDistSqr = maxContactDistance * maxContactDistance;
+
+        for (int i = 0; i < _intactColliders.Count; i++)
+        {
+            Collider col = _intactColliders[i];
+            if (col == null || !col.enabled || !col.gameObject.activeInHierarchy) continue;
+
+            Bounds expandedBounds = col.bounds;
+            expandedBounds.Expand(maxContactDistance * 2f);
+            if (!expandedBounds.Contains(worldCenter)) continue;
+
+            Vector3 closestCenter = GetClosestPointOnCollider(col, worldCenter);
+            if ((closestCenter - worldCenter).sqrMagnitude <= maxContactDistSqr)
+                return true;
+
+            Vector3 closestBottom = GetClosestPointOnCollider(col, bottomPoint);
+            if ((closestBottom - bottomPoint).sqrMagnitude <= maxContactDistSqr)
+                return true;
+
+            Vector3 closestTop = GetClosestPointOnCollider(col, topPoint);
+            if ((closestTop - topPoint).sqrMagnitude <= maxContactDistSqr)
+                return true;
+        }
+
+        return false;
+    }
+    private static Vector3 GetClosestPointOnCollider(Collider col, Vector3 point)
+    {
+        if (col is BoxCollider || col is SphereCollider || col is CapsuleCollider ||
+            (col is MeshCollider meshCol && meshCol.convex))
+        {
+            return col.ClosestPoint(point);
+        }
+
+        return col.bounds.ClosestPoint(point);
+    }
     [ContextMenu("Auto-Detectar Piezas Mesh en Hijos")]
     private void AutoDetectMeshPieces()
     {
@@ -132,7 +296,7 @@ public class BreakableObject : MonoBehaviour
     }
     private void CheckHealthThresholds()
     {
-        if (!_canBeBrokenByAttack || _objectEvents == null) return;
+        if (!_isBreakable || !_canBeBrokenByAttack || _objectEvents == null) return;
 
         for (int i = 0; i < _objectEvents.Length; i++)
         {
@@ -147,6 +311,7 @@ public class BreakableObject : MonoBehaviour
     }
     private void HandleDeath()
     {
+        if (!_isBreakable) return;
         ShatterObject();
     }
     private void OnCollisionEnter(Collision collision)
@@ -175,7 +340,7 @@ public class BreakableObject : MonoBehaviour
     }
     private void RegisterAndTryDash(GameObject hitObject)
     {
-        if (!_canBeBrokenByDash || _isBroken) return;
+        if (!_isBreakable || !_canBeBrokenByDash || _isBroken) return;
 
         PlayerFSM playerFSM = hitObject.GetComponentInParent<PlayerFSM>();
         if (playerFSM != null)
@@ -188,9 +353,9 @@ public class BreakableObject : MonoBehaviour
             }
         }
     }
-    private void TryBreakByDash(GameObject hitObject)
+    public void TryBreakByDash(GameObject hitObject)
     {
-        if (!_canBeBrokenByDash || _isBroken) return;
+        if (!_isBreakable || !_canBeBrokenByDash || _isBroken || hitObject == null) return;
 
         PlayerFSM playerFSM = hitObject.GetComponentInParent<PlayerFSM>();
         if (playerFSM != null)
@@ -215,6 +380,7 @@ public class BreakableObject : MonoBehaviour
     }
     private void BreakByDash()
     {
+        if (!_isBreakable || _isBroken) return;
         _overlappingPlayer = null;
 
         if (_health != null && _canBeBrokenByAttack)
@@ -239,22 +405,18 @@ public class BreakableObject : MonoBehaviour
     }
     private void ShatterObject()
     {
-        if (_isBroken) return;
+        if (_isBroken || !_isBreakable) return;
         _isBroken = true;
         _overlappingPlayer = null;
 
-        Collider[] rootColliders = GetComponents<Collider>();
-        for (int i = 0; i < rootColliders.Length; i++)
+        for (int i = 0; i < _intactColliders.Count; i++)
         {
-            rootColliders[i].enabled = false;
+            if (_intactColliders[i] != null)
+                _intactColliders[i].enabled = false;
         }
 
         if (_intactVisual != null)
         {
-            Collider[] intactCols = _intactVisual.GetComponentsInChildren<Collider>(true);
-            for (int i = 0; i < intactCols.Length; i++)
-                intactCols[i].enabled = false;
-
             _intactVisual.SetActive(false);
         }
 
@@ -262,6 +424,8 @@ public class BreakableObject : MonoBehaviour
         {
             _fracturedContainer.SetActive(true);
         }
+
+        OnObjectShattered?.Invoke();
 
         if (_meshPieces == null || _meshPieces.Length == 0)
         {
@@ -326,7 +490,7 @@ public class BreakableObject : MonoBehaviour
             int tweenId = LeanTween.value(pieceObj, 1f, 0f, _fadeDuration)
                 .setDelay(effectiveDelayBeforeFade)
                 .setEase(_fadeEaseType)
-                .setOnUpdate((float alpha) =>
+                .setOnUpdate(alpha =>
                 {
                     if (!transparencyPrepared)
                     {

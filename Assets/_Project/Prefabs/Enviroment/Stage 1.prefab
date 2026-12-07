@@ -396,7 +396,7 @@ MonoBehaviour:
   m_PreserveMeshAssetOnDestroy: 0
   assetGuid: 
   m_Mesh: {fileID: 0}
-  m_VersionIndex: 3493
+  m_VersionIndex: 3520
   m_IsSelectable: 1
   m_SelectedFaces: 
   m_SelectedEdges: []
@@ -1670,7 +1670,7 @@ MonoBehaviour:
   m_PreserveMeshAssetOnDestroy: 0
   assetGuid: 
   m_Mesh: {fileID: 0}
-  m_VersionIndex: 3570
+  m_VersionIndex: 3597
   m_IsSelectable: 1
   m_SelectedFaces: 
   m_SelectedEdges: []
@@ -2354,7 +2354,7 @@ MonoBehaviour:
   m_PreserveMeshAssetOnDestroy: 0
   assetGuid: 
   m_Mesh: {fileID: 0}
-  m_VersionIndex: 2306
+  m_VersionIndex: 2420
   m_IsSelectable: 1
   m_SelectedFaces: 
   m_SelectedEdges: []
@@ -3579,7 +3579,7 @@ MonoBehaviour:
   m_PreserveMeshAssetOnDestroy: 0
   assetGuid: 
   m_Mesh: {fileID: 0}
-  m_VersionIndex: 3570
+  m_VersionIndex: 3597
   m_IsSelectable: 1
   m_SelectedFaces: 
   m_SelectedEdges: []
@@ -9476,7 +9476,7 @@ MonoBehaviour:
   m_PreserveMeshAssetOnDestroy: 0
   assetGuid: 
   m_Mesh: {fileID: 0}
-  m_VersionIndex: 5391
+  m_VersionIndex: 5418
   m_IsSelectable: 1
   m_SelectedFaces: 
   m_SelectedEdges: []
@@ -10372,7 +10372,7 @@ MonoBehaviour:
   m_PreserveMeshAssetOnDestroy: 0
   assetGuid: 
   m_Mesh: {fileID: 0}
-  m_VersionIndex: 5385
+  m_VersionIndex: 5412
   m_IsSelectable: 1
   m_SelectedFaces: 
   m_SelectedEdges: []
@@ -11061,7 +11061,7 @@ MonoBehaviour:
   m_PreserveMeshAssetOnDestroy: 0
   assetGuid: 
   m_Mesh: {fileID: 0}
-  m_VersionIndex: 3570
+  m_VersionIndex: 3597
   m_IsSelectable: 1
   m_SelectedFaces: 
   m_SelectedEdges: []
@@ -11872,6 +11872,10 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 466388576946185970, guid: 97a592d6470cad5458a48463e3f5899b, type: 3}
+      propertyPath: m_Layer
+      value: 7
+      objectReference: {fileID: 0}
+    - target: {fileID: 466388576946185970, guid: 97a592d6470cad5458a48463e3f5899b, type: 3}
       propertyPath: m_StaticEditorFlags
       value: 126
       objectReference: {fileID: 0}
@@ -11929,7 +11933,7 @@ MeshCollider:
   m_Enabled: 1
   serializedVersion: 5
   m_Convex: 0
-  m_CookingOptions: 30
+  m_CookingOptions: 18
   m_Mesh: {fileID: -3403604149546326829, guid: 97a592d6470cad5458a48463e3f5899b, type: 3}
 --- !u!1001 &1225790469974352132
 PrefabInstance:
@@ -12080,6 +12084,10 @@ PrefabInstance:
     - target: {fileID: 919132149155446097, guid: 6c37510f206c8ce42bccf4eba8160331, type: 3}
       propertyPath: m_Name
       value: Suelo bosque
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: 6c37510f206c8ce42bccf4eba8160331, type: 3}
+      propertyPath: m_Layer
+      value: 10
       objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: 6c37510f206c8ce42bccf4eba8160331, type: 3}
       propertyPath: m_IsActive
@@ -14344,7 +14352,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -1950733119399844177, guid: 8a78a335155fdc54394ce33099d557a3, type: 3}
       propertyPath: m_LocalRotation.w
-      value: 0.8191521
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: -1950733119399844177, guid: 8a78a335155fdc54394ce33099d557a3, type: 3}
       propertyPath: m_LocalRotation.x
@@ -14352,7 +14360,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -1950733119399844177, guid: 8a78a335155fdc54394ce33099d557a3, type: 3}
       propertyPath: m_LocalRotation.y
-      value: -0.5735764
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: -1950733119399844177, guid: 8a78a335155fdc54394ce33099d557a3, type: 3}
       propertyPath: m_LocalRotation.z
@@ -14360,7 +14368,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -1950733119399844177, guid: 8a78a335155fdc54394ce33099d557a3, type: 3}
       propertyPath: m_LocalEulerAnglesHint.y
-      value: -70
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: -1127501427227731101, guid: 8a78a335155fdc54394ce33099d557a3, type: 3}
       propertyPath: m_Layer
@@ -14493,7 +14501,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   _revertDirection: 0
-  _forcedDirection: 0
+  _forcedDirection: 1
   references:
     version: 2
     RefIds: []
@@ -16283,7 +16291,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -1950733119399844177, guid: 8a78a335155fdc54394ce33099d557a3, type: 3}
       propertyPath: m_LocalRotation.w
-      value: 0.8191521
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: -1950733119399844177, guid: 8a78a335155fdc54394ce33099d557a3, type: 3}
       propertyPath: m_LocalRotation.x
@@ -16291,7 +16299,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -1950733119399844177, guid: 8a78a335155fdc54394ce33099d557a3, type: 3}
       propertyPath: m_LocalRotation.y
-      value: 0.5735764
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: -1950733119399844177, guid: 8a78a335155fdc54394ce33099d557a3, type: 3}
       propertyPath: m_LocalRotation.z
@@ -16299,7 +16307,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -1950733119399844177, guid: 8a78a335155fdc54394ce33099d557a3, type: 3}
       propertyPath: m_LocalEulerAnglesHint.y
-      value: 70
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: -1127501427227731101, guid: 8a78a335155fdc54394ce33099d557a3, type: 3}
       propertyPath: m_Layer
@@ -16411,7 +16419,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   _revertDirection: 0
-  _forcedDirection: 0
+  _forcedDirection: -1
   references:
     version: 2
     RefIds: []

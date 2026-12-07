@@ -1,156 +1,146 @@
-using UnityEngine;
-using System.Collections.Generic;
 using System;
-[Serializable] public struct LootItemEntry
+using System.Collections.Generic;
+using UnityEngine;
+[Serializable] public struct LocalLootEntry
 {
     public GameObject prefab;
+    [Tooltip("Probabilidad individual (1 a 100) de que este objeto salga al evaluarse.")]
+    [Range(1, 100)]
+    public int dropChance;
     [Tooltip("Si está activo, una vez que este objeto aparezca, quedará bloqueado y no volverá a salir.")]
     public bool oneTimeOnly;
 }
 public class LootSpawner : MonoBehaviour
 {
-    [Header("Prefabs por Rareza")]
-    [Tooltip("Objetos de aparición frecuente.")]
-    [SerializeField] private LootItemEntry[] _commonLoot;
+    [Header("Punto de Aparición")]
+    [Tooltip("Punto exacto de spawn. Si se deja vacío, usará el Transform de este mismo objeto.")]
+    [SerializeField] private Transform _spawnPoint;
+    [Tooltip("Desplazamiento respecto al punto de spawn para evitar que el ítem nazca enterrado en el suelo.")]
+    [SerializeField] private Vector3 _spawnOffset = new(0f, 0.35f, 0f);
 
-    [Tooltip("Objetos de aparición poco frecuente.")]
-    [SerializeField] private LootItemEntry[] _rareLoot;
+    [Header("Modo de Loot")]
+    [Tooltip("Desactivado: usa las tablas globales de rareza de LootingManager. Activado: usa solo el array local de abajo.")]
+    [SerializeField] private bool _useLocalLoot = false;
 
-    [Tooltip("Objetos de aparición muy baja.")]
-    [SerializeField] private LootItemEntry[] _epicLoot;
-
-    [Header("Probabilidades de Dropeo")]
-    [Range(0f, 100f)]
-    [SerializeField] private float _commonProbability = 70f;
-
-    [Range(0f, 100f)]
-    [SerializeField] private float _rareProbability = 25f;
-
-    [Range(0f, 100f)]
-    [SerializeField] private float _epicProbability = 5f;
-    private static readonly HashSet<string> _claimedOneTimeLoots = new();
-
-    private readonly List<LootItemEntry> _availableCommonBuffer = new();
-    private readonly List<LootItemEntry> _availableRareBuffer = new();
-    private readonly List<LootItemEntry> _availableEpicBuffer = new();
+    [Header("Configuración de Loot Local (Sin Rarezas)")]
+    [Tooltip("Lista plana de posibles drops locales con su propia probabilidad de aparecer.")]
+    [SerializeField] private LocalLootEntry[] _localLoot;
+    [Tooltip("Si está activo, evalúa la probabilidad de TODOS los elementos del array (pueden caer varios). Si está desactivado, elige uno al azar y evalúa su probabilidad.")]
+    [SerializeField] private bool _evaluateAllLocalEntries = false;
+    private readonly List<LocalLootEntry> _validLocalBuffer = new();
     /// <summary>
-    /// Método principal para invocar desde código o desde UnityEvents en el Inspector.
+    /// Método principal para UnityEvents: recibe un entero del 1 al 100 como probabilidad general de activar el drop.
     /// </summary>
-    public void SpawnLoot(Transform spawnPoint)
+    public void SpawnLootWithChance(int spawnChance)
     {
-        SpawnLootAndGet(spawnPoint);
+        SpawnLootAndGet(spawnChance);
     }
     /// <summary>
-    /// Instancia un objeto disponible en el Transform indicado y devuelve su referencia.
+    /// Método alternativo para UnityEvents sin parámetros (100% de probabilidad de evaluar el drop).
     /// </summary>
-    public GameObject SpawnLootAndGet(Transform spawnPoint)
+    public void SpawnLoot()
     {
-        if (spawnPoint == null)
-        {
-            Debug.LogWarning($"[LootSpawner] El Transform de spawn es nulo en {gameObject.name}.");
-            return null;
-        }
-
-        if (!TryPickAvailableLoot(out LootItemEntry selectedEntry))
+        SpawnLootAndGet(100);
+    }
+    /// <summary>
+    /// Evalúa la probabilidad de activación (1 a 100) y ejecuta el loot local o global según corresponda.
+    /// </summary>
+    public GameObject SpawnLootAndGet(int spawnChance)
+    {
+        int clampedChance = Mathf.Clamp(spawnChance, 0, 100);
+        if (clampedChance <= 0)
         {
             return null;
         }
 
-        if (selectedEntry.oneTimeOnly)
+        if (clampedChance < 100)
         {
-            MarkLootAsClaimed(selectedEntry.prefab);
+            int triggerRoll = UnityEngine.Random.Range(1, 101);
+            if (triggerRoll > clampedChance)
+            {
+                return null;
+            }
         }
 
-        return Instantiate(selectedEntry.prefab, spawnPoint.position, Quaternion.identity);
+        Vector3 finalSpawnPos = GetFinalSpawnPosition();
+
+        if (_useLocalLoot)
+        {
+            return SpawnLocalLoot(finalSpawnPos);
+        }
+
+        if (LootingManager.Instance == null)
+        {
+            Debug.LogWarning($"[ObjectLootSpawner] No hay un LootingManager activo en la escena para {gameObject.name}.");
+            return null;
+        }
+
+        return LootingManager.Instance.SpawnGlobalLoot(finalSpawnPos);
     }
-    private bool TryPickAvailableLoot(out LootItemEntry result)
+    private GameObject SpawnLocalLoot(Vector3 spawnPosition)
     {
-        result = default;
-
-        FilterAvailableEntries(_commonLoot, _availableCommonBuffer);
-        FilterAvailableEntries(_rareLoot, _availableRareBuffer);
-        FilterAvailableEntries(_epicLoot, _availableEpicBuffer);
-
-        float commonWeight = _availableCommonBuffer.Count > 0 ? _commonProbability : 0f;
-        float rareWeight = _availableRareBuffer.Count > 0 ? _rareProbability : 0f;
-        float epicWeight = _availableEpicBuffer.Count > 0 ? _epicProbability : 0f;
-
-        float totalWeight = commonWeight + rareWeight + epicWeight;
-        if (totalWeight <= 0f)
+        if (_localLoot == null || _localLoot.Length == 0)
         {
-            return false;
+            return null;
         }
 
-        float roll = UnityEngine.Random.Range(0f, totalWeight);
-        List<LootItemEntry> chosenPool;
+        _validLocalBuffer.Clear();
+        for (int i = 0; i < _localLoot.Length; i++)
+        {
+            LocalLootEntry entry = _localLoot[i];
+            if (entry.prefab == null) continue;
 
-        if (roll < commonWeight)
-        {
-            chosenPool = _availableCommonBuffer;
+            if (entry.oneTimeOnly && LootingManager.IsLootAlreadyClaimed(entry.prefab))
+                continue;
+
+            _validLocalBuffer.Add(entry);
         }
-        else if (roll < commonWeight + rareWeight)
+
+        if (_validLocalBuffer.Count == 0)
         {
-            chosenPool = _availableRareBuffer;
+            return null;
+        }
+
+        if (_evaluateAllLocalEntries)
+        {
+            GameObject lastSpawned = null;
+            for (int i = 0; i < _validLocalBuffer.Count; i++)
+            {
+                LocalLootEntry entry = _validLocalBuffer[i];
+                int itemRoll = UnityEngine.Random.Range(1, 101);
+                if (itemRoll <= entry.dropChance)
+                {
+                    lastSpawned = InstantiateLocalEntry(entry, spawnPosition);
+                }
+            }
+            return lastSpawned;
         }
         else
         {
-            chosenPool = _availableEpicBuffer;
+            int randomIndex = UnityEngine.Random.Range(0, _validLocalBuffer.Count);
+            LocalLootEntry chosenEntry = _validLocalBuffer[randomIndex];
+
+            int itemRoll = UnityEngine.Random.Range(1, 101);
+            if (itemRoll > chosenEntry.dropChance)
+            {
+                return null;
+            }
+
+            return InstantiateLocalEntry(chosenEntry, spawnPosition);
         }
-
-        int randomIndex = UnityEngine.Random.Range(0, chosenPool.Count);
-        result = chosenPool[randomIndex];
-        return true;
     }
-    private void FilterAvailableEntries(LootItemEntry[] sourceArray, List<LootItemEntry> targetBuffer)
+    private GameObject InstantiateLocalEntry(LocalLootEntry entry, Vector3 spawnPosition)
     {
-        targetBuffer.Clear();
-        if (sourceArray == null || sourceArray.Length == 0) return;
-
-        for (int i = 0; i < sourceArray.Length; i++)
+        if (entry.oneTimeOnly)
         {
-            LootItemEntry entry = sourceArray[i];
-            if (entry.prefab == null) continue;
-
-            if (entry.oneTimeOnly && IsLootAlreadyClaimed(entry.prefab))
-                continue;
-
-            targetBuffer.Add(entry);
-        }
-    }
-    private static string GetLootUniqueKey(GameObject prefab)
-    {
-        return $"OneTimeLoot_{prefab.name}";
-    }
-    private static bool IsLootAlreadyClaimed(GameObject prefab)
-    {
-        string key = GetLootUniqueKey(prefab);
-
-        if (_claimedOneTimeLoots.Contains(key))
-            return true;
-
-        if (StateManager.Instance != null && StateManager.Instance.HasEventTriggered(key))
-        {
-            _claimedOneTimeLoots.Add(key);
-            return true;
+            LootingManager.MarkLootAsClaimed(entry.prefab);
         }
 
-        return false;
+        return Instantiate(entry.prefab, spawnPosition, Quaternion.identity);
     }
-    private static void MarkLootAsClaimed(GameObject prefab)
+    private Vector3 GetFinalSpawnPosition()
     {
-        string key = GetLootUniqueKey(prefab);
-        _claimedOneTimeLoots.Add(key);
-
-        if (StateManager.Instance != null)
-        {
-            StateManager.Instance.MarkEventAsTriggered(key);
-        }
-    }
-    /// <summary>
-    /// Limpia el historial de sesión (útil al iniciar una nueva partida desde el menú).
-    /// </summary>
-    public static void ResetSessionOneTimeLoots()
-    {
-        _claimedOneTimeLoots.Clear();
+        Transform target = _spawnPoint != null ? _spawnPoint : transform;
+        return target.position + _spawnOffset;
     }
 }
