@@ -5349,7 +5349,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 1}
   m_AnchorMax: {x: 0.5, y: 1}
-  m_AnchoredPosition: {x: -2.4500122, y: -64.526}
+  m_AnchoredPosition: {x: -2.4500122, y: -64.52588}
   m_SizeDelta: {x: 400, y: 40}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!1 &351498499
@@ -9821,7 +9821,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8200756771809824385, guid: fd326435e1d5af846a6f9a3d2b40ff8c, type: 3}
       propertyPath: m_LocalPosition.y
-      value: -1.621
+      value: 1.162
       objectReference: {fileID: 0}
     - target: {fileID: 8200756771809824385, guid: fd326435e1d5af846a6f9a3d2b40ff8c, type: 3}
       propertyPath: m_LocalPosition.z
@@ -22148,7 +22148,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 886251e9a18ece04ea8e61686c173e1b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Cinemachine::Unity.Cinemachine.CinemachinePositionComposer
-  CameraDistance: 8
+  CameraDistance: 6.11072
   DeadZoneDepth: 1.7
   Composition:
     ScreenPosition: {x: 0, y: 0}
@@ -22160,7 +22160,7 @@ MonoBehaviour:
       Size: {x: 0.87, y: 0.8}
       Offset: {x: 0, y: 0}
   CenterOnActivate: 1
-  TargetOffset: {x: 0, y: -0.15, z: 0}
+  TargetOffset: {x: 0, y: 0, z: 0}
   Damping: {x: 0.7, y: 0.7, z: 0.7}
   Lookahead:
     Enabled: 1
@@ -22193,8 +22193,8 @@ MonoBehaviour:
   Lens:
     FieldOfView: 75
     OrthographicSize: 6.5
-    NearClipPlane: -35
-    FarClipPlane: 30
+    NearClipPlane: 0.01
+    FarClipPlane: 50
     Dutch: 0
     ModeOverride: 0
     PhysicalProperties:
@@ -22218,13 +22218,13 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1399852355}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.27449247, y: 0.40276882, z: -0.12799793, w: 0.86374056}
-  m_LocalPosition: {x: 84.45678, y: 2.8972907, z: -64.02534}
+  m_LocalRotation: {x: 0.36858264, y: 0.3792819, z: -0.17564978, w: 0.83032477}
+  m_LocalPosition: {x: 86.45737, y: 5.716493, z: -62.473286}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 35.26, y: 50, z: 0}
+  m_LocalEulerAnglesHint: {x: 48.187, y: 48.636, z: -1.04}
 --- !u!114 &1399852359
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -24779,6 +24779,10 @@ PrefabInstance:
     - target: {fileID: 3722455436666024862, guid: 6958bd450a74fe94c979aae41a86e7f5, type: 3}
       propertyPath: m_Name
       value: Errante Bosque
+      objectReference: {fileID: 0}
+    - target: {fileID: 7971053874470664046, guid: 6958bd450a74fe94c979aae41a86e7f5, type: 3}
+      propertyPath: m_ObstacleAvoidanceType
+      value: 1
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -27656,12 +27660,12 @@ Camera:
   m_ShutterSpeed: 0.005
   m_Aperture: 16
   m_FocusDistance: 10
-  m_FocalLength: 50
+  m_FocalLength: 16.67477
   m_BladeCount: 5
-  m_Curvature: {x: 2, y: 11}
+  m_Curvature: {x: 0.7, y: 9.7}
   m_BarrelClipping: 0.25
   m_Anamorphism: 0
-  m_SensorSize: {x: 36, y: 24}
+  m_SensorSize: {x: 54.12, y: 25.59}
   m_LensShift: {x: 0, y: 0}
   m_NormalizedViewPortRect:
     serializedVersion: 2
@@ -27669,10 +27673,10 @@ Camera:
     y: 0
     width: 1
     height: 1
-  near clip plane: -35
-  far clip plane: 30
+  near clip plane: 0.01
+  far clip plane: 50
   field of view: 75
-  orthographic: 1
+  orthographic: 0
   orthographic size: 6.5
   m_Depth: -1
   m_CullingMask:
@@ -27697,8 +27701,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1709965395}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.27449247, y: 0.40276882, z: -0.12799793, w: 0.86374056}
-  m_LocalPosition: {x: 84.45678, y: 2.8972907, z: -64.02534}
+  m_LocalRotation: {x: 0.36858264, y: 0.3792819, z: -0.17564978, w: 0.83032477}
+  m_LocalPosition: {x: 86.45737, y: 5.716493, z: -62.473286}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -29325,7 +29329,7 @@ PrefabInstance:
     - target: {fileID: -4683669308469848369, guid: 22923fd30dc859045a22cbbeefde0d15, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
-      objectReference: {fileID: 2100000, guid: 21ca8723c11d2d34abf1e9e595b0942a, type: 2}
+      objectReference: {fileID: 2100000, guid: 3aa808a10ec343c4fb901a0412b5a158, type: 2}
     - target: {fileID: 919132149155446097, guid: 22923fd30dc859045a22cbbeefde0d15, type: 3}
       propertyPath: m_Name
       value: lapida
@@ -34956,6 +34960,14 @@ PrefabInstance:
       propertyPath: m_Mesh
       value: 
       objectReference: {fileID: 112098822}
+    - target: {fileID: 2009501004971242938, guid: 85fb30025ab090c4aae9bfa1294849ec, type: 3}
+      propertyPath: m_CookingOptions
+      value: -1
+      objectReference: {fileID: 0}
+    - target: {fileID: 2009501004971242938, guid: 85fb30025ab090c4aae9bfa1294849ec, type: 3}
+      propertyPath: m_ProvidesContacts
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 2288309710552026303, guid: 85fb30025ab090c4aae9bfa1294849ec, type: 3}
       propertyPath: m_LocalPosition.x
       value: 80.04359
@@ -35759,6 +35771,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: Pillar luminoso 2
       objectReference: {fileID: 0}
+    - target: {fileID: 8665778634231210725, guid: 93c90303d9b28be408ef04beff442ac2, type: 3}
+      propertyPath: _flashDuration
+      value: 0.34
+      objectReference: {fileID: 0}
     - target: {fileID: 8672534931830634649, guid: 93c90303d9b28be408ef04beff442ac2, type: 3}
       propertyPath: m_LocalPosition.x
       value: -75.03
@@ -35815,6 +35831,10 @@ PrefabInstance:
     - target: {fileID: 36096615715313253, guid: 2e4227ee0bd55c3438ba5e768c2b2b15, type: 3}
       propertyPath: m_Name
       value: Pillar luminoso 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 238745991814068021, guid: 2e4227ee0bd55c3438ba5e768c2b2b15, type: 3}
+      propertyPath: m_CollisionDetection
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 7666299968052178911, guid: 2e4227ee0bd55c3438ba5e768c2b2b15, type: 3}
       propertyPath: m_LocalPosition.x
@@ -36253,6 +36273,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: Errante Bosque 1
       objectReference: {fileID: 0}
+    - target: {fileID: 7971053874470664046, guid: 6958bd450a74fe94c979aae41a86e7f5, type: 3}
+      propertyPath: m_ObstacleAvoidanceType
+      value: 1
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -36294,7 +36318,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 175.8, y: -88}
+  m_AnchoredPosition: {x: 175.7998, y: -88}
   m_SizeDelta: {x: 467.6477, y: 26.596802}
   m_Pivot: {x: 0, y: 1}
 --- !u!114 &7216824995432402109
@@ -36433,7 +36457,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 175.8, y: -137.05}
+  m_AnchoredPosition: {x: 175.7998, y: -137.05005}
   m_SizeDelta: {x: 339.8579, y: 18.997696}
   m_Pivot: {x: 0, y: 1}
 --- !u!1 &7795036303825140426

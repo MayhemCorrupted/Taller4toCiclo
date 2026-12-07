@@ -81,7 +81,7 @@ public class EntityMovement : MonoBehaviour
         _navAgent.autoBraking = true;
         _navAgent.autoRepath = true;
         _navAgent.updateRotation = false;
-        _navAgent.obstacleAvoidanceType = ObstacleAvoidanceType.HighQualityObstacleAvoidance;
+        _navAgent.obstacleAvoidanceType = ObstacleAvoidanceType.LowQualityObstacleAvoidance;
 
         _orbitDirection = Random.value > 0.5f ? 1 : -1;
         _orbitSwitchTimer = Random.Range(_orbitDirectionChangeInterval * 0.6f, _orbitDirectionChangeInterval * 1.4f);
