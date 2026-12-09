@@ -4,31 +4,45 @@ using UnityEngine;
 public class DamageHitFeedback : MonoBehaviour
 {
     [Header("Referencias de Vida y Meshes")]
-    [Tooltip("Si se deja vacío, buscará el componente Health en este objeto o en sus padres.")]
+    [Tooltip("Opcional: Si se deja vacío, buscará Health en este objeto o sus padres. Si no existe, funcionará solo el tintineo.")]
     [SerializeField] private Health _health;
 
-    [Tooltip("Arrastra aquí todos los MeshRenderer o SkinnedMeshRenderer que cambiarán su emisión al recibir daño.")]
+    [Tooltip("Arrastra aquí todos los MeshRenderer o SkinnedMeshRenderer que usarán emisión.")]
     [SerializeField] private Renderer[] _targetRenderers;
 
-    [Header("Efecto de Emisión (Hit Flash)")]
-    [Tooltip("Color HDR que brillará al recibir daño (requiere tener Emission activado en el material en negro).")]
+    [Header("Efecto de Emisión por Daño (Hit Flash)")]
+    [Tooltip("Color HDR que brillará al recibir daño.")]
     [ColorUsage(true, true)]
     [SerializeField] private Color _hitEmissionColor = new(2.5f, 0.25f, 0.25f, 1f);
 
-    [Tooltip("Si un material no tiene Emission activado en la Build, tiñe su _BaseColor/_Color como respaldo.")]
-    [SerializeField] private bool _useBaseColorFallback = true;
-
-    [Tooltip("Color de respaldo si el material no soporta emisión en la Build.")]
-    [SerializeField] private Color _fallbackTintColor = new(1f, 0.35f, 0.35f, 1f);
-
-    [Tooltip("Duración en segundos del destello antes de volver a su apariencia original.")]
+    [Tooltip("Duración en segundos del destello de daño antes de volver a su emisión original.")]
+    [Min(0.01f)]
     [SerializeField] private float _flashDuration = 0.16f;
 
+    [Header("Tintineo / Parpadeo Periódico (Emisión)")]
+    [Tooltip("Activa el parpadeo periódico por emisión (ideal para loot, cofres u objetos destacables).")]
+    [SerializeField] private bool _enableBlink = false;
+
+    [Tooltip("Color HDR del parpadeo periódico.")]
+    [ColorUsage(true, true)]
+    [SerializeField] private Color _blinkEmissionColor = new(1.6f, 1.35f, 0.45f, 1f);
+
+    [Tooltip("Duración en segundos de cada parpadeo (subida y bajada de brillo).")]
+    [Min(0.01f)]
+    [SerializeField] private float _blinkDuration = 0.45f;
+
+    [Tooltip("Tiempo de espera en segundos entre un parpadeo y el siguiente.")]
+    [Min(0f)]
+    [SerializeField] private float _timeBetweenBlinks = 2.0f;
+
+    [Tooltip("Desfasa el inicio del primer parpadeo para que varios objetos en escena no parpadeen sincronizados.")]
+    [SerializeField] private bool _randomizeInitialBlinkDelay = true;
+
     [Header("Partículas por Golpe (Sangre / Impacto)")]
-    [Tooltip("Prefab de partículas que se instanciará en cada hit (sangre para jugador/enemigos, astillas para rompibles).")]
+    [Tooltip("Prefab de partículas que se instanciará en cada hit.")]
     [SerializeField] private GameObject _hitParticlePrefab;
 
-    [Tooltip("Punto exacto donde aparecerán las partículas (ej: pecho). Si se deja vacío, usa la posición de este objeto.")]
+    [Tooltip("Punto exacto donde aparecerán las partículas. Si se deja vacío, usa la posición de este objeto.")]
     [SerializeField] private Transform _particleSpawnPoint;
 
     [Tooltip("Desplazamiento extra respecto al punto de aparición.")]
@@ -40,22 +54,25 @@ public class DamageHitFeedback : MonoBehaviour
     [Tooltip("Tiempo en segundos antes de destruir la instancia de partículas.")]
     [SerializeField] private float _particleLifetime = 2.5f;
     private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
-    private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
-    private static readonly int ColorId = Shader.PropertyToID("_Color");
+    private const string EmissionKeyword = "_EMISSION";
     private struct RendererSlotData
     {
         public Renderer Renderer;
         public int MaterialIndex;
-        public bool HasEmission;
         public Color OriginalEmissionColor;
-        public bool UseColorFallback;
-        public int ColorPropertyId;
-        public Color OriginalBaseColor;
     }
     private RendererSlotData[] _cachedSlots;
     private MaterialPropertyBlock _propertyBlock;
     private float _flashTimer;
     private bool _isFlashing;
+    private float _blinkTimer;
+    private bool _isBlinkingPhase;
+
+    public bool IsBlinkEnabled
+    {
+        get => _enableBlink;
+        set => SetBlinkEnabled(value);
+    }
     private void Awake()
     {
         if (_health == null)
@@ -71,29 +88,46 @@ public class DamageHitFeedback : MonoBehaviour
     {
         if (_health != null)
             _health.OnTakeDamage += HandleTakeDamage;
+
+        InitializeBlinkCycle();
     }
     private void OnDisable()
     {
         if (_health != null)
             _health.OnTakeDamage -= HandleTakeDamage;
 
+        _isFlashing = false;
+        _isBlinkingPhase = false;
         ResetEmissionToOriginal();
     }
     private void Update()
     {
-        if (!_isFlashing) return;
+        if (_cachedSlots == null || _cachedSlots.Length == 0) return;
 
-        _flashTimer -= Time.deltaTime;
-        if (_flashTimer <= 0f)
+        if (_isFlashing)
         {
-            _flashTimer = 0f;
-            _isFlashing = false;
-            ResetEmissionToOriginal();
-            return;
-        }
+            _flashTimer -= Time.deltaTime;
+            if (_flashTimer <= 0f)
+            {
+                _flashTimer = 0f;
+                _isFlashing = false;
 
-        float t = _flashDuration > 0.001f ? (_flashTimer / _flashDuration) : 0f;
-        ApplyEmissionBlend(t);
+                if (!_enableBlink || !_isBlinkingPhase)
+                {
+                    ResetEmissionToOriginal();
+                }
+            }
+            else
+            {
+                float flashFactor = Mathf.Clamp01(_flashTimer / Mathf.Max(0.01f, _flashDuration));
+                ApplyEmissionBlend(_hitEmissionColor, flashFactor);
+                return;
+            }
+        }
+        if (_enableBlink)
+        {
+            UpdateBlinkCycle();
+        }
     }
     [ContextMenu("Auto-Detectar Meshes en Hijos")]
     private void AutoDetectRenderers()
@@ -119,56 +153,97 @@ public class DamageHitFeedback : MonoBehaviour
             for (int m = 0; m < sharedMats.Length; m++)
             {
                 Material mat = sharedMats[m];
-                if (mat == null) continue;
+                if (mat == null || !mat.HasProperty(EmissionColorId)) continue;
 
-                bool hasEmissionProp = mat.HasProperty(EmissionColorId);
-                bool isEmissionEnabled = hasEmissionProp && mat.IsKeywordEnabled("_EMISSION");
-
-#if !UNITY_EDITOR
-                if (hasEmissionProp && !isEmissionEnabled)
-                {
-                    mat.EnableKeyword("_EMISSION");
-                    isEmissionEnabled = mat.IsKeywordEnabled("_EMISSION");
-                }
-#endif
-
-                Color originalEmission = isEmissionEnabled
+                Color originalEmission = mat.IsKeywordEnabled(EmissionKeyword)
                     ? mat.GetColor(EmissionColorId)
                     : Color.black;
 
-                int colorPropId = 0;
-                Color originalBaseColor = Color.white;
-                bool canUseColorFallback = false;
-
-                if (mat.HasProperty(BaseColorId))
-                {
-                    colorPropId = BaseColorId;
-                    originalBaseColor = mat.GetColor(BaseColorId);
-                    canUseColorFallback = true;
-                }
-                else if (mat.HasProperty(ColorId))
-                {
-                    colorPropId = ColorId;
-                    originalBaseColor = mat.GetColor(ColorId);
-                    canUseColorFallback = true;
-                }
-
-                if (!hasEmissionProp && !canUseColorFallback) continue;
+                mat.EnableKeyword(EmissionKeyword);
 
                 slotsList.Add(new RendererSlotData
                 {
                     Renderer = rend,
                     MaterialIndex = m,
-                    HasEmission = hasEmissionProp,
-                    OriginalEmissionColor = originalEmission,
-                    UseColorFallback = _useBaseColorFallback && !isEmissionEnabled && canUseColorFallback,
-                    ColorPropertyId = colorPropId,
-                    OriginalBaseColor = originalBaseColor
+                    OriginalEmissionColor = originalEmission
                 });
             }
         }
 
         _cachedSlots = slotsList.ToArray();
+    }
+    private void InitializeBlinkCycle()
+    {
+        _isBlinkingPhase = false;
+
+        if (!_enableBlink)
+        {
+            _blinkTimer = 0f;
+            return;
+        }
+
+        float waitDuration = Mathf.Max(0f, _timeBetweenBlinks);
+        _blinkTimer = _randomizeInitialBlinkDelay
+            ? Random.Range(0f, waitDuration)
+            : waitDuration;
+    }
+    private void UpdateBlinkCycle()
+    {
+        _blinkTimer -= Time.deltaTime;
+
+        if (!_isBlinkingPhase)
+        {
+            if (_blinkTimer <= 0f)
+            {
+                _isBlinkingPhase = true;
+                _blinkTimer = Mathf.Max(0.01f, _blinkDuration);
+            }
+            return;
+        }
+
+        if (_blinkTimer <= 0f)
+        {
+            _isBlinkingPhase = false;
+            _blinkTimer = Mathf.Max(0f, _timeBetweenBlinks);
+            ResetEmissionToOriginal();
+            return;
+        }
+
+        float safeDuration = Mathf.Max(0.01f, _blinkDuration);
+        float normalizedProgress = 1f - Mathf.Clamp01(_blinkTimer / safeDuration);
+        float blinkIntensity = Mathf.Sin(normalizedProgress * Mathf.PI);
+
+        ApplyEmissionBlend(_blinkEmissionColor, blinkIntensity);
+    }
+    /// <summary>
+    /// Activa o desactiva el tintineo periódico por código.
+    /// </summary>
+    public void SetBlinkEnabled(bool enabled, bool startBlinkImmediately = false)
+    {
+        if (_enableBlink == enabled) return;
+
+        _enableBlink = enabled;
+
+        if (!_enableBlink)
+        {
+            _isBlinkingPhase = false;
+            _blinkTimer = 0f;
+            if (!_isFlashing)
+            {
+                ResetEmissionToOriginal();
+            }
+            return;
+        }
+
+        if (startBlinkImmediately)
+        {
+            _isBlinkingPhase = true;
+            _blinkTimer = Mathf.Max(0.01f, _blinkDuration);
+        }
+        else
+        {
+            InitializeBlinkCycle();
+        }
     }
     private void HandleTakeDamage(float damageAmount)
     {
@@ -179,9 +254,9 @@ public class DamageHitFeedback : MonoBehaviour
     {
         if (_cachedSlots == null || _cachedSlots.Length == 0) return;
 
-        _flashTimer = _flashDuration;
+        _flashTimer = Mathf.Max(0.01f, _flashDuration);
         _isFlashing = true;
-        ApplyEmissionBlend(1f);
+        ApplyEmissionBlend(_hitEmissionColor, 1f);
     }
     public void SpawnHitParticles()
     {
@@ -206,34 +281,21 @@ public class DamageHitFeedback : MonoBehaviour
             Destroy(particleInstance, _particleLifetime);
         }
     }
-    private void ApplyEmissionBlend(float intensityFactor)
+    private void ApplyEmissionBlend(Color targetEmissionColor, float intensityFactor)
     {
         for (int i = 0; i < _cachedSlots.Length; i++)
         {
             RendererSlotData slot = _cachedSlots[i];
             if (slot.Renderer == null) continue;
 
+            Color blendedEmission = Color.Lerp(slot.OriginalEmissionColor, targetEmissionColor, intensityFactor);
             slot.Renderer.GetPropertyBlock(_propertyBlock, slot.MaterialIndex);
-
-            if (slot.HasEmission)
-            {
-                Color blendedEmission = Color.Lerp(slot.OriginalEmissionColor, _hitEmissionColor, intensityFactor);
-                _propertyBlock.SetColor(EmissionColorId, blendedEmission);
-            }
-
-            if (slot.UseColorFallback)
-            {
-                Color targetTint = new(_fallbackTintColor.r, _fallbackTintColor.g, _fallbackTintColor.b, slot.OriginalBaseColor.a);
-                Color blendedBase = Color.Lerp(slot.OriginalBaseColor, targetTint, intensityFactor);
-                _propertyBlock.SetColor(slot.ColorPropertyId, blendedBase);
-            }
-
+            _propertyBlock.SetColor(EmissionColorId, blendedEmission);
             slot.Renderer.SetPropertyBlock(_propertyBlock, slot.MaterialIndex);
         }
     }
     private void ResetEmissionToOriginal()
     {
-        _isFlashing = false;
         if (_cachedSlots == null) return;
 
         for (int i = 0; i < _cachedSlots.Length; i++)
@@ -242,17 +304,7 @@ public class DamageHitFeedback : MonoBehaviour
             if (slot.Renderer == null) continue;
 
             slot.Renderer.GetPropertyBlock(_propertyBlock, slot.MaterialIndex);
-
-            if (slot.HasEmission)
-            {
-                _propertyBlock.SetColor(EmissionColorId, slot.OriginalEmissionColor);
-            }
-
-            if (slot.UseColorFallback)
-            {
-                _propertyBlock.SetColor(slot.ColorPropertyId, slot.OriginalBaseColor);
-            }
-
+            _propertyBlock.SetColor(EmissionColorId, slot.OriginalEmissionColor);
             slot.Renderer.SetPropertyBlock(_propertyBlock, slot.MaterialIndex);
         }
     }

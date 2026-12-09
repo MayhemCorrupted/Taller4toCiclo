@@ -361,6 +361,11 @@ MonoBehaviour:
   _mobileSoftAimAngle: 85
   _lockOnRadius: 15
   _targetSwitchCooldown: 0.15
+  _autoLockOnWhenDamaged: 1
+  _lockOnTagBlacklist:
+  - Barril
+  - Cofre
+  - Banca
   _lockOnFootIndicatorPrefab: {fileID: 1468910826603652399, guid: 6d74542f53f38c34383a9c700eeea9ac, type: 3}
   _indicatorGroundOffset: 0.05
   _indicatorNormalScale: 1
@@ -472,6 +477,11 @@ MonoBehaviour:
   - {fileID: 5306831992534971628}
   _hitEmissionColor: {r: 2.5, g: 0.25, b: 0.25, a: 1}
   _flashDuration: 0.2
+  _enableBlink: 0
+  _blinkEmissionColor: {r: 1.6, g: 1.35, b: 0.45, a: 1}
+  _blinkDuration: 0.45
+  _timeBetweenBlinks: 2
+  _randomizeInitialBlinkDelay: 1
   _hitParticlePrefab: {fileID: 259789809473877546, guid: c15fc16816bf4d940844f22d583b411b, type: 3}
   _particleSpawnPoint: {fileID: 2538059837980525494}
   _particleOffset: {x: 0, y: 0, z: 0}
@@ -775,6 +785,10 @@ PrefabInstance:
       propertyPath: m_Layer
       value: 11
       objectReference: {fileID: 0}
+    - target: {fileID: -7681237659405502641, guid: 98f908230140be346819531c5d09cec4, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: d60ec0c4a2a912549b8908473090d5d4, type: 2}
     - target: {fileID: -7657966619581158213, guid: 98f908230140be346819531c5d09cec4, type: 3}
       propertyPath: m_Layer
       value: 11
@@ -795,6 +809,10 @@ PrefabInstance:
       propertyPath: m_Layer
       value: 11
       objectReference: {fileID: 0}
+    - target: {fileID: -6011678939874727753, guid: 98f908230140be346819531c5d09cec4, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: d60ec0c4a2a912549b8908473090d5d4, type: 2}
     - target: {fileID: -5561550452697079657, guid: 98f908230140be346819531c5d09cec4, type: 3}
       propertyPath: m_Layer
       value: 11
@@ -831,6 +849,10 @@ PrefabInstance:
       propertyPath: m_Layer
       value: 11
       objectReference: {fileID: 0}
+    - target: {fileID: -3432304568878329922, guid: 98f908230140be346819531c5d09cec4, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: d60ec0c4a2a912549b8908473090d5d4, type: 2}
     - target: {fileID: -3086436065929644917, guid: 98f908230140be346819531c5d09cec4, type: 3}
       propertyPath: m_Layer
       value: 11
@@ -951,6 +973,22 @@ PrefabInstance:
       propertyPath: m_Layer
       value: 11
       objectReference: {fileID: 0}
+    - target: {fileID: 3922371912952921420, guid: 98f908230140be346819531c5d09cec4, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 0.9940183
+      objectReference: {fileID: 0}
+    - target: {fileID: 3922371912952921420, guid: 98f908230140be346819531c5d09cec4, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0.10921389
+      objectReference: {fileID: 0}
+    - target: {fileID: 3922371912952921420, guid: 98f908230140be346819531c5d09cec4, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3922371912952921420, guid: 98f908230140be346819531c5d09cec4, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 12.54
+      objectReference: {fileID: 0}
     - target: {fileID: 3948933247560734027, guid: 98f908230140be346819531c5d09cec4, type: 3}
       propertyPath: m_Layer
       value: 11
@@ -979,6 +1017,10 @@ PrefabInstance:
       propertyPath: m_Layer
       value: 11
       objectReference: {fileID: 0}
+    - target: {fileID: 5323747646744694417, guid: 98f908230140be346819531c5d09cec4, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: d60ec0c4a2a912549b8908473090d5d4, type: 2}
     - target: {fileID: 5801901115886224430, guid: 98f908230140be346819531c5d09cec4, type: 3}
       propertyPath: m_Layer
       value: 11
@@ -1257,6 +1299,10 @@ PrefabInstance:
       propertyPath: m_Layer
       value: 11
       objectReference: {fileID: 0}
+    - target: {fileID: -6939537176479687080, guid: cfddf99e3e5998a4fb14f35e0be8f634, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: eca8a01cc12e2fd49ab50cb325041da0, type: 2}
     - target: {fileID: -5934049403041317826, guid: cfddf99e3e5998a4fb14f35e0be8f634, type: 3}
       propertyPath: m_Layer
       value: 11

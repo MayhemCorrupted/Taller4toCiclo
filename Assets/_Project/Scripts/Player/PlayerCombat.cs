@@ -32,6 +32,10 @@ public class PlayerCombat : MonoBehaviour
     [SerializeField] private float _lockOnRadius = 15f;
     [Tooltip("Cooldown breve para evitar saltar múltiples enemigos con un solo giro de la rueda.")]
     [SerializeField] private float _targetSwitchCooldown = 0.15f;
+    [Tooltip("Si está activo, al recibir daño sin tener un objetivo fijado, fija automáticamente al enemigo atacante.")]
+    [SerializeField] private bool _autoLockOnWhenDamaged = true;
+    [Tooltip("Lista de Tags que el sistema de Lock-On ignorará por completo (ej: Breakable, Chest).")]
+    [SerializeField] private List<string> _lockOnTagBlacklist = new() { "Breakable" };
     [Tooltip("Prefab del Quad u objeto pequeño que aparecerá en los pies del enemigo fijado. Si se deja vacío, se crea un Quad básico automáticamente.")]
     [SerializeField] private GameObject _lockOnFootIndicatorPrefab;
     [SerializeField] private float _indicatorGroundOffset = 0.05f;
@@ -124,6 +128,7 @@ public class PlayerCombat : MonoBehaviour
         _playerInputs.OnSwitchTarget += SwitchLockOnTarget;
         _playerInputs.OnSwap += SwapSkill;
         _playerHealth.OnPlayerDeath += HandlePlayerDeath;
+        _playerHealth.OnTakeDamage += HandlePlayerTakeDamage;
     }
     private void OnDisable()
     {
@@ -132,6 +137,7 @@ public class PlayerCombat : MonoBehaviour
         _playerInputs.OnSwitchTarget -= SwitchLockOnTarget;
         _playerInputs.OnSwap -= SwapSkill;
         _playerHealth.OnPlayerDeath -= HandlePlayerDeath;
+        _playerHealth.OnTakeDamage -= HandlePlayerTakeDamage;
     }
     private void OnDestroy()
     {
@@ -475,8 +481,43 @@ public class PlayerCombat : MonoBehaviour
 
         return col.transform;
     }
-    private string GetTargetCategoryTag(Transform target)
+    private bool IsTagBlacklisted(string tagToCheck)
     {
+        if (string.IsNullOrWhiteSpace(tagToCheck) || _lockOnTagBlacklist == null || _lockOnTagBlacklist.Count == 0)
+            return false;
+
+        string trimmedTag = tagToCheck.Trim();
+        for (int i = 0; i < _lockOnTagBlacklist.Count; i++)
+        {
+            string blacklisted = _lockOnTagBlacklist[i];
+            if (string.IsNullOrWhiteSpace(blacklisted)) continue;
+
+            if (string.Equals(trimmedTag, blacklisted.Trim(), StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+
+        return false;
+    }
+    private bool IsTargetBlacklisted(Transform target, Collider sourceCollider = null)
+    {
+        if (target == null) return true;
+
+        if (IsTagBlacklisted(target.tag))
+            return true;
+
+        if (sourceCollider != null && IsTagBlacklisted(sourceCollider.tag))
+            return true;
+
+        string categoryTag = GetTargetCategoryTag(target, sourceCollider);
+        return IsTagBlacklisted(categoryTag);
+    }
+    /// <summary>
+    /// Obtiene el Tag de categoría del objetivo revisando su jerarquía ascendente, el collider detectado y sus hijos directos.
+    /// </summary>
+    private string GetTargetCategoryTag(Transform target, Collider sourceCollider = null)
+    {
+        if (target == null) return "Untagged";
+
         Transform current = target;
         while (current != null)
         {
@@ -486,11 +527,33 @@ public class PlayerCombat : MonoBehaviour
             current = current.parent;
         }
 
+        if (sourceCollider != null)
+        {
+            Transform colCurrent = sourceCollider.transform;
+            while (colCurrent != null && colCurrent != target)
+            {
+                if (!colCurrent.CompareTag("Untagged"))
+                    return colCurrent.tag;
+
+                colCurrent = colCurrent.parent;
+            }
+        }
+
+        for (int i = 0; i < target.childCount; i++)
+        {
+            Transform child = target.GetChild(i);
+            if (!child.CompareTag("Untagged") && !child.CompareTag("InteractPrompt"))
+                return child.tag;
+        }
+
         return "Untagged";
     }
-    private bool IsEnemyValid(Transform enemyTransform)
+    private bool IsEnemyValid(Transform enemyTransform, Collider sourceCollider = null)
     {
         if (enemyTransform == null || !enemyTransform.gameObject.activeInHierarchy)
+            return false;
+
+        if (IsTargetBlacklisted(enemyTransform, sourceCollider))
             return false;
 
         Health enemyHealth = enemyTransform.GetComponentInParent<Health>();
@@ -509,12 +572,17 @@ public class PlayerCombat : MonoBehaviour
 
         for (int i = 0; i < hitCount; i++)
         {
-            Transform candidate = ResolveTargetTransform(_hitEnemiesBuffer[i]);
-            if (candidate == null || candidate == excludeTarget || !IsEnemyValid(candidate))
+            Collider col = _hitEnemiesBuffer[i];
+            Transform candidate = ResolveTargetTransform(col);
+            if (candidate == null || candidate == excludeTarget || !IsEnemyValid(candidate, col))
                 continue;
 
-            if (filterByTag && !string.Equals(GetTargetCategoryTag(candidate), requiredTag, StringComparison.Ordinal))
-                continue;
+            if (filterByTag)
+            {
+                string candidateTag = GetTargetCategoryTag(candidate, col);
+                if (!string.Equals(candidateTag, requiredTag, StringComparison.OrdinalIgnoreCase))
+                    continue;
+            }
 
             float distance = Vector3.Distance(transform.position, candidate.position);
             if (distance < closestDistance)
@@ -525,6 +593,79 @@ public class PlayerCombat : MonoBehaviour
         }
 
         return closestEnemy;
+    }
+    /// <summary>
+    /// Cuando el jugador recibe daño y NO tiene objetivo fijado previamente,
+    /// fija automáticamente al enemigo atacante sin interrumpir fijados ya activos.
+    /// </summary>
+    private void HandlePlayerTakeDamage(float damageAmount)
+    {
+        if (!_autoLockOnWhenDamaged || IsPlayerDead()) return;
+
+        // Solo asistir si no hay un enemigo fijado previamente
+        if (_lockOnTarget != null) return;
+
+        Transform attackerTarget = null;
+
+        if (_playerHealth != null)
+        {
+            Transform explicitAttacker = _playerHealth.ConsumeRecentAttacker();
+            if (explicitAttacker != null)
+            {
+                Health attackerHealth = explicitAttacker.GetComponentInParent<Health>();
+                Transform resolvedAttacker = attackerHealth != null ? attackerHealth.transform : explicitAttacker;
+
+                if (IsEnemyValid(resolvedAttacker))
+                {
+                    attackerTarget = resolvedAttacker;
+                }
+            }
+        }
+
+        if (attackerTarget == null)
+        {
+            attackerTarget = FindBestAttackerInRange();
+        }
+
+        if (attackerTarget != null)
+        {
+            SetLockOnTarget(attackerTarget);
+        }
+    }
+    private Transform FindBestAttackerInRange()
+    {
+        int hitCount = Physics.OverlapSphereNonAlloc(transform.position, _lockOnRadius, _hitEnemiesBuffer, _enemyLayer);
+        float bestScore = Mathf.Infinity;
+        Transform bestAttacker = null;
+
+        for (int i = 0; i < hitCount; i++)
+        {
+            Collider col = _hitEnemiesBuffer[i];
+            Transform candidate = ResolveTargetTransform(col);
+            if (candidate == null || !IsEnemyValid(candidate, col))
+                continue;
+
+            Vector3 toPlayer = transform.position - candidate.position;
+            toPlayer.y = 0f;
+            float distance = toPlayer.magnitude;
+
+            float facingBonus = 0f;
+            if (distance > 0.05f)
+            {
+                float dot = Vector3.Dot(candidate.forward, toPlayer / distance);
+                if (dot > 0.35f)
+                    facingBonus = -1.25f * dot;
+            }
+
+            float score = distance + facingBonus;
+            if (score < bestScore)
+            {
+                bestScore = score;
+                bestAttacker = candidate;
+            }
+        }
+
+        return bestAttacker;
     }
     private void HandleLockOnTap()
     {
@@ -561,11 +702,12 @@ public class PlayerCombat : MonoBehaviour
 
         for (int i = 0; i < hitCount; i++)
         {
-            Transform candidate = ResolveTargetTransform(_hitEnemiesBuffer[i]);
-            if (candidate == null || !IsEnemyValid(candidate))
+            Collider col = _hitEnemiesBuffer[i];
+            Transform candidate = ResolveTargetTransform(col);
+            if (candidate == null || !IsEnemyValid(candidate, col))
                 continue;
 
-            if (!string.Equals(GetTargetCategoryTag(candidate), currentTag, StringComparison.Ordinal))
+            if (!string.Equals(GetTargetCategoryTag(candidate, col), currentTag, StringComparison.OrdinalIgnoreCase))
                 continue;
 
             if (!_nearbyEnemiesCache.Contains(candidate))
@@ -610,22 +752,33 @@ public class PlayerCombat : MonoBehaviour
         int hitCount = Physics.OverlapSphereNonAlloc(transform.position, _lockOnRadius, _hitEnemiesBuffer, _enemyLayer);
         _nearbyTagsCache.Clear();
 
-        if (!string.IsNullOrEmpty(currentTag))
+        if (!string.IsNullOrEmpty(currentTag) && !IsTagBlacklisted(currentTag))
         {
             _nearbyTagsCache.Add(currentTag);
         }
 
         for (int i = 0; i < hitCount; i++)
         {
-            Transform candidate = ResolveTargetTransform(_hitEnemiesBuffer[i]);
-            if (candidate == null || !IsEnemyValid(candidate))
+            Collider col = _hitEnemiesBuffer[i];
+            Transform candidate = ResolveTargetTransform(col);
+            if (candidate == null || !IsEnemyValid(candidate, col))
                 continue;
 
-            string candidateTag = GetTargetCategoryTag(candidate);
-            if (string.IsNullOrEmpty(candidateTag))
+            string candidateTag = GetTargetCategoryTag(candidate, col);
+            if (string.IsNullOrEmpty(candidateTag) || IsTagBlacklisted(candidateTag))
                 continue;
 
-            if (!_nearbyTagsCache.Contains(candidateTag))
+            bool alreadyCached = false;
+            for (int t = 0; t < _nearbyTagsCache.Count; t++)
+            {
+                if (string.Equals(_nearbyTagsCache[t], candidateTag, StringComparison.OrdinalIgnoreCase))
+                {
+                    alreadyCached = true;
+                    break;
+                }
+            }
+
+            if (!alreadyCached)
             {
                 _nearbyTagsCache.Add(candidateTag);
             }
@@ -633,9 +786,17 @@ public class PlayerCombat : MonoBehaviour
 
         if (_nearbyTagsCache.Count <= 1) return false;
 
-        _nearbyTagsCache.Sort(StringComparer.Ordinal);
+        _nearbyTagsCache.Sort(StringComparer.OrdinalIgnoreCase);
 
-        int currentTagIndex = _nearbyTagsCache.IndexOf(currentTag);
+        int currentTagIndex = -1;
+        for (int i = 0; i < _nearbyTagsCache.Count; i++)
+        {
+            if (string.Equals(_nearbyTagsCache[i], currentTag, StringComparison.OrdinalIgnoreCase))
+            {
+                currentTagIndex = i;
+                break;
+            }
+        }
         if (currentTagIndex == -1) currentTagIndex = 0;
 
         for (int offset = 1; offset < _nearbyTagsCache.Count; offset++)
@@ -740,8 +901,9 @@ public class PlayerCombat : MonoBehaviour
 
         for (int i = 0; i < hitCount; i++)
         {
-            Transform candidate = ResolveTargetTransform(_hitEnemiesBuffer[i]);
-            if (candidate == null || !IsEnemyValid(candidate)) continue;
+            Collider col = _hitEnemiesBuffer[i];
+            Transform candidate = ResolveTargetTransform(col);
+            if (candidate == null || !IsEnemyValid(candidate, col)) continue;
 
             Vector3 toCandidate = candidate.position - transform.position;
             toCandidate.y = 0f;

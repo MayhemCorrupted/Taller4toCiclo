@@ -1,9 +1,10 @@
 using System;
 using System.Collections;
 using Unity.Cinemachine;
+using Unity.Mathematics;
 using UnityEngine;
 using UnityEngine.InputSystem;
-
+using UnityEngine.Splines;
 public enum IsometricCameraState
 {
     Exploration,
@@ -15,10 +16,8 @@ public enum IsometricCameraState
 public class IsometricCameraManager : MonoBehaviour
 {
     public static IsometricCameraManager Instance { get; private set; }
-
     public event Action<IsometricCameraState> OnCameraStateChanged;
     public event Action<float> OnYawChanged;
-
     [Header("Referencias Principales")]
     [SerializeField] private CinemachineCamera _cinemachineCamera;
     [Tooltip("Transform raíz del jugador. Si se deja vacío, se buscará por Tag 'Player'.")]
@@ -65,8 +64,10 @@ public class IsometricCameraManager : MonoBehaviour
     [Min(0f)][SerializeField] private float _maxLockOnOffset = 4.5f;
     [Min(0.01f)][SerializeField] private float _lockOnOffsetSmoothTime = 0.22f;
 
-    [Header("Transición de Target (LeanTween Ease)")]
+    [Header("Transición de Target (LeanTween Ease & Splines)")]
     [Min(0f)][SerializeField] private float _defaultTargetTransitionDuration = 0.65f;
+    [Tooltip("Duración por defecto cuando la transición recorre un SplineContainer.")]
+    [Min(0.05f)][SerializeField] private float _defaultSplineTransitionDuration = 1.4f;
     [SerializeField] private LeanTweenType _targetEnterEase = LeanTweenType.easeInOutCubic;
     [SerializeField] private LeanTweenType _targetExitEase = LeanTweenType.easeInOutCubic;
 
@@ -127,6 +128,11 @@ public class IsometricCameraManager : MonoBehaviour
     private bool _isTransitioningTarget = false;
     private float _targetTransitionAlpha = 1f;
     private Vector3 _transitionStartProxyPos;
+    private SplineContainer _activeOverrideSpline;
+    private bool _reverseActiveSplineOnExit = true;
+    private SplineContainer _activeTransitionSpline;
+    private bool _isTransitionSplineReversed = false;
+
     private void Awake()
     {
         if (Instance != null && Instance != this)
@@ -200,6 +206,7 @@ public class IsometricCameraManager : MonoBehaviour
                 _playerInputs = _playerTarget.GetComponentInChildren<PlayerInputs>();
         }
     }
+
     private void InitializeFollowProxy()
     {
         GameObject proxyObj = new("IsometricCamera_FollowProxy");
@@ -290,7 +297,7 @@ public class IsometricCameraManager : MonoBehaviour
 
             if (_isTransitioningTarget)
             {
-                _followProxy.position = Vector3.LerpUnclamped(_transitionStartProxyPos, desiredOverridePos, _targetTransitionAlpha);
+                _followProxy.position = EvaluateTransitionPosition(_transitionStartProxyPos, desiredOverridePos, _targetTransitionAlpha);
             }
             else
             {
@@ -316,6 +323,7 @@ public class IsometricCameraManager : MonoBehaviour
             if (playerDelta.sqrMagnitude >= _warpDistanceThreshold * _warpDistanceThreshold)
             {
                 CancelProxyEaseTransition();
+                _activeOverrideSpline = null;
                 _currentWorldOffset = Vector3.zero;
                 _offsetVelocity = Vector3.zero;
                 _followProxy.position = _playerTarget.position + _basePivotOffset;
@@ -349,12 +357,42 @@ public class IsometricCameraManager : MonoBehaviour
 
         if (_isTransitioningTarget)
         {
-            _followProxy.position = Vector3.LerpUnclamped(_transitionStartProxyPos, desiredPlayerPos, _targetTransitionAlpha);
+            _followProxy.position = EvaluateTransitionPosition(_transitionStartProxyPos, desiredPlayerPos, _targetTransitionAlpha);
         }
         else
         {
             _followProxy.position = desiredPlayerPos;
         }
+    }
+    private Vector3 EvaluateTransitionPosition(Vector3 startPos, Vector3 endPos, float alpha)
+    {
+        if (!IsSplineValid(_activeTransitionSpline))
+        {
+            return Vector3.LerpUnclamped(startPos, endPos, alpha);
+        }
+
+        float clampedAlpha = Mathf.Clamp01(alpha);
+        float startT = _isTransitionSplineReversed ? 1f : 0f;
+        float endT = _isTransitionSplineReversed ? 0f : 1f;
+        float currentT = Mathf.Lerp(startT, endT, clampedAlpha);
+
+        Vector3 rawStart = ToVector3(_activeTransitionSpline.EvaluatePosition(startT));
+        Vector3 rawEnd = ToVector3(_activeTransitionSpline.EvaluatePosition(endT));
+        Vector3 rawCurrent = ToVector3(_activeTransitionSpline.EvaluatePosition(currentT));
+
+        Vector3 startCorrection = startPos - rawStart;
+        Vector3 endCorrection = endPos - rawEnd;
+        Vector3 blendedCorrection = Vector3.LerpUnclamped(startCorrection, endCorrection, alpha);
+
+        return rawCurrent + blendedCorrection;
+    }
+    private static bool IsSplineValid(SplineContainer container)
+    {
+        return container != null && container.Spline != null && container.Spline.Count >= 2;
+    }
+    private static Vector3 ToVector3(float3 value)
+    {
+        return new Vector3(value.x, value.y, value.z);
     }
     private Vector3 CalculatePlayerLookOffset()
     {
@@ -586,7 +624,7 @@ public class IsometricCameraManager : MonoBehaviour
         ApplyDampingInternal(_defaultDamping);
     }
     #endregion
-    #region Tracking Target Temporal con Ease (LeanTween)
+    #region Tracking Target Temporal con Ease y Spline
     public void SetTemporaryTrackingTarget(
         Transform newTarget,
         float duration = 0f,
@@ -594,7 +632,9 @@ public class IsometricCameraManager : MonoBehaviour
         bool useCustomDamping = false,
         Vector3 customDamping = default,
         float customTransitionDuration = -1f,
-        LeanTweenType? customEase = null)
+        LeanTweenType? customEase = null,
+        SplineContainer transitionSpline = null,
+        bool reverseSplineOnExit = true)
     {
         if (newTarget == null)
         {
@@ -613,15 +653,26 @@ public class IsometricCameraManager : MonoBehaviour
         _currentWorldOffset = worldOffset;
         _offsetVelocity = Vector3.zero;
 
+        bool hasValidSpline = IsSplineValid(transitionSpline);
+        _activeOverrideSpline = hasValidSpline ? transitionSpline : null;
+        _reverseActiveSplineOnExit = reverseSplineOnExit;
+
         if (useCustomDamping)
         {
             _hasTargetLinkedDamping = true;
             SetTemporaryDamping(customDamping, 0f);
         }
 
-        float transitionTime = customTransitionDuration >= 0f ? customTransitionDuration : _defaultTargetTransitionDuration;
+        float fallbackDuration = hasValidSpline ? _defaultSplineTransitionDuration : _defaultTargetTransitionDuration;
+        float transitionTime = customTransitionDuration >= 0f ? customTransitionDuration : fallbackDuration;
         LeanTweenType easeToUse = customEase ?? _targetEnterEase;
-        StartProxyEaseTransition(transitionTime, easeToUse);
+
+        StartProxyEaseTransition(
+            transitionTime,
+            easeToUse,
+            spline: _activeOverrideSpline,
+            reverseSpline: false
+        );
 
         EvaluateCameraState();
 
@@ -630,13 +681,33 @@ public class IsometricCameraManager : MonoBehaviour
             _tempTargetCoroutine = StartCoroutine(ClearTemporaryTargetAfterDelay(duration, customTransitionDuration, customEase));
         }
     }
-    public void ClearTemporaryTrackingTarget(float customTransitionDuration = -1f, LeanTweenType? customEase = null)
+    public void ClearTemporaryTrackingTarget(
+        float customTransitionDuration = -1f,
+        LeanTweenType? customEase = null,
+        SplineContainer exitSpline = null)
     {
         if (_tempTargetCoroutine != null)
         {
             StopCoroutine(_tempTargetCoroutine);
             _tempTargetCoroutine = null;
         }
+
+        SplineContainer splineToUseOnExit = null;
+        bool shouldReverse = false;
+
+        if (IsSplineValid(exitSpline))
+        {
+            splineToUseOnExit = exitSpline;
+            shouldReverse = false;
+        }
+        else if (_reverseActiveSplineOnExit && IsSplineValid(_activeOverrideSpline))
+        {
+            splineToUseOnExit = _activeOverrideSpline;
+            shouldReverse = true;
+        }
+
+        _activeOverrideSpline = null;
+        _reverseActiveSplineOnExit = true;
 
         _overrideTrackingTarget = null;
         _overrideTargetOffset = Vector3.zero;
@@ -649,13 +720,24 @@ public class IsometricCameraManager : MonoBehaviour
             ResetDamping();
         }
 
-        float transitionTime = customTransitionDuration >= 0f ? customTransitionDuration : _defaultTargetTransitionDuration;
+        float fallbackDuration = splineToUseOnExit != null ? _defaultSplineTransitionDuration : _defaultTargetTransitionDuration;
+        float transitionTime = customTransitionDuration >= 0f ? customTransitionDuration : fallbackDuration;
         LeanTweenType easeToUse = customEase ?? _targetExitEase;
-        StartProxyEaseTransition(transitionTime, easeToUse);
+
+        StartProxyEaseTransition(
+            transitionTime,
+            easeToUse,
+            spline: splineToUseOnExit,
+            reverseSpline: shouldReverse
+        );
 
         EvaluateCameraState();
     }
-    private void StartProxyEaseTransition(float duration, LeanTweenType easeType)
+    private void StartProxyEaseTransition(
+        float duration,
+        LeanTweenType easeType,
+        SplineContainer spline = null,
+        bool reverseSpline = false)
     {
         CancelProxyEaseTransition();
 
@@ -667,13 +749,15 @@ public class IsometricCameraManager : MonoBehaviour
         }
 
         _transitionStartProxyPos = _followProxy.position;
+        _activeTransitionSpline = IsSplineValid(spline) ? spline : null;
+        _isTransitionSplineReversed = reverseSpline;
         _isTransitioningTarget = true;
         _targetTransitionAlpha = 0f;
 
         _targetTweenId = LeanTween.value(gameObject, 0f, 1f, duration)
             .setEase(easeType)
             .setIgnoreTimeScale(true)
-            .setOnUpdate((float alpha) =>
+            .setOnUpdate(alpha =>
             {
                 _targetTransitionAlpha = alpha;
             })
@@ -681,6 +765,8 @@ public class IsometricCameraManager : MonoBehaviour
             {
                 _targetTransitionAlpha = 1f;
                 _isTransitioningTarget = false;
+                _activeTransitionSpline = null;
+                _isTransitionSplineReversed = false;
                 _targetTweenId = -1;
             })
             .id;
@@ -692,8 +778,11 @@ public class IsometricCameraManager : MonoBehaviour
             LeanTween.cancel(_targetTweenId);
             _targetTweenId = -1;
         }
+
         _isTransitioningTarget = false;
         _targetTransitionAlpha = 1f;
+        _activeTransitionSpline = null;
+        _isTransitionSplineReversed = false;
     }
     private IEnumerator ClearTemporaryTargetAfterDelay(float duration, float customTransitionDuration, LeanTweenType? customEase)
     {

@@ -153,7 +153,7 @@ SkinnedMeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: -7791486788655378091, guid: b25f498e50f2b2c47a1d4745ecb09a41, type: 3}
+  - {fileID: 2100000, guid: 4455b3b03d38944429e6f0d439a5f478, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -1035,6 +1035,11 @@ MonoBehaviour:
   - {fileID: 8007241943875362446}
   _hitEmissionColor: {r: 2.5, g: 0.25, b: 0.25, a: 1}
   _flashDuration: 0.2
+  _enableBlink: 0
+  _blinkEmissionColor: {r: 1.6, g: 1.35, b: 0.45, a: 1}
+  _blinkDuration: 0.45
+  _timeBetweenBlinks: 2
+  _randomizeInitialBlinkDelay: 1
   _hitParticlePrefab: {fileID: 259789809473877546, guid: c15fc16816bf4d940844f22d583b411b, type: 3}
   _particleSpawnPoint: {fileID: 2459939758490529220}
   _particleOffset: {x: 0, y: 0, z: 0}
@@ -1111,7 +1116,7 @@ NavMeshAgent:
   m_Height: 2
   m_BaseOffset: 0
   m_WalkableMask: 4294967295
-  m_ObstacleAvoidanceType: 4
+  m_ObstacleAvoidanceType: 1
 --- !u!1 &4222453176929317010
 GameObject:
   m_ObjectHideFlags: 0
@@ -1169,7 +1174,7 @@ SkinnedMeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: -7791486788655378091, guid: b25f498e50f2b2c47a1d4745ecb09a41, type: 3}
+  - {fileID: 2100000, guid: 6135603ed5eed0a4682deadf781b32ba, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -1345,7 +1350,7 @@ SkinnedMeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 6664358993437552698, guid: b25f498e50f2b2c47a1d4745ecb09a41, type: 3}
+  - {fileID: 2100000, guid: fc2add664a89a1540910557e9deacb3a, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -1950,7 +1955,7 @@ SkinnedMeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 5561349426305759274, guid: b25f498e50f2b2c47a1d4745ecb09a41, type: 3}
+  - {fileID: 2100000, guid: 8ec47c82a80ec024ebf566596feb382c, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -2070,7 +2075,7 @@ SkinnedMeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: -7791486788655378091, guid: b25f498e50f2b2c47a1d4745ecb09a41, type: 3}
+  - {fileID: 2100000, guid: 6135603ed5eed0a4682deadf781b32ba, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0

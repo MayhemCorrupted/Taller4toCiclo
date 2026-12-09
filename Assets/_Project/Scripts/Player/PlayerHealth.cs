@@ -15,6 +15,8 @@ public class PlayerHealth : Health
     private PlayerStats _statsSystem;
     private PlayerStamina _staminaSystem;
     private PlayerFSM _playerFSM;
+    private Transform _recentAttacker;
+    private int _recentAttackerFrame = -1;
     public bool IsDodgeInvulnerable { get; set; } = false;
     protected override void Awake()
     {
@@ -38,6 +40,8 @@ public class PlayerHealth : Health
     public void ResetHealth()
     {
         _currentHealth = _maxHealth;
+        _recentAttacker = null;
+        _recentAttackerFrame = -1;
         NotifyHealthChanged();
     }
     public void SetHealth()
@@ -49,6 +53,29 @@ public class PlayerHealth : Health
             _currentHealth = _maxHealth;
             NotifyHealthChanged();
         }
+    }
+    public void RegisterAttacker(Transform attacker)
+    {
+        _recentAttacker = attacker;
+        _recentAttackerFrame = Time.frameCount;
+    }
+    public Transform ConsumeRecentAttacker()
+    {
+        Transform attacker = _recentAttackerFrame == Time.frameCount ? _recentAttacker : null;
+        _recentAttacker = null;
+        _recentAttackerFrame = -1;
+        return attacker;
+    }
+    public bool TakeDamage(float incomingDamage, Transform attacker)
+    {
+        RegisterAttacker(attacker);
+        bool damaged = TakeDamage(incomingDamage);
+        if (!damaged)
+        {
+            _recentAttacker = null;
+            _recentAttackerFrame = -1;
+        }
+        return damaged;
     }
     public override bool TakeDamage(float incomingDamage)
     {
@@ -92,6 +119,7 @@ public class PlayerHealth : Health
                 OnHurt?.Invoke();
             }
         }
+
         _invulnerabilityTimer = _invulnerabilityDuration;
         NotifyHealthChanged();
 
@@ -139,6 +167,8 @@ public class PlayerHealth : Health
     }
     protected override void Die()
     {
+        _recentAttacker = null;
+        _recentAttackerFrame = -1;
         OnPlayerDeath?.Invoke();
         if (GameManager.Instance != null)
         {

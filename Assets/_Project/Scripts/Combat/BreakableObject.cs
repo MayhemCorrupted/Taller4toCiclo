@@ -3,11 +3,14 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.Rendering;
-[Serializable] public struct EntityHealthEvent
+
+[Serializable]
+public struct EntityHealthEvent
 {
     public UnityEvent OnHealthReached;
     public float requiredHealth;
 }
+
 [RequireComponent(typeof(Health))]
 public class BreakableObject : MonoBehaviour
 {
@@ -18,6 +21,7 @@ public class BreakableObject : MonoBehaviour
         public PlayerFSM fsm;
         public CharacterController controller;
     }
+
     [Header("Modularidad de Rotura")]
     [Tooltip("Permite activar o desactivar si el objeto puede romperse (ej: se desactiva mientras un cofre se está abriendo).")]
     [SerializeField] private bool _isBreakable = true;
@@ -43,6 +47,8 @@ public class BreakableObject : MonoBehaviour
     [SerializeField] private float _explosionRadius = 1.5f;
     [SerializeField] private float _upwardModifier = 0.45f;
     [SerializeField] private float _pieceMass = 0.4f;
+    [Tooltip("Modo de detección de colisión de las piezas rotas. ContinuousDynamic evita que traspasen suelos delgados en Build.")]
+    [SerializeField] private CollisionDetectionMode _pieceCollisionMode = CollisionDetectionMode.ContinuousDynamic;
     [Tooltip("Capas que las piezas rotas ignorarán (ej: Player, Ignore) para no bloquear el paso.")]
     [SerializeField] private LayerMask _piecesExcludeLayers;
 
@@ -82,6 +88,7 @@ public class BreakableObject : MonoBehaviour
     private readonly List<int> _activeTweenIds = new();
     private readonly List<Material> _instancedMaterials = new();
     private readonly List<ParticleSystem> _activeVfxInstances = new();
+
     public bool IsBreakable
     {
         get => _isBreakable;
@@ -473,6 +480,7 @@ public class BreakableObject : MonoBehaviour
             rb.isKinematic = false;
             rb.useGravity = true;
             rb.interpolation = RigidbodyInterpolation.Interpolate;
+            rb.collisionDetectionMode = _pieceCollisionMode;
             rb.excludeLayers = _piecesExcludeLayers;
 
             rb.AddExplosionForce(_explosionForce, explosionOrigin, _explosionRadius, _upwardModifier, ForceMode.Impulse);
@@ -643,16 +651,63 @@ public class BreakableObject : MonoBehaviour
     }
     private Collider SetupPieceCollider(GameObject pieceObj)
     {
-        if (pieceObj.TryGetComponent(out Collider existingCol))
-            return existingCol;
+        MeshFilter meshFilter = pieceObj.GetComponent<MeshFilter>();
+        Mesh sharedMesh = meshFilter != null ? meshFilter.sharedMesh : null;
 
-        if (pieceObj.TryGetComponent(out MeshFilter meshFilter) && meshFilter.sharedMesh != null)
+        if (pieceObj.TryGetComponent(out Collider existingCol))
         {
-            MeshCollider meshCol = pieceObj.AddComponent<MeshCollider>();
-            meshCol.sharedMesh = meshFilter.sharedMesh;
-            meshCol.convex = true;
-            return meshCol;
+            if (existingCol is MeshCollider existingMeshCol)
+            {
+                existingMeshCol.convex = true;
+
+                bool canUseExistingMesh = existingMeshCol.sharedMesh != null &&
+                                          (Application.isEditor || existingMeshCol.sharedMesh.isReadable) &&
+                                          existingMeshCol.bounds.extents != Vector3.zero;
+
+                if (canUseExistingMesh)
+                    return existingMeshCol;
+
+                Destroy(existingMeshCol);
+                return CreateFittedBoxCollider(pieceObj, sharedMesh);
+            }
+
+            return existingCol;
+        }
+        if (sharedMesh != null)
+        {
+            bool canBakeAtRuntime = Application.isEditor || sharedMesh.isReadable;
+            if (canBakeAtRuntime)
+            {
+                MeshCollider meshCol = pieceObj.AddComponent<MeshCollider>();
+                meshCol.sharedMesh = sharedMesh;
+                meshCol.convex = true;
+
+                if (meshCol.bounds.extents != Vector3.zero)
+                {
+                    return meshCol;
+                }
+
+                Destroy(meshCol);
+            }
+            return CreateFittedBoxCollider(pieceObj, sharedMesh);
         }
         return pieceObj.AddComponent<BoxCollider>();
+    }
+    private static BoxCollider CreateFittedBoxCollider(GameObject pieceObj, Mesh mesh)
+    {
+        BoxCollider boxCol = pieceObj.AddComponent<BoxCollider>();
+
+        if (mesh != null)
+        {
+            Bounds localBounds = mesh.bounds;
+            boxCol.center = localBounds.center;
+            boxCol.size = new Vector3(
+                Mathf.Max(0.06f, localBounds.size.x),
+                Mathf.Max(0.06f, localBounds.size.y),
+                Mathf.Max(0.06f, localBounds.size.z)
+            );
+        }
+
+        return boxCol;
     }
 }

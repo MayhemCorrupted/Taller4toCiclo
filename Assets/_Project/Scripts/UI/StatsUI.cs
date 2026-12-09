@@ -1,7 +1,9 @@
 using System;
 using TMPro;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.UI;
+
 public class StatsUI : MonoBehaviour, IPanel
 {
     [Header("Configuración de Panel")]
@@ -25,12 +27,34 @@ public class StatsUI : MonoBehaviour, IPanel
     public bool IsOpen => _statsContainer != null && _statsContainer.activeSelf;
     public bool RestrictPlayerActions => _restrictPlayerActions;
     public bool HideHUDWhenOpen => _hideHUDWhenOpen;
+    private static int _pendingStatPoints = 0;
     private PlayerStats _stats;
     private PlayerHealth _health;
-    private int _availablePoints = 0;
     private int _initialAvailablePoints = 0;
+    private int _lastOpenFrame = -1;
+    private bool _wasNotifiedOpen = false;
     private readonly int[] _baseStats = new int[4];
     private readonly int[] _tempStats = new int[4];
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStaticState()
+    {
+        _pendingStatPoints = 0;
+    }
+    public static void AddStatPoints(int points)
+    {
+        if (points == 0) return;
+        _pendingStatPoints = Mathf.Max(0, _pendingStatPoints + points);
+
+        StatsUI activeInstance = FindAnyObjectByType<StatsUI>(FindObjectsInactive.Include);
+        if (activeInstance != null && activeInstance.IsOpen)
+        {
+            activeInstance.UpdateUI();
+        }
+    }
+    public static void ResetPendingStatPoints()
+    {
+        _pendingStatPoints = 0;
+    }
     private void Awake()
     {
         _stats = FindAnyObjectByType<PlayerStats>();
@@ -47,7 +71,18 @@ public class StatsUI : MonoBehaviour, IPanel
                 _decreaseStatButton[index].onClick.AddListener(() => DecreaseStat(index));
         }
 
-        if (_statsContainer != null) _statsContainer.SetActive(false);
+        if (_statsContainer != null)
+        {
+            if (_statsContainer == gameObject)
+            {
+                Debug.LogError($"[StatsUI] '_statsContainer' no debe apuntar al mismo GameObject que contiene StatsUI ({gameObject.name}), ya que desactivará el script.");
+            }
+            else
+            {
+                _statsContainer.SetActive(false);
+            }
+        }
+
         if (_renderPreviewCamera != null) _renderPreviewCamera.SetActive(false);
 
         if (_confirmButton != null)
@@ -58,20 +93,62 @@ public class StatsUI : MonoBehaviour, IPanel
     }
     private void OnEnable()
     {
+        SceneManager.sceneLoaded += HandleSceneLoaded;
+
         if (UIManager.Instance != null)
             UIManager.Instance.RegisterPanel(this);
     }
+    private void OnDisable()
+    {
+        SceneManager.sceneLoaded -= HandleSceneLoaded;
+
+        if (_wasNotifiedOpen && UIManager.Instance != null)
+        {
+            _wasNotifiedOpen = false;
+            UIManager.Instance.NotifyPanelClosed(this);
+        }
+    }
+    private void OnDestroy()
+    {
+        for (int i = 0; i < _increaseStatButton.Length; i++)
+        {
+            if (_increaseStatButton[i] != null)
+                _increaseStatButton[i].onClick.RemoveAllListeners();
+        }
+
+        for (int i = 0; i < _decreaseStatButton.Length; i++)
+        {
+            if (_decreaseStatButton[i] != null)
+                _decreaseStatButton[i].onClick.RemoveAllListeners();
+        }
+
+        if (_confirmButton != null)
+            _confirmButton.onClick.RemoveListener(ConfirmStats);
+
+        if (_closeButton != null)
+            _closeButton.onClick.RemoveListener(CancelAndClose);
+
+        if (UIManager.Instance != null)
+            UIManager.Instance.UnregisterPanel(this);
+    }
+    private void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
+    {
+        if (UIManager.Instance != null && UIManager.Instance.CurrentState == GameState.MainMenu)
+        {
+            _pendingStatPoints = 0;
+            _initialAvailablePoints = 0;
+        }
+    }
     public void GrantStatPoints(int points)
     {
-        _availablePoints += points;
-        if (IsOpen) UpdateUI();
+        AddStatPoints(points);
     }
     /// <summary>
     /// Método adicional para invocar desde un UnityEvent otorgando puntos y abriendo el panel a la vez.
     /// </summary>
     public void OpenWithPoints(int points)
     {
-        GrantStatPoints(points);
+        AddStatPoints(points);
         OpenPanel();
     }
     /// <summary>
@@ -79,16 +156,19 @@ public class StatsUI : MonoBehaviour, IPanel
     /// </summary>
     public void OpenPanel()
     {
+        _lastOpenFrame = Time.frameCount;
+
         if (_stats == null) _stats = FindAnyObjectByType<PlayerStats>();
         if (_health == null) _health = FindAnyObjectByType<PlayerHealth>();
 
         if (_statsContainer != null) _statsContainer.SetActive(true);
         if (_renderPreviewCamera != null) _renderPreviewCamera.SetActive(true);
 
-        _initialAvailablePoints = _availablePoints;
+        _initialAvailablePoints = _pendingStatPoints;
         LoadCurrentStats();
         UpdateUI();
 
+        _wasNotifiedOpen = true;
         if (UIManager.Instance != null)
         {
             UIManager.Instance.NotifyPanelOpened(this);
@@ -96,22 +176,38 @@ public class StatsUI : MonoBehaviour, IPanel
     }
     public void ClosePanel()
     {
-        if (_statsContainer != null) _statsContainer.SetActive(false);
-        if (_renderPreviewCamera != null) _renderPreviewCamera.SetActive(false);
+        if (_statsContainer != null && _statsContainer != gameObject)
+            _statsContainer.SetActive(false);
 
-        if (UIManager.Instance != null)
+        if (_renderPreviewCamera != null)
+            _renderPreviewCamera.SetActive(false);
+
+        if (_wasNotifiedOpen)
         {
-            UIManager.Instance.NotifyPanelClosed(this);
+            _wasNotifiedOpen = false;
+            if (UIManager.Instance != null)
+            {
+                UIManager.Instance.NotifyPanelClosed(this);
+            }
         }
     }
     public void TogglePanel()
     {
+        if (_lastOpenFrame == Time.frameCount) return;
+
+        if (UIManager.Instance != null)
+        {
+            UIManager.Instance.TogglePanel(PanelState);
+            return;
+        }
+
         if (IsOpen) ClosePanel();
         else OpenPanel();
     }
     public void CancelAndClose()
     {
-        _availablePoints = _initialAvailablePoints;
+        _pendingStatPoints = _initialAvailablePoints;
+        Array.Copy(_baseStats, _tempStats, 4);
         ClosePanel();
     }
     private void LoadCurrentStats()
@@ -126,10 +222,10 @@ public class StatsUI : MonoBehaviour, IPanel
     }
     private void IncreaseStat(int index)
     {
-        if (_availablePoints > 0 && _tempStats[index] < 10)
+        if (_pendingStatPoints > 0 && _tempStats[index] < 10)
         {
             _tempStats[index]++;
-            _availablePoints--;
+            _pendingStatPoints--;
             UpdateUI();
         }
     }
@@ -138,12 +234,14 @@ public class StatsUI : MonoBehaviour, IPanel
         if (_tempStats[index] > _baseStats[index])
         {
             _tempStats[index]--;
-            _availablePoints++;
+            _pendingStatPoints++;
             UpdateUI();
         }
     }
     private void ConfirmStats()
     {
+        if (!IsOpen) return;
+
         if (_stats != null)
         {
             _stats._lifeLevel = _tempStats[0];
@@ -159,12 +257,15 @@ public class StatsUI : MonoBehaviour, IPanel
             _health.ResetHealth();
         }
 
+        _initialAvailablePoints = _pendingStatPoints;
+        LoadCurrentStats();
+
         ClosePanel();
     }
     private void UpdateUI()
     {
         if (_availablePointsText != null)
-            _availablePointsText.text = $"{_availablePoints}";
+            _availablePointsText.text = $"{_pendingStatPoints}";
 
         for (int i = 0; i < 4; i++)
         {
@@ -172,13 +273,13 @@ public class StatsUI : MonoBehaviour, IPanel
                 _statsText[i].text = _tempStats[i].ToString();
 
             if (_increaseStatButton.Length > i && _increaseStatButton[i] != null)
-                _increaseStatButton[i].interactable = (_availablePoints > 0 && _tempStats[i] < 10);
+                _increaseStatButton[i].interactable = (_pendingStatPoints > 0 && _tempStats[i] < 10);
 
             if (_decreaseStatButton.Length > i && _decreaseStatButton[i] != null)
                 _decreaseStatButton[i].interactable = (_tempStats[i] > _baseStats[i]);
         }
 
         if (_confirmButton != null)
-            _confirmButton.interactable = (_availablePoints == 0);
+            _confirmButton.interactable = (_pendingStatPoints == 0);
     }
 }

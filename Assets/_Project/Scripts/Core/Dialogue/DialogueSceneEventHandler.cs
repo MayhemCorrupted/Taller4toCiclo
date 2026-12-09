@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using UnityEngine.Events;
+using UnityEngine.Splines;
 [Serializable] public struct DialogueEventBinding
 {
     [Tooltip("El ID de texto escrito en el ScriptableObject del diálogo.")]
@@ -10,6 +11,13 @@ using UnityEngine.Events;
     [Tooltip("Si se asigna, la cámara enfocará este Transform al dispararse el evento y volverá al jugador al terminar el diálogo.")]
     public Transform cameraTarget;
     public Vector3 cameraOffset;
+
+    [Tooltip("Ruta Spline opcional para guiar la trayectoria de la cámara hacia el objetivo.")]
+    public SplineContainer cameraSpline;
+    [Tooltip("Duración personalizada de transición en segundos (-1 = usar duración por defecto).")]
+    public float transitionDuration;
+    [Tooltip("Si está activo, al terminar el diálogo la cámara volverá al jugador recorriendo el Spline en sentido inverso.")]
+    public bool reverseSplineOnExit;
 
     [Header("Eventos Adicionales")]
     [Tooltip("Lo que ocurrirá en la escena cuando se lea ese ID.")]
@@ -48,10 +56,16 @@ public class DialogueSceneEventHandler : MonoBehaviour
             {
                 if (binding.cameraTarget != null && IsometricCameraManager.Instance != null)
                 {
+                    float duration = binding.transitionDuration > 0f ? binding.transitionDuration : -1f;
+                    bool reverseExit = binding.cameraSpline == null || binding.reverseSplineOnExit;
+
                     IsometricCameraManager.Instance.SetTemporaryTrackingTarget(
                         binding.cameraTarget,
                         duration: 0f,
-                        worldOffset: binding.cameraOffset
+                        worldOffset: binding.cameraOffset,
+                        customTransitionDuration: duration,
+                        transitionSpline: binding.cameraSpline,
+                        reverseSplineOnExit: reverseExit
                     );
 
                     if (_dialogueManager != null)

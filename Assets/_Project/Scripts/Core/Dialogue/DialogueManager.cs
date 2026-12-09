@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.Splines;
 
 public class DialogueManager : MonoBehaviour
 {
@@ -19,6 +20,8 @@ public class DialogueManager : MonoBehaviour
     private float _customCloseFadeDuration = -1f;
     private Transform _pendingCameraTarget = null;
     private Vector3 _pendingCameraOffset = Vector3.zero;
+    private SplineContainer _pendingCameraSpline = null;
+    private float _pendingCameraTransitionDuration = -1f;
     private bool _hasActiveDialogueCameraTarget = false;
     private void Awake()
     {
@@ -45,7 +48,6 @@ public class DialogueManager : MonoBehaviour
     {
         if (_playerInputs != null) _playerInputs.OnInteract -= AdvanceDialogue;
     }
-
     private void Update()
     {
         if (_playerInputs != null || !_isDialogueActive || _isWaitingForChoice || _isTransitioning)
@@ -83,7 +85,6 @@ public class DialogueManager : MonoBehaviour
     {
         _pendingUIID = uiID;
     }
-
     /// <summary>
     /// Permite asignar el Transform al que enfocará la cámara desde un UnityEvent (ej. TriggerEvents)
     /// justo antes de llamar a StartDialogue(DialogueSequence).
@@ -99,7 +100,20 @@ public class DialogueManager : MonoBehaviour
     {
         _pendingCameraOffset = worldOffset;
     }
-
+    /// <summary>
+    /// Asigna un SplineContainer opcional desde un UnityEvent para guiar la transición de la cámara hacia el target.
+    /// </summary>
+    public void SetPendingCameraSpline(SplineContainer spline)
+    {
+        _pendingCameraSpline = spline;
+    }
+    /// <summary>
+    /// Define la duración personalizada (en segundos) para la transición de cámara pendiente.
+    /// </summary>
+    public void SetPendingCameraTransitionDuration(float duration)
+    {
+        _pendingCameraTransitionDuration = duration;
+    }
     /// <summary>
     /// Marca que un evento interno del diálogo (como DialogueSceneEventHandler) fijó la cámara,
     /// asegurando que se restaure al jugador al finalizar el diálogo.
@@ -121,11 +135,11 @@ public class DialogueManager : MonoBehaviour
     }
     public void StartDialogue(DialogueSequence sequence)
     {
-        StartDialogueInternal(sequence, resolveUIFromPending: true, explicitUIID: null, useCustomPreset: false, default, null, Vector3.zero);
+        StartDialogueInternal(sequence, resolveUIFromPending: true, explicitUIID: null, useCustomPreset: false, default, null, Vector3.zero, null);
     }
-    public void StartDialogue(DialogueSequence sequence, Transform cameraTarget, Vector3 cameraOffset = default)
+    public void StartDialogue(DialogueSequence sequence, Transform cameraTarget, Vector3 cameraOffset = default, SplineContainer cameraSpline = null)
     {
-        StartDialogueInternal(sequence, resolveUIFromPending: true, explicitUIID: null, useCustomPreset: false, default, cameraTarget, cameraOffset);
+        StartDialogueInternal(sequence, resolveUIFromPending: true, explicitUIID: null, useCustomPreset: false, default, cameraTarget, cameraOffset, cameraSpline);
     }
     public void StartCustomDialogue(DialogueSequence sequence)
     {
@@ -138,23 +152,23 @@ public class DialogueManager : MonoBehaviour
         else
             _dialogueUI.UseCustomUI(0);
 
-        BeginDialogueInternal(sequence, null, Vector3.zero);
+        BeginDialogueInternal(sequence, null, Vector3.zero, null);
     }
     public void StartDialogue(DialogueSequence sequence, string uiID)
     {
-        StartDialogueInternal(sequence, resolveUIFromPending: false, explicitUIID: uiID, useCustomPreset: false, default, null, Vector3.zero);
+        StartDialogueInternal(sequence, resolveUIFromPending: false, explicitUIID: uiID, useCustomPreset: false, default, null, Vector3.zero, null);
     }
-    public void StartDialogue(DialogueSequence sequence, string uiID, Transform cameraTarget, Vector3 cameraOffset = default)
+    public void StartDialogue(DialogueSequence sequence, string uiID, Transform cameraTarget, Vector3 cameraOffset = default, SplineContainer cameraSpline = null)
     {
-        StartDialogueInternal(sequence, resolveUIFromPending: false, explicitUIID: uiID, useCustomPreset: false, default, cameraTarget, cameraOffset);
+        StartDialogueInternal(sequence, resolveUIFromPending: false, explicitUIID: uiID, useCustomPreset: false, default, cameraTarget, cameraOffset, cameraSpline);
     }
     public void StartDialogue(DialogueSequence sequence, DialogueUIPreset customUI)
     {
-        StartDialogueInternal(sequence, resolveUIFromPending: false, explicitUIID: null, useCustomPreset: true, customUI, null, Vector3.zero);
+        StartDialogueInternal(sequence, resolveUIFromPending: false, explicitUIID: null, useCustomPreset: true, customUI, null, Vector3.zero, null);
     }
-    public void StartDialogue(DialogueSequence sequence, DialogueUIPreset customUI, Transform cameraTarget, Vector3 cameraOffset = default)
+    public void StartDialogue(DialogueSequence sequence, DialogueUIPreset customUI, Transform cameraTarget, Vector3 cameraOffset = default, SplineContainer cameraSpline = null)
     {
-        StartDialogueInternal(sequence, resolveUIFromPending: false, explicitUIID: null, useCustomPreset: true, customUI, cameraTarget, cameraOffset);
+        StartDialogueInternal(sequence, resolveUIFromPending: false, explicitUIID: null, useCustomPreset: true, customUI, cameraTarget, cameraOffset, cameraSpline);
     }
     private void StartDialogueInternal(
         DialogueSequence sequence,
@@ -163,7 +177,8 @@ public class DialogueManager : MonoBehaviour
         bool useCustomPreset,
         DialogueUIPreset customPreset,
         Transform cameraTarget,
-        Vector3 cameraOffset)
+        Vector3 cameraOffset,
+        SplineContainer cameraSpline)
     {
         if (!CanStartDialogue(sequence)) return;
 
@@ -188,7 +203,7 @@ public class DialogueManager : MonoBehaviour
             _dialogueUI.UseCustomUI(explicitUIID);
         }
 
-        BeginDialogueInternal(sequence, cameraTarget, cameraOffset);
+        BeginDialogueInternal(sequence, cameraTarget, cameraOffset, cameraSpline);
     }
     private bool CanStartDialogue(DialogueSequence sequence)
     {
@@ -198,15 +213,23 @@ public class DialogueManager : MonoBehaviour
                !_isDialogueActive &&
                !_isTransitioning;
     }
-    private void BeginDialogueInternal(DialogueSequence sequence, Transform cameraTarget, Vector3 cameraOffset)
+    private void BeginDialogueInternal(
+        DialogueSequence sequence,
+        Transform cameraTarget,
+        Vector3 cameraOffset,
+        SplineContainer cameraSpline)
     {
         Transform finalCamTarget = cameraTarget != null ? cameraTarget : _pendingCameraTarget;
         Vector3 finalCamOffset = cameraTarget != null ? cameraOffset : _pendingCameraOffset;
+        SplineContainer finalCamSpline = cameraSpline != null ? cameraSpline : _pendingCameraSpline;
+        float finalTransitionDuration = _pendingCameraTransitionDuration;
 
         _pendingCameraTarget = null;
         _pendingCameraOffset = Vector3.zero;
+        _pendingCameraSpline = null;
+        _pendingCameraTransitionDuration = -1f;
 
-        ApplyDialogueCameraFocus(finalCamTarget, finalCamOffset);
+        ApplyDialogueCameraFocus(finalCamTarget, finalCamOffset, finalCamSpline, finalTransitionDuration);
 
         if (UIManager.Instance != null)
         {
@@ -233,11 +256,18 @@ public class DialogueManager : MonoBehaviour
             }
         });
     }
-    private void ApplyDialogueCameraFocus(Transform target, Vector3 offset)
+    private void ApplyDialogueCameraFocus(Transform target, Vector3 offset, SplineContainer spline, float transitionDuration)
     {
         if (target != null && IsometricCameraManager.Instance != null)
         {
-            IsometricCameraManager.Instance.SetTemporaryTrackingTarget(target, duration: 0f, worldOffset: offset);
+            IsometricCameraManager.Instance.SetTemporaryTrackingTarget(
+                target,
+                duration: 0f,
+                worldOffset: offset,
+                customTransitionDuration: transitionDuration,
+                transitionSpline: spline,
+                reverseSplineOnExit: true
+            );
             _hasActiveDialogueCameraTarget = true;
         }
         else if (_hasActiveDialogueCameraTarget)
@@ -274,7 +304,10 @@ public class DialogueManager : MonoBehaviour
 
         if (_dialogueUI.IsTyping)
         {
-            _dialogueUI.SkipTypingEffect();
+            if (_dialogueUI.CanSkipCurrentLine)
+            {
+                _dialogueUI.SkipTypingEffect();
+            }
             return;
         }
 

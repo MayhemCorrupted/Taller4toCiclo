@@ -32,8 +32,8 @@ using UnityEngine.UI;
     public LocalizedString nextText;
 
     [Header("Velocidad y Tiempos (Segundos)")]
-    [Tooltip("Segundos por carácter. 0.03 = normal | 0.15 = lento | 0.5 = muy lento.")]
-    [Range(0.01f, 0.5f)] public float textSpeed;
+    [Tooltip("Segundos base por carácter. 0.03 = normal | 0.015 = rápido | 0.08 = lento.")]
+    [Range(0.005f, 0.5f)] public float textSpeed;
     [Tooltip("Espera antes de mostrar el aviso para saltar texto (recomendado: 1.5).")]
     [Min(0f)] public float skipDelay;
     [Tooltip("Espera antes de mostrar el aviso para continuar (recomendado: 0.2).")]
@@ -58,19 +58,31 @@ public class DialogueUI : MonoBehaviour
     [Header("UIs Personalizadas")]
     [SerializeField] private DialogueUIPreset[] _customUIs;
 
+    [Header("Configuración Global de Escritura")]
+    [Tooltip("Multiplicador global de velocidad de lectura (1 = normal, >1 = más rápido, <1 = más lento).")]
+    [Range(0.25f, 4f)]
+    [SerializeField] private float _globalSpeedMultiplier = 1f;
+
+    [Tooltip("Si está activo, los espacios en blanco aparecen sin demora extra para una lectura más fluida.")]
+    [SerializeField] private bool _instantWhitespace = true;
+
+    [Tooltip("Si está activo, el texto usa Time.unscaledDeltaTime para no detenerse si el juego está pausado o en slow-motion.")]
+    [SerializeField] private bool _useUnscaledTime = true;
+
     [Header("Animación de Panel")]
     [SerializeField] private float _fadeDuration = 0.3f;
-
     public bool IsTyping { get; private set; }
+    public bool CanSkipCurrentLine => _canSkipCurrentLine;
     public string ActiveUIID => _activeUI.id;
-
+    public float GlobalSpeedMultiplier => _globalSpeedMultiplier;
     private DialogueUIPreset _activeUI;
     private Coroutine _typingCoroutine;
     private Coroutine _promptCoroutine;
-    private float _currentTextSpeed;
+    private float _currentCharDelay;
     private string _interactKeyName = "E";
     private bool _canStartTyping = true;
     private bool _hasPendingTyping = false;
+    private bool _canSkipCurrentLine = true;
     private void Reset()
     {
         _defaultUI = new DialogueUIPreset
@@ -146,6 +158,10 @@ public class DialogueUI : MonoBehaviour
     private void OnDestroy()
     {
         UnsubscribeCurrentLine();
+    }
+    public void SetGlobalSpeedMultiplier(float multiplier)
+    {
+        _globalSpeedMultiplier = Mathf.Clamp(multiplier, 0.25f, 4f);
     }
     public void UseDefaultUI()
     {
@@ -296,6 +312,7 @@ public class DialogueUI : MonoBehaviour
 
         _canStartTyping = true;
         _hasPendingTyping = false;
+        _canSkipCurrentLine = true;
         _activeUI = _defaultUI;
 
         onComplete?.Invoke();
@@ -327,8 +344,8 @@ public class DialogueUI : MonoBehaviour
             LanguageManager.Instance.UnbindText(_activeUI.bodyText);
     }
     /// <summary>
-    /// Carga retrato, nombre y texto localizado. Si startTyping es false, deja el texto preparado
-    /// con 0 caracteres visibles hasta que se llame a StartTyping() al finalizar el fade.
+    /// Carga retrato, nombre, permiso de salto, velocidad y texto localizado.
+    /// Si startTyping es false, deja el texto preparado con 0 caracteres visibles hasta que se llame a StartTyping().
     /// </summary>
     public void ShowLine(DialogueLine line, bool startTyping = true)
     {
@@ -352,6 +369,7 @@ public class DialogueUI : MonoBehaviour
         IsTyping = false;
         _canStartTyping = startTyping;
         _hasPendingTyping = false;
+        _canSkipCurrentLine = line.CanSkip;
 
         if (_activeUI.nameText != null)
             _activeUI.nameText.text = string.Empty;
@@ -368,8 +386,12 @@ public class DialogueUI : MonoBehaviour
             _activeUI.portrait.gameObject.SetActive(line.SpeakerSprite != null);
         }
 
-        float presetSpeed = _activeUI.textSpeed > 0f ? _activeUI.textSpeed : 0.03f;
-        _currentTextSpeed = line.CustomTextSpeed > 0f ? line.CustomTextSpeed : presetSpeed;
+        float presetBaseSpeed = _activeUI.textSpeed > 0f ? _activeUI.textSpeed : 0.03f;
+        float rawCharInterval = line.CustomTextSpeed > 0f ? line.CustomTextSpeed : presetBaseSpeed;
+        float lineMultiplier = line.TextSpeedMultiplier > 0f ? line.TextSpeedMultiplier : 1f;
+        float totalMultiplier = Mathf.Max(0.05f, lineMultiplier * _globalSpeedMultiplier);
+
+        _currentCharDelay = rawCharInterval / totalMultiplier;
 
         if (_activeUI.nameText != null && LanguageManager.Instance != null)
         {
@@ -431,23 +453,44 @@ public class DialogueUI : MonoBehaviour
         _activeUI.bodyText.ForceMeshUpdate();
         TMP_TextInfo textInfo = _activeUI.bodyText.textInfo;
         int totalChars = textInfo.characterCount;
+
+        if (totalChars <= 0)
+        {
+            IsTyping = false;
+            _typingCoroutine = null;
+            UpdateInteractionPrompt();
+            yield break;
+        }
+
         int visibleCount = 0;
+        float elapsed = 0f;
+        float currentTargetDelay = 0f;
 
         while (visibleCount < totalChars)
         {
-            visibleCount++;
-            _activeUI.bodyText.maxVisibleCharacters = visibleCount;
+            float delta = _useUnscaledTime ? Time.unscaledDeltaTime : Time.deltaTime;
+            elapsed += delta;
 
-            float waitDuration = _currentTextSpeed;
-
-            if (visibleCount < totalChars)
+            while (elapsed >= currentTargetDelay && visibleCount < totalChars)
             {
-                char currentChar = textInfo.characterInfo[visibleCount - 1].character;
-                char nextChar = textInfo.characterInfo[visibleCount].character;
-                waitDuration += GetPunctuationDelay(currentChar, nextChar);
+                elapsed -= currentTargetDelay;
+                visibleCount++;
+                _activeUI.bodyText.maxVisibleCharacters = visibleCount;
+
+                if (visibleCount < totalChars)
+                {
+                    char currentChar = textInfo.characterInfo[visibleCount - 1].character;
+                    char nextChar = textInfo.characterInfo[visibleCount].character;
+
+                    float baseDelay = (_instantWhitespace && char.IsWhiteSpace(currentChar))
+                        ? 0f
+                        : _currentCharDelay;
+
+                    currentTargetDelay = baseDelay + GetPunctuationDelay(currentChar, nextChar);
+                }
             }
 
-            yield return new WaitForSeconds(waitDuration);
+            yield return null;
         }
 
         IsTyping = false;
@@ -459,23 +502,30 @@ public class DialogueUI : MonoBehaviour
         if (IsPausePunctuation(nextChar))
             return 0f;
 
-        return currentChar switch
+        float rawPause = currentChar switch
         {
             ',' or ';' or ':' => _activeUI.commaPause,
             '.' or '…' => _activeUI.periodPause,
             '!' or '?' => _activeUI.signPause,
             _ => 0f,
         };
+
+        if (rawPause <= 0f) return 0f;
+
+        float globalScale = 1f / Mathf.Max(0.25f, _globalSpeedMultiplier);
+        return rawPause * globalScale;
     }
+
     private static bool IsPausePunctuation(char c)
     {
         return c == ',' || c == ';' || c == ':' ||
                c == '.' || c == '…' ||
                c == '!' || c == '?';
     }
-    public void SkipTypingEffect()
+    public void SkipTypingEffect(bool forceSkip = false)
     {
         if (this == null || _activeUI.bodyText == null) return;
+        if (!forceSkip && !_canSkipCurrentLine) return;
 
         if (_typingCoroutine != null)
         {
@@ -559,15 +609,30 @@ public class DialogueUI : MonoBehaviour
     {
         if (this == null || _activeUI.promptText == null) return;
 
-        if (_promptCoroutine != null) StopCoroutine(_promptCoroutine);
+        if (_promptCoroutine != null)
+        {
+            StopCoroutine(_promptCoroutine);
+            _promptCoroutine = null;
+        }
+
         _activeUI.promptText.gameObject.SetActive(false);
+
+        if (IsTyping && !_canSkipCurrentLine)
+            return;
 
         float delay = IsTyping ? _activeUI.skipDelay : _activeUI.nextDelay;
         _promptCoroutine = StartCoroutine(ShowPromptRoutine(delay));
     }
+
     private IEnumerator ShowPromptRoutine(float delay)
     {
-        yield return new WaitForSeconds(delay);
+        if (delay > 0f)
+        {
+            if (_useUnscaledTime)
+                yield return new WaitForSecondsRealtime(delay);
+            else
+                yield return new WaitForSeconds(delay);
+        }
 
         if (_activeUI.promptText == null || LanguageManager.Instance == null) yield break;
 

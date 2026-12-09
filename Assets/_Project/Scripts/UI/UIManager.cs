@@ -56,6 +56,7 @@ public class UIManager : MonoBehaviour
     [SerializeField] private Texture2D _uiCursorTexture;
     [Tooltip("Punto activo de clic del cursor de menú (ej: punta de la flecha en 0,0).")]
     [SerializeField] private Vector2 _uiCursorHotspot = Vector2.zero;
+
     private readonly Dictionary<GameState, IPanel> _panelsByState = new();
     private readonly List<IPanel> _registeredPanels = new();
     private PlayerInputs _playerInputs;
@@ -123,7 +124,7 @@ public class UIManager : MonoBehaviour
         }
         else
         {
-            SetGameState(GameState.Gameplay);
+            SetGameState(GameState.Gameplay, forceCloseModalPanel: true);
         }
     }
     private void RebindPlayerInputs()
@@ -132,7 +133,6 @@ public class UIManager : MonoBehaviour
         _playerInputs = FindAnyObjectByType<PlayerInputs>();
         BindPlayerInputs();
     }
-
     private void BindPlayerInputs()
     {
         if (_playerInputs == null) _playerInputs = FindAnyObjectByType<PlayerInputs>();
@@ -187,6 +187,17 @@ public class UIManager : MonoBehaviour
         {
             if (allBehaviours[i] is IPanel panel)
             {
+                if (_panelsByState.TryGetValue(panel.PanelState, out IPanel existing) &&
+                    existing != null &&
+                    !(existing is UnityEngine.Object existingObj && existingObj == null) &&
+                    existing.IsOpen &&
+                    existing != panel)
+                {
+                    if (!_registeredPanels.Contains(panel))
+                        _registeredPanels.Add(panel);
+                    continue;
+                }
+
                 RegisterPanel(panel);
             }
         }
@@ -222,7 +233,9 @@ public class UIManager : MonoBehaviour
     /// </summary>
     public void OpenPanel(GameState state, bool ignoreCooldown = false)
     {
-        if (!_panelsByState.TryGetValue(state, out IPanel targetPanel) || targetPanel == null)
+        if (!_panelsByState.TryGetValue(state, out IPanel targetPanel) ||
+            targetPanel == null ||
+            (targetPanel is UnityEngine.Object targetObj && targetObj == null))
         {
             DiscoverScenePanels();
             if (!_panelsByState.TryGetValue(state, out targetPanel) || targetPanel == null)
@@ -279,6 +292,7 @@ public class UIManager : MonoBehaviour
     {
         if (panel == null) return;
         RegisterPanel(panel);
+        _lastToggleTime = Time.unscaledTime;
 
         if (ActivePanel == panel && CurrentState == panel.PanelState)
         {
@@ -328,12 +342,22 @@ public class UIManager : MonoBehaviour
     }
     /// <summary>
     /// Permite cambiar estados globales como Dialogue o Gameplay desde sistemas externos.
+    /// Si un panel modal activo bloquea al jugador, ignora retornos tardíos a Gameplay salvo que se fuerce.
     /// </summary>
-    public void SetGameState(GameState newState)
+    public void SetGameState(GameState newState, bool forceCloseModalPanel = false)
     {
         if (_panelsByState.TryGetValue(newState, out IPanel mappedPanel) && mappedPanel != null)
         {
             OpenPanel(newState, ignoreCooldown: true);
+            return;
+        }
+
+        if (!forceCloseModalPanel &&
+            newState == GameState.Gameplay &&
+            ActivePanel != null &&
+            ActivePanel.IsOpen &&
+            ActivePanel.RestrictPlayerActions)
+        {
             return;
         }
 

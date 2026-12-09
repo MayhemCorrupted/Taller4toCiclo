@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5faf9fdc6a9c0314d9ce022728e7cda0, type: 3}
   m_Name: "Lithoselle Regalo \xD3leo"
   m_EditorClassIdentifier: Assembly-CSharp::DialogueSequence
-  CustomUIID: 
+  id: 
   Lines:
   - SpeakerName:
       m_TableReference:
@@ -33,7 +33,10 @@ MonoBehaviour:
       m_WaitForCompletion: 0
       m_LocalVariables: []
     SpeakerSprite: {fileID: 427594766, guid: 0f101b76a38c9a44395fc7d891ef8d01, type: 3}
+    CanSkip: 1
+    TextSpeedMultiplier: 1
     CustomTextSpeed: 0
+    LineStartEventID: 
     LineEndEventID: 
   Options: []
   SequenceEndEventID: GiftOil

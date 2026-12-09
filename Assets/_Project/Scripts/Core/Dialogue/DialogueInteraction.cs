@@ -3,9 +3,8 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.Localization;
-
-[Serializable]
-public class DialogueBranch
+using UnityEngine.Splines;
+[Serializable] public class DialogueBranch
 {
     [Tooltip("Nombre descriptivo para identificar este diálogo en el Inspector.")]
     public string title = "Rama de Diálogo";
@@ -32,6 +31,8 @@ public class DialogueBranch
     [Tooltip("Transform específico para enfocar la cámara en esta rama (si se deja vacío, usa el Default Camera Target).")]
     public Transform cameraTarget;
     public Vector3 cameraOffset;
+    [Tooltip("Ruta Spline opcional para guiar la transición de cámara en esta rama.")]
+    public SplineContainer cameraSpline;
 }
 public class DialogueInteraction : MonoBehaviour, IInteractable
 {
@@ -41,8 +42,8 @@ public class DialogueInteraction : MonoBehaviour, IInteractable
         public string OverrideUIID;
         public Transform CameraTarget;
         public Vector3 CameraOffset;
+        public SplineContainer CameraSpline;
     }
-
     [Header("Prompt de Interacción")]
     [SerializeField] private bool _showInteractionPrompt = true;
     [Tooltip("Texto localizado con '{key}' (Ej: '[{key}] Hablar').")]
@@ -59,6 +60,8 @@ public class DialogueInteraction : MonoBehaviour, IInteractable
     [Tooltip("Transform al que enfocará la cámara mientras dure el diálogo (ej: el NPC, un altar o este mismo objeto).")]
     [SerializeField] private Transform _defaultCameraTarget;
     [SerializeField] private Vector3 _defaultCameraOffset = Vector3.zero;
+    [Tooltip("Ruta Spline opcional para guiar la cámara hacia el objetivo al iniciar el diálogo.")]
+    [SerializeField] private SplineContainer _defaultCameraSpline;
 
     [Header("Configuración General")]
     [SerializeField] private string _defaultUIID;
@@ -101,6 +104,7 @@ public class DialogueInteraction : MonoBehaviour, IInteractable
         string targetUIID;
         Transform targetCam;
         Vector3 targetCamOffset;
+        SplineContainer targetCamSpline;
         DialogueBranch matchedBranch = null;
         int matchedIndex = -1;
 
@@ -111,15 +115,23 @@ public class DialogueInteraction : MonoBehaviour, IInteractable
             targetUIID = !string.IsNullOrWhiteSpace(entry.OverrideUIID) ? entry.OverrideUIID : _defaultUIID;
             targetCam = entry.CameraTarget != null ? entry.CameraTarget : _defaultCameraTarget;
             targetCamOffset = entry.CameraTarget != null ? entry.CameraOffset : _defaultCameraOffset;
+            targetCamSpline = entry.CameraSpline != null ? entry.CameraSpline : _defaultCameraSpline;
         }
         else
         {
-            matchedBranch = FindBestBranch(out sequenceToPlay, out targetUIID, out targetCam, out targetCamOffset, out matchedIndex);
+            matchedBranch = FindBestBranch(
+                out sequenceToPlay,
+                out targetUIID,
+                out targetCam,
+                out targetCamOffset,
+                out targetCamSpline,
+                out matchedIndex
+            );
         }
 
         if (sequenceToPlay == null) return;
 
-        PlaySequence(sequenceToPlay, targetUIID, targetCam, targetCamOffset);
+        PlaySequence(sequenceToPlay, targetUIID, targetCam, targetCamOffset, targetCamSpline);
 
         if (matchedBranch != null)
             TriggerBranchEvent(matchedBranch, matchedIndex);
@@ -142,12 +154,14 @@ public class DialogueInteraction : MonoBehaviour, IInteractable
         out string uiID,
         out Transform cameraTarget,
         out Vector3 cameraOffset,
+        out SplineContainer cameraSpline,
         out int bestIndex)
     {
         sequence = _defaultDialogue;
         uiID = _defaultUIID;
         cameraTarget = _defaultCameraTarget;
         cameraOffset = _defaultCameraOffset;
+        cameraSpline = _defaultCameraSpline;
         bestIndex = -1;
 
         if (_branches == null || _branches.Length == 0 || StateManager.Instance == null)
@@ -184,6 +198,11 @@ public class DialogueInteraction : MonoBehaviour, IInteractable
             {
                 cameraTarget = bestMatch.cameraTarget;
                 cameraOffset = bestMatch.cameraOffset;
+            }
+
+            if (bestMatch.cameraSpline != null)
+            {
+                cameraSpline = bestMatch.cameraSpline;
             }
         }
 
@@ -222,7 +241,12 @@ public class DialogueInteraction : MonoBehaviour, IInteractable
 
         branch.onStart.Invoke();
     }
-    private void PlaySequence(DialogueSequence sequenceToPlay, string uiID, Transform cameraTarget, Vector3 cameraOffset)
+    private void PlaySequence(
+        DialogueSequence sequenceToPlay,
+        string uiID,
+        Transform cameraTarget,
+        Vector3 cameraOffset,
+        SplineContainer cameraSpline)
     {
         if (_dialogueManager == null)
             _dialogueManager = FindAnyObjectByType<DialogueManager>();
@@ -230,16 +254,21 @@ public class DialogueInteraction : MonoBehaviour, IInteractable
         if (_dialogueManager == null) return;
 
         if (!string.IsNullOrWhiteSpace(uiID))
-            _dialogueManager.StartDialogue(sequenceToPlay, uiID, cameraTarget, cameraOffset);
+            _dialogueManager.StartDialogue(sequenceToPlay, uiID, cameraTarget, cameraOffset, cameraSpline);
         else
-            _dialogueManager.StartDialogue(sequenceToPlay, cameraTarget, cameraOffset);
+            _dialogueManager.StartDialogue(sequenceToPlay, cameraTarget, cameraOffset, cameraSpline);
     }
     public void ResetInteraction()
     {
         _hasBeenUsed = false;
         enabled = true;
     }
-    public void SetDynamicSequence(DialogueSequence newSequence, string customUIID = null, Transform cameraTarget = null, Vector3 cameraOffset = default)
+    public void SetDynamicSequence(
+        DialogueSequence newSequence,
+        string customUIID = null,
+        Transform cameraTarget = null,
+        Vector3 cameraOffset = default,
+        SplineContainer cameraSpline = null)
     {
         if (newSequence == null) return;
         _dynamicSequences.Clear();
@@ -248,11 +277,17 @@ public class DialogueInteraction : MonoBehaviour, IInteractable
             Sequence = newSequence,
             OverrideUIID = customUIID,
             CameraTarget = cameraTarget,
-            CameraOffset = cameraOffset
+            CameraOffset = cameraOffset,
+            CameraSpline = cameraSpline
         });
         ResetInteraction();
     }
-    public void EnqueueDynamicSequence(DialogueSequence newSequence, string customUIID = null, Transform cameraTarget = null, Vector3 cameraOffset = default)
+    public void EnqueueDynamicSequence(
+        DialogueSequence newSequence,
+        string customUIID = null,
+        Transform cameraTarget = null,
+        Vector3 cameraOffset = default,
+        SplineContainer cameraSpline = null)
     {
         if (newSequence == null) return;
         _dynamicSequences.Enqueue(new DynamicDialogueEntry
@@ -260,7 +295,8 @@ public class DialogueInteraction : MonoBehaviour, IInteractable
             Sequence = newSequence,
             OverrideUIID = customUIID,
             CameraTarget = cameraTarget,
-            CameraOffset = cameraOffset
+            CameraOffset = cameraOffset,
+            CameraSpline = cameraSpline
         });
         ResetInteraction();
     }

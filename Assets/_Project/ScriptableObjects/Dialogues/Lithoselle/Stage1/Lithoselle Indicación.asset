@@ -33,7 +33,10 @@ MonoBehaviour:
       m_WaitForCompletion: 0
       m_LocalVariables: []
     SpeakerSprite: {fileID: -255916515, guid: b3fe72aa6101bda448847006d1adfd2e, type: 3}
-    CustomTextSpeed: 0.01
+    CanSkip: 0
+    TextSpeedMultiplier: 1
+    CustomTextSpeed: 0
+    LineStartEventID: 
     LineEndEventID: 
   Options: []
   SequenceEndEventID: 

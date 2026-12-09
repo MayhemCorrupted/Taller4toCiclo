@@ -3,7 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
-[Serializable]  public class InventorySlot
+[Serializable] public class InventorySlot
 {
     public ItemData Item;
     public int Quantity;
@@ -104,7 +104,6 @@ public class InventoryManager : MonoBehaviour
         if (SaveManager.Instance != null)
             SaveManager.Instance.RegisterKnownItem(item);
     }
-
     private void BuildItemLookup()
     {
         _itemLookup.Clear();
@@ -144,7 +143,6 @@ public class InventoryManager : MonoBehaviour
         GameLogger.LogWarning($"[InventoryManager] No se encontró ItemData con ID '{key}'. Asegúrate de asignarlo en _itemCatalog o Resources.");
         return null;
     }
-
     private void SyncFromSaveManager()
     {
         if (SaveManager.Instance == null || !SaveManager.Instance.HasActiveSession || SaveManager.Instance.CurrentRun == null)
@@ -513,11 +511,14 @@ public class InventoryManager : MonoBehaviour
                 break;
 
             case ConsumableEffectType.StatBoost:
-                StatsUI statsUI = FindAnyObjectByType<StatsUI>(FindObjectsInactive.Include);
-                if (statsUI != null) statsUI.GrantStatPoints(_consumableCount);
+                int pointsToGrant = _equippedConsumable.EffectValue >= 1f
+                    ? Mathf.RoundToInt(_equippedConsumable.EffectValue)
+                    : 1;
+                StatsUI.AddStatPoints(pointsToGrant);
                 wasUsed = true;
                 break;
         }
+
         if (wasUsed)
         {
             _consumableCount--;

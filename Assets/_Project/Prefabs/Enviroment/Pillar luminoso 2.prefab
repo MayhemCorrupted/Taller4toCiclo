@@ -753,9 +753,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 906f5b7d56d1dc643b5663a6dc915a1f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BreakableObject
+  _isBreakable: 1
   _canBeBrokenByAttack: 1
   _canBeBrokenByDash: 0
   _dashDamageAmount: 999
+  _dashContactMargin: 0.12
   _objectEvents: []
   _intactVisual: {fileID: 0}
   _fracturedContainer: {fileID: 0}
@@ -774,11 +776,13 @@ MonoBehaviour:
   _explosionRadius: 3
   _upwardModifier: 0.9
   _pieceMass: 0.5
+  _pieceCollisionMode: 2
   _piecesExcludeLayers:
     serializedVersion: 2
     m_Bits: 0
   _smokeVfxPrefab: {fileID: 2778666185788684185, guid: 62d2f934291e21841a0d3827e4548728, type: 3}
   _vfxSpawnOffset: {x: 0, y: 0.5, z: 0}
+  _syncFadeWithVfxDuration: 1
   _delayBeforeFade: 2
   _fadeDuration: 3
   _fadeEaseType: 3
@@ -807,7 +811,12 @@ MonoBehaviour:
   - {fileID: 6046835521232973182}
   - {fileID: 7729907322294765910}
   _hitEmissionColor: {r: 2, g: 2, b: 2, a: 1}
-  _flashDuration: 0.16
+  _flashDuration: 0.34
+  _enableBlink: 1
+  _blinkEmissionColor: {r: 0.5340314, g: 0.5340314, b: 0.5340314, a: 1}
+  _blinkDuration: 1
+  _timeBetweenBlinks: 5
+  _randomizeInitialBlinkDelay: 1
   _hitParticlePrefab: {fileID: 0}
   _particleSpawnPoint: {fileID: 0}
   _particleOffset: {x: 0, y: 1, z: 0}
