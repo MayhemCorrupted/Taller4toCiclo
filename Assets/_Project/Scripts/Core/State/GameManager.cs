@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Events;
+using UnityEngine.UI;
 
 [Serializable]
 public struct VesaniaSpawnGroup
@@ -53,6 +54,12 @@ public class GameManager : MonoBehaviour
     [Tooltip("Si es true, purificarse en la Estatua también reinicia la Vesania base a 0.")]
     [SerializeField] private bool _resetVesaniaOnPurify = true;
 
+    [Header("Vesania UI")]
+    [Tooltip("Componente Image del HUD que mostrará el icono correspondiente al nivel de Vesania actual (1 al 4).")]
+    [SerializeField] private Image _vesaniaImage;
+    [Tooltip("Sprites para los 4 niveles de Vesania: Element 0 = Nivel 1, Element 1 = Nivel 2, Element 2 = Nivel 3, Element 3 = Nivel 4.")]
+    [SerializeField] private Sprite[] _vesaniaSprites = new Sprite[Vesania4Level];
+
     [Header("Vesania World Spawns")]
     [Tooltip("Configura aquí los objetos que se activan o desactivan con cada nivel de Vesania.")]
     [SerializeField] private VesaniaSpawnGroup[] _vesaniaSpawnGroups;
@@ -81,7 +88,19 @@ public class GameManager : MonoBehaviour
     public int CurrentVesania => _currentVesania;
     public bool IsVesania4Active => _isCheckpointActivated && _currentVesania == Vesania4Level;
     public GameObject Player => _player;
-
+    private void OnValidate()
+    {
+        if (_vesaniaSprites == null || _vesaniaSprites.Length != Vesania4Level)
+        {
+            Sprite[] resized = new Sprite[Vesania4Level];
+            if (_vesaniaSprites != null)
+            {
+                int copyCount = Mathf.Min(_vesaniaSprites.Length, Vesania4Level);
+                Array.Copy(_vesaniaSprites, resized, copyCount);
+            }
+            _vesaniaSprites = resized;
+        }
+    }
     private void Awake()
     {
         if (Instance != null && Instance != this)
@@ -98,18 +117,16 @@ public class GameManager : MonoBehaviour
 
         ResolvePlayerReferences();
         CaptureInitialSpawnPoint();
+        UpdateVesaniaImage();
     }
-
     private void OnEnable()
     {
         SubscribePlayerHealth();
     }
-
     private void OnDisable()
     {
         UnsubscribePlayerHealth();
     }
-
     private void Start()
     {
         ResolvePlayerReferences();
@@ -122,7 +139,6 @@ public class GameManager : MonoBehaviour
 
         EvaluateVesaniaState(forceNotify: true);
     }
-
     private void SyncFromSaveManager()
     {
         if (SaveManager.Instance == null || !SaveManager.Instance.HasActiveSession) return;
@@ -138,7 +154,6 @@ public class GameManager : MonoBehaviour
             SaveManager.Instance.ConsumeDiskLoadFlag();
         }
     }
-
     private void ResolvePlayerReferences()
     {
         if (_player == null)
@@ -158,7 +173,6 @@ public class GameManager : MonoBehaviour
                 _playerHealth = _player.GetComponentInChildren<PlayerHealth>();
         }
     }
-
     private void CaptureInitialSpawnPoint()
     {
         if (_player == null) return;
@@ -167,7 +181,6 @@ public class GameManager : MonoBehaviour
         _initialSpawnRotation = _player.transform.rotation;
         _hasCapturedInitialSpawn = true;
     }
-
     private void SubscribePlayerHealth()
     {
         if (_playerHealth == null) return;
@@ -213,7 +226,6 @@ public class GameManager : MonoBehaviour
 
         ActivateCheckpoint();
     }
-
     /// <summary>
     /// Conectar a la opción "Curar / Purificar" en el diálogo de Lithoselle.
     /// Restaura las 3 vidas, cura HP al máximo y guarda el progreso.
@@ -247,7 +259,23 @@ public class GameManager : MonoBehaviour
             _ = SaveManager.Instance.AutoSaveRunAsync();
         }
     }
+    /// <summary>
+    /// Permite fijar directamente el nivel de Vesania base (0 a 3) y actualizar UI/mundo al instante (ej. pasar de 3 a 1).
+    /// </summary>
+    public void SetBaseVesania(int newBaseVesania)
+    {
+        if (!_isCheckpointActivated) return;
 
+        _baseVesania = Mathf.Clamp(newBaseVesania, 0, MaxBaseVesania);
+        EvaluateVesaniaState();
+    }
+    /// <summary>
+    /// Suma o resta niveles a la Vesania base actual (ej. -2 para bajar de 3 a 1) y actualiza UI/mundo al instante.
+    /// </summary>
+    public void ModifyBaseVesania(int delta)
+    {
+        SetBaseVesania(_baseVesania + delta);
+    }
     public void ProcessPlayerDeath()
     {
         if (_isGameOver) return;
@@ -282,7 +310,6 @@ public class GameManager : MonoBehaviour
             TriggerGameOver();
         }
     }
-
     private void EvaluateVesaniaState(bool forceNotify = false)
     {
         int targetVesania = 0;
@@ -303,9 +330,26 @@ public class GameManager : MonoBehaviour
             OnVesaniaChanged?.Invoke(_currentVesania);
             OnVesaniaChangedEvent?.Invoke(_currentVesania);
             UpdateVesaniaObjects();
+            UpdateVesaniaImage();
         }
     }
+    private void UpdateVesaniaImage()
+    {
+        if (_vesaniaImage == null) return;
 
+        if (_currentVesania < 1 || _currentVesania > Vesania4Level || _vesaniaSprites == null)
+        {
+            _vesaniaImage.sprite = null;
+            _vesaniaImage.enabled = false;
+            return;
+        }
+
+        int spriteIndex = _currentVesania - 1;
+        Sprite targetSprite = spriteIndex < _vesaniaSprites.Length ? _vesaniaSprites[spriteIndex] : null;
+
+        _vesaniaImage.sprite = targetSprite;
+        _vesaniaImage.enabled = targetSprite != null;
+    }
     private bool IsPlayerInLowHealthThreshold()
     {
         if (_playerHealth == null)
@@ -371,7 +415,6 @@ public class GameManager : MonoBehaviour
         OnPlayerRespawned?.Invoke();
         OnPlayerRespawnedEvent?.Invoke();
     }
-
     private void TeleportPlayerTo(Vector3 targetPos, Quaternion targetRot)
     {
         if (_player == null) return;
@@ -383,7 +426,6 @@ public class GameManager : MonoBehaviour
 
         if (cc != null) cc.enabled = true;
     }
-
     public void ResetLivesAndVesania()
     {
         _isGameOver = false;
@@ -393,7 +435,6 @@ public class GameManager : MonoBehaviour
 
         EvaluateVesaniaState(forceNotify: true);
     }
-
     private void UpdateVesaniaObjects()
     {
         if (_vesaniaSpawnGroups == null || _vesaniaSpawnGroups.Length == 0) return;

@@ -17,7 +17,7 @@ public class EntityDirector : MonoBehaviour
     [Header("Cadencia Independiente del Jefe")]
     [Min(0f)] public float bossAttackDelay = 0.25f;
     [Min(4f)] public float bossPassiveStandoffRadius = 13.0f;
-
+    
     [Header("Formación Melee (Rodeo y Corte de Paso)")]
     [Min(0.5f)] public float meleeSurroundRadius = 2.8f;
     [Min(0f)] public float ambushPredictionTime = 0.65f;
