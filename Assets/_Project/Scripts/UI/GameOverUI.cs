@@ -62,6 +62,9 @@ public class GameOverUI : MonoBehaviour, IPanel
         if (_victoryPanel != null) _victoryPanel.SetActive(isVictory);
         if (_defeatPanel != null) _defeatPanel.SetActive(!isVictory);
 
+        if (isVictory && SaveManager.Instance != null)
+            _ = SaveManager.Instance.HandleVictoryAsync();
+
         if (UIManager.Instance != null)
             UIManager.Instance.NotifyPanelOpened(this);
 

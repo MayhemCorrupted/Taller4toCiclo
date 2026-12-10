@@ -10,6 +10,7 @@ public class CharacterDatabaseController : MonoBehaviour
     private const int REQUEST_TIMEOUT_SECONDS = 8;
     public CloudCharacterData[] myCharacters;
     private bool _isUploadingSave;
+    private GameSaveContainer _pendingUploadData;
     public IEnumerator GetChars()
     {
         myCharacters = new CloudCharacterData[0];
@@ -70,6 +71,7 @@ public class CharacterDatabaseController : MonoBehaviour
                 if (res != null && res.success)
                 {
                     data.player.characterId = res.character_id;
+                    data.player.ownerUserId = DatabaseManager.Instance.currentUserId;
                     data.player.slotIndex = slotIndex;
                 }
             }
@@ -87,22 +89,42 @@ public class CharacterDatabaseController : MonoBehaviour
     public void SaveChar(GameSaveContainer data)
     {
         if (!DatabaseManager.Instance.IsOnline() || data == null || data.player.characterId <= 0) return;
-        if (_isUploadingSave) return;
+        if (_isUploadingSave)
+        {
+            _pendingUploadData = data;
+            return;
+        }
 
         StartCoroutine(PostSaveChar(data));
+    }
+    public IEnumerator SaveCharRoutine(GameSaveContainer data)
+    {
+        if (!DatabaseManager.Instance.IsOnline() || data == null || data.player.characterId <= 0) yield break;
+        while (_isUploadingSave)
+            yield return null;
+
+        yield return StartCoroutine(PostSaveChar(data));
     }
     private IEnumerator PostSaveChar(GameSaveContainer data)
     {
         _isUploadingSave = true;
+        GameSaveContainer currentData = data;
         string url = DatabaseManager.Instance.BaseUrl + "/save_progress.php";
 
-        yield return StartCoroutine(SendPostWithRetry(url, () => BuildProgressForm(data), (success, _) =>
+        while (currentData != null)
         {
-            if (!success)
+            _pendingUploadData = null;
+
+            yield return StartCoroutine(SendPostWithRetry(url, () => BuildProgressForm(currentData), (success, _) =>
             {
-                Debug.LogWarning("[Database] Fallo sincronizacion en la nube. Progreso resguardado en cache local.");
-            }
-        }));
+                if (!success)
+                {
+                    Debug.LogWarning("[Database] Fallo sincronizacion en la nube. Progreso resguardado localmente.");
+                }
+            }));
+
+            currentData = _pendingUploadData;
+        }
 
         _isUploadingSave = false;
     }

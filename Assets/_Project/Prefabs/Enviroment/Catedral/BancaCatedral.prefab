@@ -108,7 +108,7 @@ GameObject:
   - component: {fileID: 7841986444612409536}
   m_Layer: 9
   m_Name: BancaCatedral
-  m_TagString: Untagged
+  m_TagString: Banca
   m_Icon: {fileID: -964228994112308473, guid: 0000000000000000d000000000000000, type: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
@@ -141,7 +141,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 085fb390267b17949835f0ccee2f9d5c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Health
-  _maxHealth: 100
+  _maxHealth: 40
   _defense: 0
 --- !u!114 &8450799628060967615
 MonoBehaviour:
@@ -179,10 +179,11 @@ MonoBehaviour:
   _explosionForce: 3.5
   _explosionRadius: 1.5
   _upwardModifier: 0.45
-  _pieceMass: 0.4
+  _pieceMass: 1
+  _pieceCollisionMode: 0
   _piecesExcludeLayers:
     serializedVersion: 2
-    m_Bits: 0
+    m_Bits: 6216
   _smokeVfxPrefab: {fileID: 0}
   _vfxSpawnOffset: {x: 0, y: 0, z: 0}
   _syncFadeWithVfxDuration: 1

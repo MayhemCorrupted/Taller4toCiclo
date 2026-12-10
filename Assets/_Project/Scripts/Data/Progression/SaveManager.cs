@@ -32,6 +32,8 @@ public class SaveManager : MonoBehaviour
     private bool _hasActiveSession;
     private bool _isLoadingFromDisk;
     private bool _isSaving;
+    private bool _hasPendingSave;
+    private string _pendingOverrideSceneName;
     private bool _isTransitioningScene;
     private readonly Dictionary<string, ItemData> _runtimeItemCache = new(StringComparer.OrdinalIgnoreCase);
 
@@ -132,13 +134,18 @@ public class SaveManager : MonoBehaviour
         try
         {
             bool isOnline = DatabaseManager.Instance != null && DatabaseManager.Instance.IsOnline();
-            if (!isOnline)
-                BinarySaveService.DeleteSlotSave(slotIndex);
+            int userId = isOnline ? DatabaseManager.Instance.currentUserId : 0;
+
+            if (isOnline)
+                BinarySaveService.DeleteCloudCache(userId, slotIndex);
             else
-                BinarySaveService.DeleteCloudCache(DatabaseManager.Instance.currentUserId, slotIndex);
+                BinarySaveService.DeleteSlotSave(slotIndex);
 
             _activeSlotIndex = slotIndex;
             _currentRun = new GameSaveContainer();
+            _currentRun.player.characterId = -1;
+            _currentRun.player.ownerUserId = userId;
+            _currentRun.player.lastSavedUtcTicks = DateTime.UtcNow.Ticks;
             _currentRun.player.slotIndex = slotIndex;
             _currentRun.player.nickname = string.IsNullOrWhiteSpace(playerNickname)
                 ? "Faulvalier"
@@ -161,18 +168,15 @@ public class SaveManager : MonoBehaviour
             _hasActiveSession = true;
             _isLoadingFromDisk = false;
 
+            await SaveLocalForCurrentModeAsync(_activeSlotIndex, _currentRun);
+
             if (isOnline)
             {
-                bool done = false;
-                StartCoroutine(CreateCloudCharacterRoutine(slotIndex, _currentRun.player.nickname, _currentRun, () => done = true));
-                while (!done)
-                    await Task.Yield();
-
-                await BinarySaveService.SaveCloudCacheAsync(DatabaseManager.Instance.currentUserId, _activeSlotIndex, _currentRun);
-            }
-            else
-            {
-                await BinarySaveService.SaveSlotAsync(_activeSlotIndex, _currentRun);
+                await CreateCloudCharacterAsync(slotIndex, _currentRun.player.nickname, _currentRun);
+                if (_currentRun.player.characterId > 0)
+                {
+                    await BinarySaveService.SaveCloudCacheAsync(userId, _activeSlotIndex, _currentRun);
+                }
             }
 
             await LoadSceneWithFadeAsync(_introSetupSceneName);
@@ -183,6 +187,16 @@ public class SaveManager : MonoBehaviour
         }
     }
 
+    private async Task CreateCloudCharacterAsync(int slotIndex, string nickname, GameSaveContainer container)
+    {
+        if (DatabaseManager.Instance == null || !DatabaseManager.Instance.IsOnline() || container == null)
+            return;
+
+        bool done = false;
+        StartCoroutine(CreateCloudCharacterRoutine(slotIndex, nickname, container, () => done = true));
+        while (!done)
+            await Task.Yield();
+    }
     private IEnumerator CreateCloudCharacterRoutine(int slotIndex, string nickname, GameSaveContainer container, Action onDone)
     {
         yield return StartCoroutine(DatabaseManager.Instance.Characters.AddChar(slotIndex, nickname, container));
@@ -208,7 +222,7 @@ public class SaveManager : MonoBehaviour
 
         try
         {
-            GameSaveContainer loaded = await BinarySaveService.LoadSlotAsync(slotIndex);
+            GameSaveContainer loaded = await LoadLocalForCurrentModeAsync(slotIndex);
             if (loaded == null)
             {
                 GameLogger.LogWarning($"No se encontró partida válida en Slot {slotIndex + 1}.");
@@ -237,16 +251,34 @@ public class SaveManager : MonoBehaviour
         if (!_hasActiveSession || _currentRun == null) return;
         _currentRun.player.totalDeaths++;
     }
-    public async Task AutoSaveRunAsync(string overrideSceneName = null)
+    public async Task AutoSaveRunAsync(string overrideSceneName = null, bool waitForCloud = false)
     {
-        if (!_hasActiveSession || _currentRun == null || _isSaving || _activeSlotIndex < 0)
+        if (!_hasActiveSession || _currentRun == null || _activeSlotIndex < 0)
             return;
 
+        if (_isSaving)
+        {
+            _hasPendingSave = true;
+            if (!string.IsNullOrWhiteSpace(overrideSceneName))
+                _pendingOverrideSceneName = overrideSceneName;
+            return;
+        }
+
         _isSaving = true;
+        string sceneToSave = overrideSceneName;
         try
         {
-            CollectCurrentGameData(overrideSceneName);
-            await PersistActiveRunAsync();
+            do
+            {
+                _hasPendingSave = false;
+                _pendingOverrideSceneName = null;
+
+                CollectCurrentGameData(sceneToSave);
+                await PersistActiveRunAsync(waitForCloud);
+
+                sceneToSave = _pendingOverrideSceneName;
+            }
+            while (_hasPendingSave);
         }
         catch (Exception ex)
         {
@@ -254,6 +286,8 @@ public class SaveManager : MonoBehaviour
         }
         finally
         {
+            _hasPendingSave = false;
+            _pendingOverrideSceneName = null;
             _isSaving = false;
         }
     }
@@ -305,21 +339,141 @@ public class SaveManager : MonoBehaviour
 
         await LoadSceneWithFadeAsync(nextSceneName);
     }
-    private async Task PersistActiveRunAsync()
+    private static Task SaveLocalForCurrentModeAsync(int slotIndex, GameSaveContainer data)
+    {
+        if (DatabaseManager.Instance != null && DatabaseManager.Instance.IsOnline())
+            return BinarySaveService.SaveCloudCacheAsync(DatabaseManager.Instance.currentUserId, slotIndex, data);
+
+        return BinarySaveService.SaveSlotAsync(slotIndex, data);
+    }
+    private static Task<GameSaveContainer> LoadLocalForCurrentModeAsync(int slotIndex)
+    {
+        if (DatabaseManager.Instance != null && DatabaseManager.Instance.IsOnline())
+            return BinarySaveService.LoadCloudCacheAsync(DatabaseManager.Instance.currentUserId, slotIndex);
+
+        return BinarySaveService.LoadSlotAsync(slotIndex);
+    }
+    private async Task PersistActiveRunAsync(bool waitForCloud = false)
     {
         if (_currentRun == null || _activeSlotIndex < 0) return;
 
+        _currentRun.player.slotIndex = _activeSlotIndex;
+        _currentRun.player.lastSavedUtcTicks = DateTime.UtcNow.Ticks;
+
+        await SaveLocalForCurrentModeAsync(_activeSlotIndex, _currentRun);
+
         bool isOnline = DatabaseManager.Instance != null && DatabaseManager.Instance.IsOnline();
-        if (isOnline)
+        if (!isOnline) return;
+
+        int userId = DatabaseManager.Instance.currentUserId;
+        if (_currentRun.player.ownerUserId > 0 && _currentRun.player.ownerUserId != userId)
+            return;
+
+        if (_currentRun.player.characterId <= 0)
         {
-            int userId = DatabaseManager.Instance.currentUserId;
-            await BinarySaveService.SaveCloudCacheAsync(userId, _activeSlotIndex, _currentRun);
-            DatabaseManager.Instance.Characters.SaveChar(_currentRun);
+            await CreateCloudCharacterAsync(_activeSlotIndex, _currentRun.player.nickname, _currentRun);
+            if (_currentRun.player.characterId > 0)
+            {
+                await BinarySaveService.SaveCloudCacheAsync(userId, _activeSlotIndex, _currentRun);
+            }
         }
         else
         {
-            await BinarySaveService.SaveSlotAsync(_activeSlotIndex, _currentRun);
+            _currentRun.player.ownerUserId = userId;
+            if (waitForCloud)
+            {
+                bool done = false;
+                StartCoroutine(SaveCharAndNotifyRoutine(_currentRun, () => done = true));
+                while (!done)
+                    await Task.Yield();
+            }
+            else
+            {
+                DatabaseManager.Instance.Characters.SaveChar(_currentRun);
+            }
         }
+    }
+    private IEnumerator SaveCharAndNotifyRoutine(GameSaveContainer data, Action onDone)
+    {
+        yield return StartCoroutine(DatabaseManager.Instance.Characters.SaveCharRoutine(data));
+        onDone?.Invoke();
+    }
+    public async Task SyncLocalSlotToCloudAsync(int slotIndex, GameSaveContainer localRun)
+    {
+        if (localRun == null || slotIndex < 0 || slotIndex >= BinarySaveService.MAX_SLOTS) return;
+        if (DatabaseManager.Instance == null || !DatabaseManager.Instance.IsOnline()) return;
+
+        int userId = DatabaseManager.Instance.currentUserId;
+        if (localRun.player.ownerUserId > 0 && localRun.player.ownerUserId != userId)
+            return;
+
+        localRun.player.slotIndex = slotIndex;
+
+        if (localRun.player.characterId <= 0)
+        {
+            await CreateCloudCharacterAsync(slotIndex, localRun.player.nickname, localRun);
+            if (localRun.player.characterId > 0)
+            {
+                await BinarySaveService.SaveCloudCacheAsync(userId, slotIndex, localRun);
+            }
+        }
+        else
+        {
+            localRun.player.ownerUserId = userId;
+            bool done = false;
+            StartCoroutine(SaveCharAndNotifyRoutine(localRun, () => done = true));
+            while (!done)
+                await Task.Yield();
+        }
+    }
+    public GameSaveContainer BuildContainerFromCloud(CloudCharacterData cloudData)
+    {
+        if (cloudData == null) return null;
+
+        int slotIdx = Mathf.Clamp(cloudData.slot_index, 0, BinarySaveService.MAX_SLOTS - 1);
+        int userId = DatabaseManager.Instance != null ? DatabaseManager.Instance.currentUserId : 0;
+        GameSaveContainer container = null;
+
+        if (!string.IsNullOrWhiteSpace(cloudData.save_json))
+        {
+            try
+            {
+                container = JsonUtility.FromJson<GameSaveContainer>(cloudData.save_json);
+            }
+            catch
+            {
+                container = null;
+            }
+        }
+
+        if (container == null)
+        {
+            container = new GameSaveContainer();
+            container.player.nickname = string.IsNullOrWhiteSpace(cloudData.nickname) ? "Faulvalier" : cloudData.nickname;
+            container.player.currentScene = string.IsNullOrWhiteSpace(cloudData.zone_name) ? _stage1SceneName : cloudData.zone_name;
+            container.player.isCheckpointActivated = cloudData.is_checkpoint_activated == 1;
+            container.player.remainingLives = cloudData.remaining_lives;
+            container.player.baseVesania = cloudData.base_vesania;
+            container.player.totalDeaths = cloudData.total_deaths;
+            container.player.playTimeSeconds = cloudData.play_time;
+            container.player.statVida = Mathf.Clamp(cloudData.stat_vida, 1, 10);
+            container.player.statStamina = Mathf.Clamp(cloudData.stat_stamina, 1, 10);
+            container.player.statFuerza = Mathf.Clamp(cloudData.stat_fuerza, 1, 10);
+            container.player.statAgilidad = Mathf.Clamp(cloudData.stat_agilidad, 1, 10);
+        }
+
+        container.world ??= new WorldSaveData();
+        container.world.stage1 ??= new StageSaveData { stageSceneName = _stage1SceneName, currentState = cloudData.current_state };
+        container.world.stage2 ??= new StageSaveData { stageSceneName = _stage2SceneName, currentState = cloudData.current_state };
+        container.inventory ??= new InventorySaveData();
+
+        container.player.characterId = cloudData.character_id;
+        container.player.ownerUserId = userId;
+        container.player.slotIndex = slotIdx;
+        if (container.player.lastSavedUtcTicks <= 0)
+            container.player.lastSavedUtcTicks = DateTime.UtcNow.Ticks;
+
+        return container;
     }
     public StageSaveData GetActiveStageSaveData()
     {
@@ -355,6 +509,15 @@ public class SaveManager : MonoBehaviour
                 _currentRun.world.stage2.currentState = activeStageData.currentState;
         }
 
+        PlayerStats playerStats = FindAnyObjectByType<PlayerStats>(FindObjectsInactive.Include);
+        if (playerStats != null)
+        {
+            _currentRun.player.statVida = Mathf.Clamp(playerStats._lifeLevel, 1, 10);
+            _currentRun.player.statStamina = Mathf.Clamp(playerStats._staminaLevel, 1, 10);
+            _currentRun.player.statFuerza = Mathf.Clamp(playerStats._strengthLevel, 1, 10);
+            _currentRun.player.statAgilidad = Mathf.Clamp(playerStats._agilityLevel, 1, 10);
+        }
+
         InventoryManager inventoryManager = FindAnyObjectByType<InventoryManager>(FindObjectsInactive.Include);
         if (inventoryManager != null)
         {
@@ -362,66 +525,54 @@ public class SaveManager : MonoBehaviour
             inventoryManager.ExportInventoryData(_currentRun.inventory);
         }
     }
-    public async Task HandlePermadeathAsync()
+    public Task HandlePermadeathAsync() => FinishRunAsync(isVictory: false);
+    public Task HandleVictoryAsync() => FinishRunAsync(isVictory: true);
+
+    private async Task FinishRunAsync(bool isVictory)
     {
         bool isOnline = DatabaseManager.Instance != null && DatabaseManager.Instance.IsOnline();
         int slotToDelete = _activeSlotIndex;
 
-        if (_currentRun != null && isOnline)
+        if (_currentRun != null && isOnline && _currentRun.player.characterId > 0)
         {
             CollectCurrentGameData();
-            int finalScore = CalculateFinalScore(false);
-            Vector3 deathPos = GameManager.Instance != null && GameManager.Instance.Player != null
-                ? GameManager.Instance.Player.transform.position
-                : Vector3.zero;
+            int finalScore = CalculateFinalScore(isVictory);
 
-            DatabaseManager.Instance.Characters.SendLose(
-                _currentRun.player.characterId,
-                finalScore,
-                _currentRun.player.playTimeSeconds,
-                SceneManager.GetActiveScene().name,
-                deathPos
-            );
+            if (isVictory)
+            {
+                DatabaseManager.Instance.Characters.SendWin(
+                    _currentRun.player.characterId,
+                    finalScore,
+                    _currentRun.player.playTimeSeconds
+                );
+            }
+            else
+            {
+                Vector3 deathPos = GameManager.Instance != null && GameManager.Instance.Player != null
+                    ? GameManager.Instance.Player.transform.position
+                    : Vector3.zero;
 
-            if (slotToDelete >= 0)
+                DatabaseManager.Instance.Characters.SendLose(
+                    _currentRun.player.characterId,
+                    finalScore,
+                    _currentRun.player.playTimeSeconds,
+                    SceneManager.GetActiveScene().name,
+                    deathPos
+                );
+            }
+        }
+
+        if (slotToDelete >= 0)
+        {
+            if (isOnline)
                 BinarySaveService.DeleteCloudCache(DatabaseManager.Instance.currentUserId, slotToDelete);
+            else
+                BinarySaveService.DeleteSlotSave(slotToDelete);
         }
 
         _hasActiveSession = false;
         _activeSlotIndex = -1;
         _currentRun = null;
-
-        if (!isOnline && slotToDelete >= 0)
-            BinarySaveService.DeleteSlotSave(slotToDelete);
-
-        await Task.CompletedTask;
-    }
-    public async Task HandleVictoryAsync()
-    {
-        bool isOnline = DatabaseManager.Instance != null && DatabaseManager.Instance.IsOnline();
-        int slotToDelete = _activeSlotIndex;
-
-        if (_currentRun != null && isOnline)
-        {
-            CollectCurrentGameData();
-            int finalScore = CalculateFinalScore(true);
-
-            DatabaseManager.Instance.Characters.SendWin(
-                _currentRun.player.characterId,
-                finalScore,
-                _currentRun.player.playTimeSeconds
-            );
-
-            if (slotToDelete >= 0)
-                BinarySaveService.DeleteCloudCache(DatabaseManager.Instance.currentUserId, slotToDelete);
-        }
-
-        _hasActiveSession = false;
-        _activeSlotIndex = -1;
-        _currentRun = null;
-
-        if (!isOnline && slotToDelete >= 0)
-            BinarySaveService.DeleteSlotSave(slotToDelete);
 
         await Task.CompletedTask;
     }
@@ -449,13 +600,22 @@ public class SaveManager : MonoBehaviour
     {
         if (cloudData == null || !cloudData.is_occupied) return;
 
-        await ContinueFromCloudAsync(
-            cloudData.slot_index,
-            cloudData.save_json,
-            cloudData.character_id,
-            cloudData.nickname,
-            cloudData.play_time
-        );
+        int slotIdx = Mathf.Clamp(cloudData.slot_index, 0, BinarySaveService.MAX_SLOTS - 1);
+        int userId = DatabaseManager.Instance != null ? DatabaseManager.Instance.currentUserId : 0;
+        GameSaveContainer localAccountCache = await BinarySaveService.LoadCloudCacheAsync(userId, slotIdx);
+
+        if (localAccountCache != null && localAccountCache.player != null &&
+            (localAccountCache.player.characterId == cloudData.character_id || localAccountCache.player.characterId <= 0))
+        {
+            await ContinueSavedGameAsync(slotIdx);
+            return;
+        }
+
+        GameSaveContainer cloudRun = BuildContainerFromCloud(cloudData);
+        if (cloudRun == null) return;
+
+        await BinarySaveService.SaveCloudCacheAsync(userId, slotIdx, cloudRun);
+        await ContinueSavedGameAsync(slotIdx);
     }
     public async Task ContinueFromCloudAsync(int slotIndex, string saveJsonFromDb, int characterId = -1, string fallbackNickname = "Faulvalier", float fallbackPlayTime = 0f)
     {

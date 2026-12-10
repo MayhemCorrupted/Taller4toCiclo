@@ -260,6 +260,9 @@ public class StatsUI : MonoBehaviour, IPanel
         _initialAvailablePoints = _pendingStatPoints;
         LoadCurrentStats();
 
+        if (SaveManager.Instance != null && SaveManager.Instance.HasActiveSession)
+            _ = SaveManager.Instance.AutoSaveRunAsync();
+
         ClosePanel();
     }
     private void UpdateUI()

@@ -2591,6 +2591,7 @@ GameObject:
   - component: {fileID: 3553467141849988867}
   - component: {fileID: 4457397929719204149}
   - component: {fileID: 5166257628715418049}
+  - component: {fileID: 968793453720902347}
   - component: {fileID: 7060598627130681948}
   - component: {fileID: 4045660710526361801}
   m_Layer: 9
@@ -2642,9 +2643,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 906f5b7d56d1dc643b5663a6dc915a1f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BreakableObject
+  _isBreakable: 1
   _canBeBrokenByAttack: 1
-  _canBeBrokenByDash: 0
+  _canBeBrokenByDash: 1
   _dashDamageAmount: 999
+  _dashContactMargin: 0.2
   _objectEvents: []
   _intactVisual: {fileID: 0}
   _fracturedContainer: {fileID: 0}
@@ -2678,16 +2681,37 @@ MonoBehaviour:
   - {fileID: 4679833392998964749}
   - {fileID: 4001992110508869592}
   - {fileID: 1106470064277172315}
-  _explosionForce: 3.5
+  _explosionForce: 2
   _explosionRadius: 1.5
   _upwardModifier: 0.45
-  _pieceMass: 0.8
+  _pieceMass: 1
+  _pieceCollisionMode: 0
   _piecesExcludeLayers:
     serializedVersion: 2
-    m_Bits: 0
-  _delayBeforeShrink: 2
-  _shrinkDuration: 1
-  _shrinkEaseType: 1
+    m_Bits: 6728
+  _smokeVfxPrefab: {fileID: 0}
+  _vfxSpawnOffset: {x: 0, y: 0, z: 0}
+  _syncFadeWithVfxDuration: 1
+  _delayBeforeFade: 2
+  _fadeDuration: 0.45
+  _fadeEaseType: 3
+--- !u!114 &968793453720902347
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8991545616586589197}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3b9f4f1f2b0d31340bcbbf3ac154f0d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::LootSpawner
+  _spawnPoint: {fileID: 3553467141849988867}
+  _spawnOffset: {x: 0, y: 0.35, z: 0}
+  _useLocalLoot: 0
+  _localLoot: []
+  _evaluateAllLocalEntries: 0
 --- !u!54 &7060598627130681948
 Rigidbody:
   m_ObjectHideFlags: 0

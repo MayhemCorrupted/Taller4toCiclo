@@ -3,6 +3,8 @@ using System.Collections.Generic;
 [Serializable] public class PlayerSaveData
 {
     public int characterId = -1;
+    public int ownerUserId = 0;
+    public long lastSavedUtcTicks = 0;
     public int slotIndex = 0;
     public string nickname = "Faulvalier";
     public string currentScene = "Stage1_Bosque";

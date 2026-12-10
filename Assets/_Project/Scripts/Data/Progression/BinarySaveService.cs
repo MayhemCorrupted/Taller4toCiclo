@@ -150,6 +150,11 @@ public static class BinarySaveService
     }
     #endregion
     #region Caché Local de Partidas Online
+    public static bool HasCloudCache(int userId, int slotIndex)
+    {
+        if (userId <= 0 || slotIndex < 0 || slotIndex >= MAX_SLOTS) return false;
+        return File.Exists(GetCloudCachePath(userId, slotIndex));
+    }
     public static async Task SaveCloudCacheAsync(int userId, int slotIndex, GameSaveContainer container)
     {
         if (userId <= 0 || container == null || slotIndex < 0 || slotIndex >= MAX_SLOTS) return;

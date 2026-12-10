@@ -25,6 +25,7 @@ public class ExitPanelUI : MonoBehaviour
 
     private RectTransform _panelRect;
     private Vector2 _targetPos;
+    private bool _isLeaving;
     private void Awake()
     {
         if (_pauseMenuUI == null) _pauseMenuUI = GetComponentInParent<PauseMenuUI>(true);
@@ -45,8 +46,10 @@ public class ExitPanelUI : MonoBehaviour
         if (_continueButton != null) _continueButton.onClick.RemoveAllListeners();
         if (_panelRect != null) LeanTween.cancel(_panelRect.gameObject);
     }
-    private void LeaveGame()
+    private async void LeaveGame()
     {
+        if (_isLeaving) return;
+
         bool hasSaveManager = SaveManager.Instance != null;
         string targetScene = (hasSaveManager && !string.IsNullOrWhiteSpace(SaveManager.Instance.MainMenuSceneName))
             ? SaveManager.Instance.MainMenuSceneName
@@ -58,8 +61,15 @@ public class ExitPanelUI : MonoBehaviour
             return;
         }
 
+        _isLeaving = true;
+        if (_leaveGameButton != null) _leaveGameButton.interactable = false;
+
         if (hasSaveManager)
         {
+            if (SaveManager.Instance.HasActiveSession)
+            {
+                await SaveManager.Instance.AutoSaveRunAsync(waitForCloud: true);
+            }
             SaveManager.Instance.ClearActiveSession();
         }
 
