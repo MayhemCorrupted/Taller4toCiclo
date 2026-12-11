@@ -30,7 +30,7 @@ public class WorldDatabaseController : MonoBehaviour
         else
         {
             DatabaseManager.Instance.NotifyConnectionLost();
-            Debug.LogWarning("Error al instanciar cadaveres: " + www.error);
+            Debug.LogWarning("Error al instanciar los cuerpos: " + www.error);
         }
     }
     public IEnumerator GetRankings()

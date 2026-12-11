@@ -21,6 +21,34 @@ public class LanguageManager : MonoBehaviour
     }
 
     private readonly Dictionary<TMP_Text, BindingInfo> _activeBindings = new();
+    private const string LanguagePrefKey = "SelectedLanguageIndex";
+
+    private void Start()
+    {
+        StartCoroutine(LoadSavedLanguage());
+    }
+
+    private System.Collections.IEnumerator LoadSavedLanguage()
+    {
+        yield return LocalizationSettings.InitializationOperation;
+
+        if (PlayerPrefs.HasKey(LanguagePrefKey))
+        {
+            ChangeLanguage(PlayerPrefs.GetInt(LanguagePrefKey));
+        }
+    }
+
+    public void CycleLanguage()
+    {
+        if (!LocalizationSettings.InitializationOperation.IsDone) return;
+
+        var locales = LocalizationSettings.AvailableLocales.Locales;
+        if (locales.Count == 0) return;
+
+        int currentIndex = locales.IndexOf(LocalizationSettings.SelectedLocale);
+        int nextIndex = (currentIndex + 1) % locales.Count;
+        ChangeLanguage(nextIndex);
+    }
     private void Awake()
     {
         if (Instance != null && Instance != this)

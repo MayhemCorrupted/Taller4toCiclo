@@ -157,97 +157,29 @@ public class MainMenuSaveUI : MonoBehaviour
 
             for (int i = 0; i < BinarySaveService.MAX_SLOTS; i++)
             {
-                GameSaveContainer local = await BinarySaveService.LoadCloudCacheAsync(userId, i);
                 CloudCharacterData cloud = _cloudDataPerSlot[i];
 
-                if (local != null && local.player != null)
+                if (cloud != null && cloud.is_occupied && cloud.character_id > 0)
                 {
-                    if (cloud == null || !cloud.is_occupied || cloud.character_id <= 0)
+                    bool isPlayable = string.IsNullOrEmpty(cloud.result) ||
+                                      string.Equals(cloud.result, "active", StringComparison.OrdinalIgnoreCase);
+
+                    if (isPlayable && SaveManager.Instance != null)
                     {
-                        local.player.characterId = -1;
-                        if (SaveManager.Instance != null)
-                            await SaveManager.Instance.SyncLocalSlotToCloudAsync(i, local);
-
-                        _cachedSummaries[i] = BuildSummaryFromLocal(i, local);
-                        continue;
-                    }
-
-                    bool isCloudFinished = !string.IsNullOrEmpty(cloud.result) &&
-                                           !string.Equals(cloud.result, "active", StringComparison.OrdinalIgnoreCase);
-
-                    if (local.player.characterId <= 0)
-                    {
-                        if (SaveManager.Instance != null)
-                            await SaveManager.Instance.SyncLocalSlotToCloudAsync(i, local);
-
-                        _cachedSummaries[i] = BuildSummaryFromLocal(i, local);
-                        continue;
-                    }
-
-                    if (local.player.characterId == cloud.character_id)
-                    {
-                        if (isCloudFinished)
-                        {
-                            BinarySaveService.DeleteCloudCache(userId, i);
-                            _cachedSummaries[i] = BuildSummaryFromCloud(i, cloud);
-                            continue;
-                        }
-
-                        if (cloud.play_time > local.player.playTimeSeconds + 2f && SaveManager.Instance != null)
-                        {
-                            GameSaveContainer updatedFromCloud = SaveManager.Instance.BuildContainerFromCloud(cloud);
-                            if (updatedFromCloud != null)
-                            {
-                                await BinarySaveService.SaveCloudCacheAsync(userId, i, updatedFromCloud);
-                                local = updatedFromCloud;
-                            }
-                        }
-                        else if (local.player.playTimeSeconds > cloud.play_time + 0.5f && SaveManager.Instance != null)
-                        {
-                            await SaveManager.Instance.SyncLocalSlotToCloudAsync(i, local);
-                        }
-
-                        _cachedSummaries[i] = BuildSummaryFromLocal(i, local);
+                        GameSaveContainer container = SaveManager.Instance.BuildContainerFromCloud(cloud);
+                        if (container != null)
+                            await BinarySaveService.SaveCloudCacheAsync(userId, i, container);
                     }
                     else
                     {
-                        if (isCloudFinished)
-                        {
-                            BinarySaveService.DeleteCloudCache(userId, i);
-                            _cachedSummaries[i] = BuildSummaryFromCloud(i, cloud);
-                        }
-                        else if (SaveManager.Instance != null)
-                        {
-                            GameSaveContainer updatedFromCloud = SaveManager.Instance.BuildContainerFromCloud(cloud);
-                            if (updatedFromCloud != null)
-                            {
-                                await BinarySaveService.SaveCloudCacheAsync(userId, i, updatedFromCloud);
-                                local = updatedFromCloud;
-                            }
-                            _cachedSummaries[i] = BuildSummaryFromLocal(i, local);
-                        }
-                    }
-                }
-                else if (cloud != null && cloud.is_occupied && cloud.character_id > 0)
-                {
-                    bool isCloudPlayable = string.IsNullOrEmpty(cloud.result) ||
-                                           string.Equals(cloud.result, "active", StringComparison.OrdinalIgnoreCase);
-
-                    if (isCloudPlayable && SaveManager.Instance != null)
-                    {
-                        GameSaveContainer instantiated = SaveManager.Instance.BuildContainerFromCloud(cloud);
-                        if (instantiated != null)
-                        {
-                            await BinarySaveService.SaveCloudCacheAsync(userId, i, instantiated);
-                            _cachedSummaries[i] = BuildSummaryFromLocal(i, instantiated);
-                            continue;
-                        }
+                        BinarySaveService.DeleteCloudCache(userId, i);
                     }
 
                     _cachedSummaries[i] = BuildSummaryFromCloud(i, cloud);
                 }
                 else
                 {
+                    BinarySaveService.DeleteCloudCache(userId, i);
                     _cachedSummaries[i] = BuildSummaryFromLocal(i, null);
                 }
             }
