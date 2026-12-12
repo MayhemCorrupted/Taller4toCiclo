@@ -611,6 +611,10 @@ public class UIManager : MonoBehaviour
             return;
         }
 
+        MainMenuSaveUI saveUI = FindAnyObjectByType<MainMenuSaveUI>();
+        if (saveUI != null && saveUI.TryStepBackFromSubPanel())
+            return;
+
         if (_panelsByState.TryGetValue(GameState.MainMenu, out IPanel panel) && panel is MainMenuPanelUI mainMenu)
         {
             mainMenu.CloseOptionsToMainMenu();

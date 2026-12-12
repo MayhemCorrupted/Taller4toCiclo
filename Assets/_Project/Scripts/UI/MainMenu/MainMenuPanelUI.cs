@@ -1,4 +1,6 @@
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
 
 public class MainMenuPanelUI : MonoBehaviour, IPanel
 {
@@ -79,6 +81,8 @@ public class MainMenuPanelUI : MonoBehaviour, IPanel
 
         if (UIManager.Instance != null)
             UIManager.Instance.NotifyPanelOpened(this);
+
+        FocusFirstSelectableIn(_mainMenuContainer);
     }
 
     /// <summary>
@@ -92,6 +96,8 @@ public class MainMenuPanelUI : MonoBehaviour, IPanel
 
         if (UIManager.Instance != null)
             UIManager.Instance.NotifyPanelOpened(this);
+
+        FocusFirstSelectableIn(_playRootContainer);
     }
 
     /// <summary>
@@ -133,6 +139,7 @@ public class MainMenuPanelUI : MonoBehaviour, IPanel
         SetActiveSafe(_optionsCategorySelectorContainer, true);
         SetActiveSafe(_audioPanelContainer, false);
         SetActiveSafe(_graphicsPanelContainer, false);
+        FocusFirstSelectableIn(_optionsCategorySelectorContainer);
     }
 
     /// <summary>
@@ -146,6 +153,7 @@ public class MainMenuPanelUI : MonoBehaviour, IPanel
 
         SetActiveSafe(_audioPanelContainer, true);
         SetActiveSafe(_graphicsPanelContainer, false);
+        FocusFirstSelectableIn(_audioPanelContainer);
     }
     /// <summary>
     /// Vincula este método al botón 'Gráficos' dentro de Opciones.
@@ -158,6 +166,7 @@ public class MainMenuPanelUI : MonoBehaviour, IPanel
 
         SetActiveSafe(_audioPanelContainer, false);
         SetActiveSafe(_graphicsPanelContainer, true);
+        FocusFirstSelectableIn(_graphicsPanelContainer);
     }
     /// <summary>
     /// Vincula este método al botón 'Regresar' dentro de los sub-paneles de Audio o Gráficos.
@@ -198,6 +207,23 @@ public class MainMenuPanelUI : MonoBehaviour, IPanel
     private static bool IsActiveSafe(GameObject target)
     {
         return target != null && target.activeSelf;
+    }
+
+    public static void FocusFirstSelectableIn(GameObject container)
+    {
+        if (container == null || EventSystem.current == null) return;
+
+        Selectable[] selectables = container.GetComponentsInChildren<Selectable>(false);
+        for (int i = 0; i < selectables.Length; i++)
+        {
+            Selectable s = selectables[i];
+            if (s != null && s.gameObject.activeInHierarchy && s.IsInteractable() && s.navigation.mode != Navigation.Mode.None)
+            {
+                EventSystem.current.SetSelectedGameObject(null);
+                EventSystem.current.SetSelectedGameObject(s.gameObject);
+                return;
+            }
+        }
     }
     private static void SetActiveSafe(GameObject target, bool active)
     {

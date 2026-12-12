@@ -75,8 +75,18 @@ public class ConfigPanelUI : MonoBehaviour
     public void SwitchSection(OptionSelected optionToOpen)
     {
         HideAllSections();
-        ActivateSection(optionToOpen);
-        PauseMenuUI.SelectButton(_returnButton);
+        GameObject activeSection = ActivateSection(optionToOpen);
+
+        Selectable firstControl = activeSection != null ? FindFirstActiveControl(activeSection) : null;
+        if (firstControl != null && UnityEngine.EventSystems.EventSystem.current != null)
+        {
+            UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(null);
+            UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(firstControl.gameObject);
+        }
+        else
+        {
+            PauseMenuUI.SelectButton(_returnButton);
+        }
     }
     public float SlideOut()
     {
@@ -98,23 +108,37 @@ public class ConfigPanelUI : MonoBehaviour
         HideAllSections();
         if (_configContainer != null) _configContainer.SetActive(false);
     }
-    private void ActivateSection(OptionSelected optionToOpen)
+    private GameObject ActivateSection(OptionSelected optionToOpen)
     {
         switch (optionToOpen)
         {
             case OptionSelected.graphics:
                 if (_graphicsSection != null) _graphicsSection.SetActive(true);
-                break;
+                return _graphicsSection;
             case OptionSelected.audio:
                 if (_audioSection != null) _audioSection.SetActive(true);
-                break;
+                return _audioSection;
             case OptionSelected.controls:
                 if (_controlsSection != null) _controlsSection.SetActive(true);
-                break;
+                return _controlsSection;
             case OptionSelected.accessibility:
                 if (_accessibilitySection != null) _accessibilitySection.SetActive(true);
-                break;
+                return _accessibilitySection;
+            default:
+                return null;
         }
+    }
+
+    private static Selectable FindFirstActiveControl(GameObject section)
+    {
+        Selectable[] selectables = section.GetComponentsInChildren<Selectable>(false);
+        for (int i = 0; i < selectables.Length; i++)
+        {
+            Selectable s = selectables[i];
+            if (s != null && s.gameObject.activeInHierarchy && s.IsInteractable() && s.navigation.mode != Navigation.Mode.None)
+                return s;
+        }
+        return null;
     }
     private void HideAllSections()
     {

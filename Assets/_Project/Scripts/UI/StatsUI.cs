@@ -1,10 +1,12 @@
 using System;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
-public class StatsUI : MonoBehaviour, IPanel
+public class StatsUI : MonoBehaviour, IPanel, IGothicRowHighlightProvider
 {
     [Header("Configuración de Panel")]
     [Tooltip("Si está activo, bloquea el movimiento y ataques del jugador mientras este panel está abierto.")]
@@ -23,23 +25,30 @@ public class StatsUI : MonoBehaviour, IPanel
     [SerializeField] private Button[] _decreaseStatButton;
     [SerializeField] private Button _confirmButton;
     [SerializeField] private Button _closeButton;
+
     public GameState PanelState => GameState.Stadistics;
     public bool IsOpen => _statsContainer != null && _statsContainer.activeSelf;
     public bool RestrictPlayerActions => _restrictPlayerActions;
     public bool HideHUDWhenOpen => _hideHUDWhenOpen;
+
     private static int _pendingStatPoints = 0;
     private PlayerStats _stats;
     private PlayerHealth _health;
     private int _initialAvailablePoints = 0;
     private int _lastOpenFrame = -1;
     private bool _wasNotifiedOpen = false;
+    private float _nextHorizontalAdjustTime;
+    private const float HorizontalAdjustRepeatCooldown = 0.18f;
+
     private readonly int[] _baseStats = new int[4];
     private readonly int[] _tempStats = new int[4];
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStaticState()
     {
         _pendingStatPoints = 0;
     }
+
     public static void AddStatPoints(int points)
     {
         if (points == 0) return;
@@ -51,10 +60,12 @@ public class StatsUI : MonoBehaviour, IPanel
             activeInstance.UpdateUI();
         }
     }
+
     public static void ResetPendingStatPoints()
     {
         _pendingStatPoints = 0;
     }
+
     private void Awake()
     {
         _stats = FindAnyObjectByType<PlayerStats>();
@@ -88,19 +99,27 @@ public class StatsUI : MonoBehaviour, IPanel
         if (_confirmButton != null)
             _confirmButton.onClick.AddListener(ConfirmStats);
 
-        if (_closeButton != null)
+        if (_closeButton != null && _closeButton != _confirmButton)
             _closeButton.onClick.AddListener(CancelAndClose);
     }
+
     private void OnEnable()
     {
         SceneManager.sceneLoaded += HandleSceneLoaded;
 
         if (UIManager.Instance != null)
             UIManager.Instance.RegisterPanel(this);
+
+        if (GothicMenuSelectionFeedback.Instance != null)
+            GothicMenuSelectionFeedback.Instance.RegisterRowProvider(this);
     }
+
     private void OnDisable()
     {
         SceneManager.sceneLoaded -= HandleSceneLoaded;
+
+        if (GothicMenuSelectionFeedback.Instance != null)
+            GothicMenuSelectionFeedback.Instance.UnregisterRowProvider(this);
 
         if (_wasNotifiedOpen && UIManager.Instance != null)
         {
@@ -108,6 +127,7 @@ public class StatsUI : MonoBehaviour, IPanel
             UIManager.Instance.NotifyPanelClosed(this);
         }
     }
+
     private void OnDestroy()
     {
         for (int i = 0; i < _increaseStatButton.Length; i++)
@@ -125,12 +145,42 @@ public class StatsUI : MonoBehaviour, IPanel
         if (_confirmButton != null)
             _confirmButton.onClick.RemoveListener(ConfirmStats);
 
-        if (_closeButton != null)
+        if (_closeButton != null && _closeButton != _confirmButton)
             _closeButton.onClick.RemoveListener(CancelAndClose);
 
         if (UIManager.Instance != null)
             UIManager.Instance.UnregisterPanel(this);
     }
+
+    private void Update()
+    {
+        if (!IsOpen || EventSystem.current == null)
+            return;
+
+        GameObject selected = EventSystem.current.currentSelectedGameObject;
+        if (selected == null || !selected.activeInHierarchy)
+            return;
+
+        int rowIndex = GetRowIndexForObject(selected);
+        if (rowIndex < 0)
+            return;
+
+        if (Gamepad.current == null || Time.unscaledTime < _nextHorizontalAdjustTime)
+            return;
+
+        Gamepad gp = Gamepad.current;
+        if (gp.dpad.right.wasPressedThisFrame || gp.leftStick.ReadValue().x > 0.65f)
+        {
+            _nextHorizontalAdjustTime = Time.unscaledTime + HorizontalAdjustRepeatCooldown;
+            IncreaseStat(rowIndex);
+        }
+        else if (gp.dpad.left.wasPressedThisFrame || gp.leftStick.ReadValue().x < -0.65f)
+        {
+            _nextHorizontalAdjustTime = Time.unscaledTime + HorizontalAdjustRepeatCooldown;
+            DecreaseStat(rowIndex);
+        }
+    }
+
     private void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
     {
         if (UIManager.Instance != null && UIManager.Instance.CurrentState == GameState.MainMenu)
@@ -139,21 +189,18 @@ public class StatsUI : MonoBehaviour, IPanel
             _initialAvailablePoints = 0;
         }
     }
+
     public void GrantStatPoints(int points)
     {
         AddStatPoints(points);
     }
-    /// <summary>
-    /// Método adicional para invocar desde un UnityEvent otorgando puntos y abriendo el panel a la vez.
-    /// </summary>
+
     public void OpenWithPoints(int points)
     {
         AddStatPoints(points);
         OpenPanel();
     }
-    /// <summary>
-    /// Método principal para conectar al UnityEvent que abre las estadísticas.
-    /// </summary>
+
     public void OpenPanel()
     {
         _lastOpenFrame = Time.frameCount;
@@ -161,12 +208,16 @@ public class StatsUI : MonoBehaviour, IPanel
         if (_stats == null) _stats = FindAnyObjectByType<PlayerStats>();
         if (_health == null) _health = FindAnyObjectByType<PlayerHealth>();
 
+        if (GothicMenuSelectionFeedback.Instance != null)
+            GothicMenuSelectionFeedback.Instance.RegisterRowProvider(this);
+
         if (_statsContainer != null) _statsContainer.SetActive(true);
         if (_renderPreviewCamera != null) _renderPreviewCamera.SetActive(true);
 
         _initialAvailablePoints = _pendingStatPoints;
         LoadCurrentStats();
         UpdateUI();
+        SelectInitialControl();
 
         _wasNotifiedOpen = true;
         if (UIManager.Instance != null)
@@ -174,6 +225,7 @@ public class StatsUI : MonoBehaviour, IPanel
             UIManager.Instance.NotifyPanelOpened(this);
         }
     }
+
     public void ClosePanel()
     {
         if (_statsContainer != null && _statsContainer != gameObject)
@@ -191,6 +243,7 @@ public class StatsUI : MonoBehaviour, IPanel
             }
         }
     }
+
     public void TogglePanel()
     {
         if (_lastOpenFrame == Time.frameCount) return;
@@ -204,12 +257,69 @@ public class StatsUI : MonoBehaviour, IPanel
         if (IsOpen) ClosePanel();
         else OpenPanel();
     }
+
     public void CancelAndClose()
     {
         _pendingStatPoints = _initialAvailablePoints;
         Array.Copy(_baseStats, _tempStats, 4);
         ClosePanel();
     }
+
+    private void SelectInitialControl()
+    {
+        if (EventSystem.current == null) return;
+
+        for (int i = 0; i < 4; i++)
+        {
+            if (_increaseStatButton.Length > i && _increaseStatButton[i] != null && _increaseStatButton[i].interactable)
+            {
+                EventSystem.current.SetSelectedGameObject(null);
+                EventSystem.current.SetSelectedGameObject(_increaseStatButton[i].gameObject);
+                return;
+            }
+            if (_decreaseStatButton.Length > i && _decreaseStatButton[i] != null && _decreaseStatButton[i].interactable)
+            {
+                EventSystem.current.SetSelectedGameObject(null);
+                EventSystem.current.SetSelectedGameObject(_decreaseStatButton[i].gameObject);
+                return;
+            }
+        }
+
+        if (_confirmButton != null && _confirmButton.interactable)
+        {
+            EventSystem.current.SetSelectedGameObject(null);
+            EventSystem.current.SetSelectedGameObject(_confirmButton.gameObject);
+        }
+        else if (_closeButton != null && _closeButton.interactable)
+        {
+            EventSystem.current.SetSelectedGameObject(null);
+            EventSystem.current.SetSelectedGameObject(_closeButton.gameObject);
+        }
+    }
+
+    private void EnsureValidRowSelection(int rowIndex)
+    {
+        if (EventSystem.current == null) return;
+
+        GameObject current = EventSystem.current.currentSelectedGameObject;
+        if (current != null && current.TryGetComponent<Selectable>(out var sel) && sel.IsInteractable())
+            return;
+
+        if (_increaseStatButton.Length > rowIndex && _increaseStatButton[rowIndex] != null && _increaseStatButton[rowIndex].interactable)
+        {
+            EventSystem.current.SetSelectedGameObject(_increaseStatButton[rowIndex].gameObject);
+            return;
+        }
+
+        if (_decreaseStatButton.Length > rowIndex && _decreaseStatButton[rowIndex] != null && _decreaseStatButton[rowIndex].interactable)
+        {
+            EventSystem.current.SetSelectedGameObject(_decreaseStatButton[rowIndex].gameObject);
+            return;
+        }
+
+        SelectInitialControl();
+    }
+
     private void LoadCurrentStats()
     {
         if (_stats == null) return;
@@ -220,6 +330,7 @@ public class StatsUI : MonoBehaviour, IPanel
 
         Array.Copy(_baseStats, _tempStats, 4);
     }
+
     private void IncreaseStat(int index)
     {
         if (_pendingStatPoints > 0 && _tempStats[index] < 10)
@@ -227,8 +338,11 @@ public class StatsUI : MonoBehaviour, IPanel
             _tempStats[index]++;
             _pendingStatPoints--;
             UpdateUI();
+            EnsureValidRowSelection(index);
+            GothicMenuSelectionFeedback.TriggerEmberPulse();
         }
     }
+
     private void DecreaseStat(int index)
     {
         if (_tempStats[index] > _baseStats[index])
@@ -236,8 +350,11 @@ public class StatsUI : MonoBehaviour, IPanel
             _tempStats[index]--;
             _pendingStatPoints++;
             UpdateUI();
+            EnsureValidRowSelection(index);
+            GothicMenuSelectionFeedback.TriggerEmberPulse();
         }
     }
+
     private void ConfirmStats()
     {
         if (!IsOpen) return;
@@ -265,6 +382,7 @@ public class StatsUI : MonoBehaviour, IPanel
 
         ClosePanel();
     }
+
     private void UpdateUI()
     {
         if (_availablePointsText != null)
@@ -284,5 +402,62 @@ public class StatsUI : MonoBehaviour, IPanel
 
         if (_confirmButton != null)
             _confirmButton.interactable = (_pendingStatPoints == 0);
+    }
+
+    public bool TryGetRowBoundsForSelectable(
+        GameObject selectedObj,
+        out RectTransform[] rowElements,
+        out bool canDecrease,
+        out bool canIncrease)
+    {
+        rowElements = null;
+        canDecrease = false;
+        canIncrease = false;
+
+        if (!IsOpen || selectedObj == null)
+            return false;
+
+        int rowIndex = GetRowIndexForObject(selectedObj);
+        if (rowIndex < 0)
+            return false;
+
+        canDecrease = _tempStats[rowIndex] > _baseStats[rowIndex];
+        canIncrease = _pendingStatPoints > 0 && _tempStats[rowIndex] < 10;
+
+        TextMeshProUGUI statTmp = (_statsText != null && _statsText.Length > rowIndex) ? _statsText[rowIndex] : null;
+        Button incBtn = (_increaseStatButton != null && _increaseStatButton.Length > rowIndex) ? _increaseStatButton[rowIndex] : null;
+        Button decBtn = (_decreaseStatButton != null && _decreaseStatButton.Length > rowIndex) ? _decreaseStatButton[rowIndex] : null;
+
+        RectTransform rowParent = statTmp != null ? statTmp.transform.parent as RectTransform : null;
+
+        rowElements = new[]
+        {
+            rowParent,
+            statTmp != null ? statTmp.rectTransform : null,
+            decBtn != null ? decBtn.GetComponent<RectTransform>() : null,
+            incBtn != null ? incBtn.GetComponent<RectTransform>() : null
+        };
+        return true;
+    }
+
+    private int GetRowIndexForObject(GameObject obj)
+    {
+        if (obj == null) return -1;
+
+        for (int i = 0; i < 4; i++)
+        {
+            if (_increaseStatButton != null && _increaseStatButton.Length > i &&
+                _increaseStatButton[i] != null && obj == _increaseStatButton[i].gameObject)
+            {
+                return i;
+            }
+
+            if (_decreaseStatButton != null && _decreaseStatButton.Length > i &&
+                _decreaseStatButton[i] != null && obj == _decreaseStatButton[i].gameObject)
+            {
+                return i;
+            }
+        }
+        return -1;
     }
 }

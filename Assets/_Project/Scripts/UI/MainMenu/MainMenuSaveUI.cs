@@ -3,6 +3,8 @@ using System.Collections;
 using System.Threading.Tasks;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 [Serializable] public struct SaveSlotButtonBinding
 {
@@ -318,6 +320,7 @@ public class MainMenuSaveUI : MonoBehaviour
             _closeSlotsButton.gameObject.SetActive(true);
 
         UpdateSlotButtonsVisuals(slotsInteractable: true);
+        FocusFirstAvailableSlotOrReturn();
     }
     private void CloseSlotsContainer()
     {
@@ -388,8 +391,19 @@ public class MainMenuSaveUI : MonoBehaviour
 
             SetActiveSafe(_nameInputSubContainer, true);
 
-            if (_nicknameInputField != null)
+            bool usingGamepad = Gamepad.current != null &&
+                                (Gamepad.current.buttonSouth.wasPressedThisFrame ||
+                                 (Gamepad.current.wasUpdatedThisFrame && (Mouse.current == null || !Mouse.current.leftButton.wasPressedThisFrame)));
+
+            if (usingGamepad && _confirmNameButton != null && EventSystem.current != null)
+            {
+                EventSystem.current.SetSelectedGameObject(null);
+                EventSystem.current.SetSelectedGameObject(_confirmNameButton.gameObject);
+            }
+            else if (_nicknameInputField != null)
+            {
                 _nicknameInputField.ActivateInputField();
+            }
         }
     }
     private async void OnClickDeleteSlot(int slotIndex)
@@ -439,6 +453,49 @@ public class MainMenuSaveUI : MonoBehaviour
             _closeSlotsButton.gameObject.SetActive(true);
 
         UpdateSlotButtonsVisuals(slotsInteractable: true);
+        FocusFirstAvailableSlotOrReturn();
+    }
+
+    private void FocusFirstAvailableSlotOrReturn()
+    {
+        if (EventSystem.current == null) return;
+
+        for (int i = 0; i < _slotBindings.Length; i++)
+        {
+            if (_slotBindings[i].slotButton != null &&
+                _slotBindings[i].slotButton.gameObject.activeInHierarchy &&
+                _slotBindings[i].slotButton.interactable)
+            {
+                EventSystem.current.SetSelectedGameObject(null);
+                EventSystem.current.SetSelectedGameObject(_slotBindings[i].slotButton.gameObject);
+                return;
+            }
+        }
+
+        if (_closeSlotsButton != null && _closeSlotsButton.gameObject.activeInHierarchy && _closeSlotsButton.interactable)
+        {
+            EventSystem.current.SetSelectedGameObject(null);
+            EventSystem.current.SetSelectedGameObject(_closeSlotsButton.gameObject);
+        }
+    }
+
+    public bool TryStepBackFromSubPanel()
+    {
+        if (_isStartingGame) return true;
+
+        if (_nameInputSubContainer != null && _nameInputSubContainer.activeSelf)
+        {
+            OnClickCancelNameInput();
+            return true;
+        }
+
+        if (_playRootContainer != null && _playRootContainer.activeSelf)
+        {
+            CloseSlotsContainer();
+            return true;
+        }
+
+        return false;
     }
     private async void OnClickConfirmNewGame()
     {

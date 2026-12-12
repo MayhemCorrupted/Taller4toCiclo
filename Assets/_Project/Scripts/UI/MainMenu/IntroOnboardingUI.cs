@@ -1,9 +1,12 @@
 using System.Threading.Tasks;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
-public class IntroOnboardingUI : MonoBehaviour
+
+public class IntroOnboardingUI : MonoBehaviour, IGothicRowHighlightProvider
 {
     [Header("Contenedor de Estadísticas Iniciales")]
     [SerializeField] private GameObject _statsContainer;
@@ -58,6 +61,9 @@ public class IntroOnboardingUI : MonoBehaviour
     private int _remainingPoints;
     private bool _hasConfirmedStats;
     private bool _isLoadingNextScene;
+    private float _nextHorizontalAdjustTime;
+    private const float HorizontalAdjustRepeatCooldown = 0.18f;
+
     private void Awake()
     {
         if (_dialogueManager == null)
@@ -69,25 +75,33 @@ public class IntroOnboardingUI : MonoBehaviour
         _agilidadLevel = _minStatLevel;
         _remainingPoints = _startingAttributePoints;
     }
+
     private void OnEnable()
     {
-        if (_vidaPlusButton != null) _vidaPlusButton.onClick.AddListener(() => ModifyStat(ref _vidaLevel, +1));
-        if (_vidaMinusButton != null) _vidaMinusButton.onClick.AddListener(() => ModifyStat(ref _vidaLevel, -1));
+        if (GothicMenuSelectionFeedback.Instance != null)
+            GothicMenuSelectionFeedback.Instance.RegisterRowProvider(this);
 
-        if (_staminaPlusButton != null) _staminaPlusButton.onClick.AddListener(() => ModifyStat(ref _staminaLevel, +1));
-        if (_staminaMinusButton != null) _staminaMinusButton.onClick.AddListener(() => ModifyStat(ref _staminaLevel, -1));
+        if (_vidaPlusButton != null) _vidaPlusButton.onClick.AddListener(() => ModifyStatByIndex(0, +1));
+        if (_vidaMinusButton != null) _vidaMinusButton.onClick.AddListener(() => ModifyStatByIndex(0, -1));
 
-        if (_fuerzaPlusButton != null) _fuerzaPlusButton.onClick.AddListener(() => ModifyStat(ref _fuerzaLevel, +1));
-        if (_fuerzaMinusButton != null) _fuerzaMinusButton.onClick.AddListener(() => ModifyStat(ref _fuerzaLevel, -1));
+        if (_staminaPlusButton != null) _staminaPlusButton.onClick.AddListener(() => ModifyStatByIndex(1, +1));
+        if (_staminaMinusButton != null) _staminaMinusButton.onClick.AddListener(() => ModifyStatByIndex(1, -1));
 
-        if (_agilidadPlusButton != null) _agilidadPlusButton.onClick.AddListener(() => ModifyStat(ref _agilidadLevel, +1));
-        if (_agilidadMinusButton != null) _agilidadMinusButton.onClick.AddListener(() => ModifyStat(ref _agilidadLevel, -1));
+        if (_fuerzaPlusButton != null) _fuerzaPlusButton.onClick.AddListener(() => ModifyStatByIndex(2, +1));
+        if (_fuerzaMinusButton != null) _fuerzaMinusButton.onClick.AddListener(() => ModifyStatByIndex(2, -1));
+
+        if (_agilidadPlusButton != null) _agilidadPlusButton.onClick.AddListener(() => ModifyStatByIndex(3, +1));
+        if (_agilidadMinusButton != null) _agilidadMinusButton.onClick.AddListener(() => ModifyStatByIndex(3, -1));
 
         if (_confirmStatsButton != null) _confirmStatsButton.onClick.AddListener(OnConfirmStatsClicked);
         if (_dialogueManager != null) _dialogueManager.OnDialogueEnded += HandleIntroDialogueFinished;
     }
+
     private void OnDisable()
     {
+        if (GothicMenuSelectionFeedback.Instance != null)
+            GothicMenuSelectionFeedback.Instance.UnregisterRowProvider(this);
+
         if (_vidaPlusButton != null) _vidaPlusButton.onClick.RemoveAllListeners();
         if (_vidaMinusButton != null) _vidaMinusButton.onClick.RemoveAllListeners();
         if (_staminaPlusButton != null) _staminaPlusButton.onClick.RemoveAllListeners();
@@ -103,6 +117,9 @@ public class IntroOnboardingUI : MonoBehaviour
 
     private void Start()
     {
+        if (GothicMenuSelectionFeedback.Instance != null)
+            GothicMenuSelectionFeedback.Instance.RegisterRowProvider(this);
+
         if (_statsContainer != null)
             _statsContainer.SetActive(true);
 
@@ -112,8 +129,92 @@ public class IntroOnboardingUI : MonoBehaviour
         }
 
         RefreshUI();
+        SelectInitialControl();
     }
-    private void ModifyStat(ref int statField, int delta)
+
+    private void Update()
+    {
+        if (_hasConfirmedStats || _statsContainer == null || !_statsContainer.activeInHierarchy)
+            return;
+
+        if (EventSystem.current == null)
+            return;
+
+        GameObject selected = EventSystem.current.currentSelectedGameObject;
+        if (selected == null || !selected.activeInHierarchy)
+        {
+            if (Gamepad.current != null)
+                SelectInitialControl();
+            return;
+        }
+
+        int rowIndex = GetRowIndexForObject(selected);
+        if (rowIndex < 0)
+            return;
+
+        int horizontalDir = ReadGamepadHorizontalStep();
+        if (horizontalDir != 0)
+        {
+            ModifyStatByIndex(rowIndex, horizontalDir);
+        }
+    }
+
+    private int ReadGamepadHorizontalStep()
+    {
+        if (Gamepad.current == null || Time.unscaledTime < _nextHorizontalAdjustTime)
+            return 0;
+
+        Gamepad gp = Gamepad.current;
+        if (gp.dpad.right.wasPressedThisFrame || gp.leftStick.ReadValue().x > 0.65f)
+        {
+            _nextHorizontalAdjustTime = Time.unscaledTime + HorizontalAdjustRepeatCooldown;
+            return +1;
+        }
+
+        if (gp.dpad.left.wasPressedThisFrame || gp.leftStick.ReadValue().x < -0.65f)
+        {
+            _nextHorizontalAdjustTime = Time.unscaledTime + HorizontalAdjustRepeatCooldown;
+            return -1;
+        }
+
+        return 0;
+    }
+
+    private void SelectInitialControl()
+    {
+        if (EventSystem.current == null) return;
+
+        for (int i = 0; i < 4; i++)
+        {
+            GetRowControls(i, out _, out _, out Button plusBtn, out Button minusBtn);
+            if (plusBtn != null && plusBtn.interactable)
+            {
+                EventSystem.current.SetSelectedGameObject(plusBtn.gameObject);
+                return;
+            }
+            if (minusBtn != null && minusBtn.interactable)
+            {
+                EventSystem.current.SetSelectedGameObject(minusBtn.gameObject);
+                return;
+            }
+        }
+
+        if (_confirmStatsButton != null && _confirmStatsButton.interactable)
+            EventSystem.current.SetSelectedGameObject(_confirmStatsButton.gameObject);
+    }
+
+    private void ModifyStatByIndex(int rowIndex, int delta)
+    {
+        switch (rowIndex)
+        {
+            case 0: ModifyStat(0, ref _vidaLevel, delta); break;
+            case 1: ModifyStat(1, ref _staminaLevel, delta); break;
+            case 2: ModifyStat(2, ref _fuerzaLevel, delta); break;
+            case 3: ModifyStat(3, ref _agilidadLevel, delta); break;
+        }
+    }
+
+    private void ModifyStat(int rowIndex, ref int statField, int delta)
     {
         if (_hasConfirmedStats) return;
 
@@ -129,9 +230,41 @@ public class IntroOnboardingUI : MonoBehaviour
             statField--;
             _remainingPoints++;
         }
+        else
+        {
+            return;
+        }
 
         RefreshUI();
+        EnsureValidSelectionAfterModify(rowIndex);
+        GothicMenuSelectionFeedback.TriggerEmberPulse();
     }
+
+    private void EnsureValidSelectionAfterModify(int rowIndex)
+    {
+        if (EventSystem.current == null) return;
+
+        GameObject current = EventSystem.current.currentSelectedGameObject;
+        if (current != null && current.TryGetComponent<Selectable>(out var sel) && sel.IsInteractable())
+            return;
+
+        GetRowControls(rowIndex, out _, out _, out Button plusBtn, out Button minusBtn);
+        if (plusBtn != null && plusBtn.interactable)
+        {
+            EventSystem.current.SetSelectedGameObject(plusBtn.gameObject);
+            return;
+        }
+
+        if (minusBtn != null && minusBtn.interactable)
+        {
+            EventSystem.current.SetSelectedGameObject(minusBtn.gameObject);
+            return;
+        }
+
+        if (_confirmStatsButton != null && _confirmStatsButton.interactable)
+            EventSystem.current.SetSelectedGameObject(_confirmStatsButton.gameObject);
+    }
+
     private void RefreshUI()
     {
         if (_availablePointsText != null)
@@ -163,6 +296,100 @@ public class IntroOnboardingUI : MonoBehaviour
         if (_agilidadMinusButton != null) _agilidadMinusButton.interactable = _agilidadLevel > _minStatLevel;
     }
 
+    public bool TryGetRowBoundsForSelectable(
+        GameObject selectedObj,
+        out RectTransform[] rowElements,
+        out bool canDecrease,
+        out bool canIncrease)
+    {
+        rowElements = null;
+        canDecrease = false;
+        canIncrease = false;
+
+        if (selectedObj == null || _statsContainer == null || !_statsContainer.activeInHierarchy)
+            return false;
+
+        int rowIndex = GetRowIndexForObject(selectedObj);
+        if (rowIndex < 0)
+            return false;
+
+        GetRowControls(rowIndex, out TMP_Text levelText, out _, out Button plusBtn, out Button minusBtn);
+        int currentVal = GetStatValue(rowIndex);
+
+        canDecrease = currentVal > _minStatLevel;
+        canIncrease = _remainingPoints > 0 && currentVal < _maxStatLevel;
+
+        RectTransform rowContainer = levelText != null ? levelText.transform.parent as RectTransform : null;
+        rowElements = new[]
+        {
+            rowContainer,
+            levelText != null ? levelText.rectTransform : null,
+            minusBtn != null ? minusBtn.GetComponent<RectTransform>() : null,
+            plusBtn != null ? plusBtn.GetComponent<RectTransform>() : null
+        };
+        return true;
+    }
+
+    private int GetRowIndexForObject(GameObject obj)
+    {
+        if (obj == null) return -1;
+
+        for (int i = 0; i < 4; i++)
+        {
+            GetRowControls(i, out TMP_Text levelText, out _, out Button plusBtn, out Button minusBtn);
+            if ((plusBtn != null && obj == plusBtn.gameObject) ||
+                (minusBtn != null && obj == minusBtn.gameObject) ||
+                (levelText != null && obj == levelText.gameObject))
+            {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private int GetStatValue(int rowIndex)
+    {
+        return rowIndex switch
+        {
+            0 => _vidaLevel,
+            1 => _staminaLevel,
+            2 => _fuerzaLevel,
+            3 => _agilidadLevel,
+            _ => _minStatLevel
+        };
+    }
+
+    private void GetRowControls(int rowIndex, out TMP_Text levelText, out TMP_Text previewText, out Button plusBtn, out Button minusBtn)
+    {
+        switch (rowIndex)
+        {
+            case 0:
+                levelText = _vidaLevelText;
+                previewText = _vidaPreviewText;
+                plusBtn = _vidaPlusButton;
+                minusBtn = _vidaMinusButton;
+                break;
+            case 1:
+                levelText = _staminaLevelText;
+                previewText = _staminaPreviewText;
+                plusBtn = _staminaPlusButton;
+                minusBtn = _staminaMinusButton;
+                break;
+            case 2:
+                levelText = _fuerzaLevelText;
+                previewText = _fuerzaPreviewText;
+                plusBtn = _fuerzaPlusButton;
+                minusBtn = _fuerzaMinusButton;
+                break;
+            default:
+                levelText = _agilidadLevelText;
+                previewText = _agilidadPreviewText;
+                plusBtn = _agilidadPlusButton;
+                minusBtn = _agilidadMinusButton;
+                break;
+        }
+    }
+
     private async void OnConfirmStatsClicked()
     {
         if (_hasConfirmedStats) return;
@@ -189,6 +416,7 @@ public class IntroOnboardingUI : MonoBehaviour
             HandleIntroDialogueFinished();
         }
     }
+
     private async void HandleIntroDialogueFinished()
     {
         if (_isLoadingNextScene) return;
@@ -199,19 +427,9 @@ public class IntroOnboardingUI : MonoBehaviour
             await Task.Delay(Mathf.RoundToInt(_delayBeforeSceneLoad * 1000f));
         }
 
-        if (this == null) return;
-
-        if (SaveManager.Instance != null)
+        if (!string.IsNullOrWhiteSpace(_stage1SceneName))
         {
-            string targetStage = !string.IsNullOrWhiteSpace(SaveManager.Instance.Stage1SceneName)
-                ? SaveManager.Instance.Stage1SceneName
-                : _stage1SceneName;
-
-            await SaveManager.Instance.TransitionToNextStageAsync(targetStage, newStateValue: 0);
-        }
-        else
-        {
-            await SceneManager.LoadSceneAsync(_stage1SceneName);
+            SceneManager.LoadScene(_stage1SceneName);
         }
     }
 }
