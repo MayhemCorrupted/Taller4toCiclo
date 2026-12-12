@@ -1,14 +1,31 @@
+using System;
 using System.Collections;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 public class RankingUI : MonoBehaviour, IPanel
 {
+    public enum RankingTab
+    {
+        Normal,
+        Testers
+    }
+
     [Header("Panel y Botones")]
     [SerializeField] private GameObject _rankingPanelContainer;
     [SerializeField] private Button _openRankingButton;
     [SerializeField] private Button _refreshButton;
     [SerializeField] private Button _closeRankingButton;
+
+    [Header("Pestañas de Clasificación")]
+    [SerializeField] private Button _normalTabButton;
+    [SerializeField] private Button _testersTabButton;
+    [SerializeField] private GameObject _normalTabRoot;
+    [SerializeField] private GameObject _testersTabRoot;
+    [SerializeField] private Color _activeTabColor = Color.white;
+    [SerializeField] private Color _inactiveTabColor = new(0.55f, 0.55f, 0.55f, 0.75f);
+    [SerializeField] private Color _activeTabTextColor = Color.white;
+    [SerializeField] private Color _inactiveTabTextColor = new(0.6117647f, 0.6117647f, 0.6117647f, 1f);
 
     [Header("Prefab y Contenedores de Lista")]
     [Tooltip("Prefab con componente TextMeshProUGUI que se instanciará por cada registro.")]
@@ -23,6 +40,7 @@ public class RankingUI : MonoBehaviour, IPanel
     [SerializeField] private string _emptyConventionalMessage = "Sin partidas registradas aún.";
     [SerializeField] private string _emptyTestersMessage = "Sin partidas de testers aún.";
     private bool _isLoading;
+    private RankingTab _currentTab = RankingTab.Normal;
     public GameState PanelState => GameState.Ranking;
     public bool IsOpen => _rankingPanelContainer != null && _rankingPanelContainer.activeSelf;
     public bool RestrictPlayerActions => true;
@@ -37,6 +55,10 @@ public class RankingUI : MonoBehaviour, IPanel
         if (_openRankingButton != null) _openRankingButton.onClick.AddListener(OpenRanking);
         if (_refreshButton != null) _refreshButton.onClick.AddListener(RefreshRanking);
         if (_closeRankingButton != null) _closeRankingButton.onClick.AddListener(CloseRanking);
+        if (_normalTabButton != null) _normalTabButton.onClick.AddListener(SelectNormalTab);
+        if (_testersTabButton != null) _testersTabButton.onClick.AddListener(SelectTestersTab);
+
+        SelectTab(_currentTab);
 
         if (_rankingPanelContainer != null)
             _rankingPanelContainer.SetActive(false);
@@ -52,6 +74,8 @@ public class RankingUI : MonoBehaviour, IPanel
         if (_openRankingButton != null) _openRankingButton.onClick.RemoveListener(OpenRanking);
         if (_refreshButton != null) _refreshButton.onClick.RemoveListener(RefreshRanking);
         if (_closeRankingButton != null) _closeRankingButton.onClick.RemoveListener(CloseRanking);
+        if (_normalTabButton != null) _normalTabButton.onClick.RemoveListener(SelectNormalTab);
+        if (_testersTabButton != null) _testersTabButton.onClick.RemoveListener(SelectTestersTab);
 
         if (UIManager.Instance != null)
             UIManager.Instance.UnregisterPanel(this);
@@ -64,6 +88,7 @@ public class RankingUI : MonoBehaviour, IPanel
         if (UIManager.Instance != null)
             UIManager.Instance.NotifyPanelOpened(this);
 
+        SelectTab(_currentTab);
         RefreshRanking();
     }
     public void ClosePanel()
@@ -80,6 +105,40 @@ public class RankingUI : MonoBehaviour, IPanel
             UIManager.Instance.OpenPanel(GameState.Ranking, ignoreCooldown: true);
         else
             OpenPanel();
+    }
+    public void SelectNormalTab() => SelectTab(RankingTab.Normal);
+    public void SelectTestersTab() => SelectTab(RankingTab.Testers);
+    public void SelectTab(RankingTab tab)
+    {
+        _currentTab = tab;
+
+        GameObject normalRoot = _normalTabRoot != null
+            ? _normalTabRoot
+            : (_conventionalContainer != null ? _conventionalContainer.gameObject : null);
+
+        GameObject testersRoot = _testersTabRoot != null
+            ? _testersTabRoot
+            : (_testersContainer != null ? _testersContainer.gameObject : null);
+
+        if (normalRoot != null)
+            normalRoot.SetActive(tab == RankingTab.Normal);
+
+        if (testersRoot != null)
+            testersRoot.SetActive(tab == RankingTab.Testers);
+
+        SetTabVisual(_normalTabButton, tab == RankingTab.Normal);
+        SetTabVisual(_testersTabButton, tab == RankingTab.Testers);
+    }
+    private void SetTabVisual(Button tabButton, bool isActive)
+    {
+        if (tabButton == null) return;
+
+        if (tabButton.targetGraphic != null)
+            tabButton.targetGraphic.color = isActive ? _activeTabColor : _inactiveTabColor;
+
+        TMP_Text label = tabButton.GetComponentInChildren<TMP_Text>(true);
+        if (label != null)
+            label.color = isActive ? _activeTabTextColor : _inactiveTabTextColor;
     }
     public void RefreshRanking()
     {
@@ -102,7 +161,7 @@ public class RankingUI : MonoBehaviour, IPanel
         ClearContainer(_testersContainer);
         SetStatus("Cargando clasificaciones...");
 
-        if (DatabaseManager.Instance == null)
+        if (DatabaseManager.Instance == null || DatabaseManager.Instance.World == null)
         {
             SetStatus("Sin conexión con el gestor de base de datos.");
             _isLoading = false;
@@ -113,7 +172,7 @@ public class RankingUI : MonoBehaviour, IPanel
         yield return StartCoroutine(DatabaseManager.Instance.World.GetRankings());
 
         RankingsResponse data = DatabaseManager.Instance.World.lastRankings;
-        if (data == null)
+        if (data == null || !DatabaseManager.Instance.IsServerReachable)
         {
             SetStatus("No se pudieron obtener los datos del servidor.");
             SpawnMessageRow(_conventionalContainer, _emptyConventionalMessage);
@@ -139,9 +198,14 @@ public class RankingUI : MonoBehaviour, IPanel
             return;
         }
 
-        for (int i = 0; i < entries.Length; i++)
+        RankingEntry[] sortedEntries = (RankingEntry[])entries.Clone();
+        Array.Sort(sortedEntries, CompareEntriesByScore);
+
+        for (int i = 0; i < sortedEntries.Length; i++)
         {
-            RankingEntry item = entries[i];
+            RankingEntry item = sortedEntries[i];
+            if (item == null) continue;
+
             string timeFormatted = MainMenuSaveUI.FormatPlayTime(item.play_time);
             string outcomeText = item.result == "win" ? "Ganó" : "Perdió";
 
@@ -149,6 +213,18 @@ public class RankingUI : MonoBehaviour, IPanel
             rowInstance.gameObject.SetActive(true);
             rowInstance.text = $"{i + 1}. {item.nickname} ({item.username}) | {outcomeText} | {item.score} pts | {timeFormatted}";
         }
+    }
+    private static int CompareEntriesByScore(RankingEntry a, RankingEntry b)
+    {
+        if (ReferenceEquals(a, b)) return 0;
+        if (a == null) return 1;
+        if (b == null) return -1;
+
+        int scoreComparison = b.score.CompareTo(a.score);
+        if (scoreComparison != 0)
+            return scoreComparison;
+
+        return a.play_time.CompareTo(b.play_time);
     }
     private void SpawnMessageRow(Transform container, string message)
     {
