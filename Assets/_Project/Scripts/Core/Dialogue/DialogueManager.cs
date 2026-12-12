@@ -109,6 +109,11 @@ public class DialogueManager : MonoBehaviour
             return true;
         }
 
+        if (Gamepad.current != null && Gamepad.current.buttonSouth.wasPressedThisFrame)
+        {
+            return true;
+        }
+
         if (Touchscreen.current != null && Touchscreen.current.primaryTouch.press.wasPressedThisFrame)
         {
             return true;

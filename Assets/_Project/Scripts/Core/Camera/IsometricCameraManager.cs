@@ -445,10 +445,13 @@ public class IsometricCameraManager : MonoBehaviour
     }
     private Vector3 CalculateGamepadStickOffset()
     {
-        if (!_enableGamepadStickOffset || Gamepad.current == null)
+        if (!_enableGamepadStickOffset)
             return Vector3.zero;
 
-        Vector2 rawStick = Gamepad.current.rightStick.ReadValue();
+        Vector2 rawStick = _playerInputs != null
+            ? _playerInputs.AimInput
+            : (Gamepad.current != null ? Gamepad.current.rightStick.ReadValue() : Vector2.zero);
+
         if (_invertGamepadY)
             rawStick.y = -rawStick.y;
 

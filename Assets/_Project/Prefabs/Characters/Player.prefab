@@ -212,6 +212,7 @@ GameObject:
   - component: {fileID: 5469064962269062307}
   - component: {fileID: 5278223983644119916}
   - component: {fileID: 990522451739772867}
+  - component: {fileID: 7845910263481920541}
   - component: {fileID: 3770358683985306026}
   - component: {fileID: 1679622914601974139}
   - component: {fileID: 5178397726573665260}
@@ -425,6 +426,36 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a11a7d01e37cdd94ba3c7165eae7f29d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerFSM
+--- !u!114 &7845910263481920541
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5401380329016130178}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 62899f850307741f2a39c98a8b639597, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.InputSystem::UnityEngine.InputSystem.PlayerInput
+  m_Actions: {fileID: -944628639613478452, guid: ae91d96a64d3ea842b229a8028b542e7, type: 3}
+  m_NotificationBehavior: 3
+  m_UIInputModule: {fileID: 0}
+  m_DeviceLostEvent:
+    m_PersistentCalls:
+      m_Calls: []
+  m_DeviceRegainedEvent:
+    m_PersistentCalls:
+      m_Calls: []
+  m_ControlsChangedEvent:
+    m_PersistentCalls:
+      m_Calls: []
+  m_ActionEvents: []
+  m_NeverAutoSwitchControlSchemes: 0
+  m_DefaultControlScheme: KeyboardMouse
+  m_DefaultActionMap: dd6d489d-6979-4628-bdf0-31ca42895d68
+  m_SplitScreenIndex: -1
+  m_Camera: {fileID: 0}
 --- !u!114 &3770358683985306026
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -436,7 +467,8 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 07b12f2d092a4504981749746b82c1bf, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::PlayerInput
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerInputs
+  _playerInputComponent: {fileID: 7845910263481920541}
   _simulateMobileInEditor: 0
 --- !u!114 &1679622914601974139
 MonoBehaviour:

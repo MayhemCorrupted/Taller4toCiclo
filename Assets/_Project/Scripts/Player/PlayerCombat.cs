@@ -66,10 +66,22 @@ public class PlayerCombat : MonoBehaviour
     [SerializeField] private float _areaSkillCooldownDuration = 5f;
     [SerializeField] private float _swapCooldownDuration = 0.5f;
 
+    [Header("Apuntado con Gamepad (Retícula Direccional Limitada)")]
+    [Tooltip("Radio máximo fijo en unidades de mundo alrededor del jugador para la retícula con mando.")]
+    [SerializeField] private float _gamepadAimMaxRadius = 2.8f;
+    [Tooltip("Radio de reposo alrededor del jugador cuando el stick derecho está centrado.")]
+    [SerializeField] private float _gamepadAimIdleRadius = 1.25f;
+    [Range(0.05f, 0.5f)]
+    [SerializeField] private float _gamepadAimDeadzone = 0.18f;
+    [SerializeField] private float _gamepadAimHeightOffset = 0.9f;
+    [SerializeField] private float _gamepadReticleLerpSpeed = 20f;
+
     private float _distanceSkillTimer = 0f;
     private float _areaSkillTimer = 0f;
     private float _swapCooldownTimer = 0f;
     private float _switchTargetTimer = 0f;
+    private Vector3 _currentGamepadAimDirection = Vector3.forward;
+    private Vector3 _currentGamepadAimOffset = Vector3.forward;
 
     private Transform _lockOnTarget;
     private GameObject _footIndicatorInstance;
@@ -101,6 +113,10 @@ public class PlayerCombat : MonoBehaviour
     }
     public Transform LockOnTarget => _lockOnTarget;
     public int CurrentSkillID { get; private set; } = 0;
+    public Vector3 GamepadReticleAnchorWorldPos => transform.position + (Vector3.up * _gamepadAimHeightOffset);
+    public Vector3 GamepadReticleWorldPos { get; private set; }
+    public bool IsGamepadAimStickActive { get; private set; }
+    public float GamepadAimMaxRadius => _gamepadAimMaxRadius;
     public event Action<bool> OnWeaponActiveChanged;
     public event Action<int> OnSkillSwapped;
     public event Action<Transform> OnLockOnTargetChanged;
@@ -194,8 +210,12 @@ public class PlayerCombat : MonoBehaviour
     }
     private void Update()
     {
+        if (_mainCamera == null)
+            _mainCamera = Camera.main;
+
         UpdateCooldowns();
         CheckLockTargetValid();
+        UpdateGamepadAimVector();
 
         if (_playerInputs.AreGameplayInputsEnabled && !IsBlockedByLayingOrStandUp() && !IsPlayerDead())
         {
@@ -869,9 +889,108 @@ public class PlayerCombat : MonoBehaviour
         {
             SnapForMobileTouch();
         }
+        else if (_playerInputs.IsGamepadMode)
+        {
+            SnapToGamepadAim();
+        }
         else
         {
             SnapToMouse();
+        }
+    }
+
+    private void UpdateGamepadAimVector()
+    {
+        if (_playerInputs == null)
+            return;
+
+        float maxRadius = Mathf.Max(0.5f, _gamepadAimMaxRadius);
+        float idleRadius = Mathf.Clamp(_gamepadAimIdleRadius, 0.25f, maxRadius);
+
+        Vector2 rawAim = _playerInputs.IsGamepadMode
+            ? Vector2.ClampMagnitude(_playerInputs.AimInput, 1f)
+            : Vector2.zero;
+
+        float aimMagnitude = rawAim.magnitude;
+        IsGamepadAimStickActive = _playerInputs.IsGamepadMode &&
+                                  _playerInputs.AreGameplayInputsEnabled &&
+                                  aimMagnitude >= _gamepadAimDeadzone;
+
+        Vector3 targetOffset;
+        if (IsGamepadAimStickActive)
+        {
+            Vector3 stickWorldDir = ConvertStickToWorldDirection(rawAim);
+            if (stickWorldDir.sqrMagnitude > 0.001f)
+                _currentGamepadAimDirection = stickWorldDir;
+
+            float t = Mathf.InverseLerp(_gamepadAimDeadzone, 1f, aimMagnitude);
+            float radius = Mathf.Lerp(idleRadius, maxRadius, t);
+            targetOffset = _currentGamepadAimDirection * radius;
+        }
+        else
+        {
+            Vector3 moveDir = ConvertStickToWorldDirection(_playerInputs.MoveInput);
+            if (moveDir.sqrMagnitude > 0.001f)
+            {
+                _currentGamepadAimDirection = moveDir;
+            }
+            else
+            {
+                Vector3 forwardXZ = transform.forward;
+                forwardXZ.y = 0f;
+                if (forwardXZ.sqrMagnitude > 0.001f)
+                    _currentGamepadAimDirection = forwardXZ.normalized;
+            }
+
+            targetOffset = _currentGamepadAimDirection * idleRadius;
+        }
+
+        float blend = 1f - Mathf.Exp(-Mathf.Max(1f, _gamepadReticleLerpSpeed) * Time.deltaTime);
+        _currentGamepadAimOffset = Vector3.Lerp(_currentGamepadAimOffset, targetOffset, blend);
+        _currentGamepadAimOffset = Vector3.ClampMagnitude(_currentGamepadAimOffset, maxRadius);
+
+        GamepadReticleWorldPos = GamepadReticleAnchorWorldPos + _currentGamepadAimOffset;
+    }
+
+    private Vector3 ConvertStickToWorldDirection(Vector2 stickInput)
+    {
+        if (stickInput.sqrMagnitude < 0.01f)
+            return Vector3.zero;
+
+        float targetAngle = Mathf.Atan2(stickInput.x, stickInput.y) * Mathf.Rad2Deg;
+        if (_mainCamera != null)
+            targetAngle += _mainCamera.transform.eulerAngles.y;
+
+        return (Quaternion.Euler(0f, targetAngle, 0f) * Vector3.forward).normalized;
+    }
+
+    private void SnapToGamepadAim()
+    {
+        if (IsGamepadAimStickActive && _currentGamepadAimDirection.sqrMagnitude > 0.01f)
+        {
+            transform.rotation = Quaternion.LookRotation(_currentGamepadAimDirection);
+            return;
+        }
+
+        Vector3 moveDir = ConvertStickToWorldDirection(_playerInputs.MoveInput);
+        Vector3 searchForward = moveDir.sqrMagnitude > 0.01f ? moveDir : transform.forward;
+        searchForward.y = 0f;
+
+        Transform assistedEnemy = FindBestMobileSoftAimTarget(searchForward.normalized);
+        if (assistedEnemy != null)
+        {
+            Vector3 toEnemy = assistedEnemy.position - transform.position;
+            toEnemy.y = 0f;
+            if (toEnemy.sqrMagnitude > 0.01f)
+            {
+                transform.rotation = Quaternion.LookRotation(toEnemy.normalized);
+                return;
+            }
+        }
+
+        if (moveDir.sqrMagnitude > 0.01f)
+        {
+            transform.rotation = Quaternion.LookRotation(moveDir);
         }
     }
     private void SnapForMobileTouch()
@@ -987,10 +1106,22 @@ public class PlayerCombat : MonoBehaviour
                     transform.rotation = Quaternion.LookRotation(stickDir);
                 }
             }
+            else if (_playerInputs.IsGamepadMode)
+            {
+                if (_currentGamepadAimDirection.sqrMagnitude > 0.01f)
+                {
+                    transform.rotation = Quaternion.LookRotation(_currentGamepadAimDirection);
+                }
+            }
             else
             {
                 SnapToMouse();
             }
+        }
+        else if (_playerInputs.IsGamepadMode && IsGamepadAimStickActive && _currentGamepadAimDirection.sqrMagnitude > 0.01f)
+        {
+            Quaternion targetRot = Quaternion.LookRotation(_currentGamepadAimDirection);
+            transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, 16f * Time.deltaTime);
         }
     }
 }

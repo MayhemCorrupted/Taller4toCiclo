@@ -36,6 +36,11 @@ public class SlotsUI : MonoBehaviour
     private bool _isDragging = false;
     private SelectedSlotType _dragSourceType;
     private int _dragSourceIndex;
+
+    public bool HasActiveSelection => _currentSelectionType != SelectedSlotType.None;
+    public bool IsDraggingSlot => _isDragging;
+
+    public void ClearActiveSelection() => ClearSelection();
     private void Awake()
     {
         _inventoryManager = FindAnyObjectByType<InventoryManager>();
@@ -76,6 +81,11 @@ public class SlotsUI : MonoBehaviour
     }
     private void OnDisable()
     {
+        if (_isDragging)
+            HandleEndDrag();
+
+        ClearSelection();
+
         if (_inventoryManager != null)
         {
             _inventoryManager.OnInventoryUpdated -= UpdateGeneralSlots;
@@ -165,37 +175,183 @@ public class SlotsUI : MonoBehaviour
     }
     private void ProcessAction(SelectedSlotType source, int sourceIdx, SelectedSlotType target, int targetIdx, bool isDrag)
     {
+        if (_inventoryManager == null) return;
         if (source == target && sourceIdx == targetIdx) return;
+
         ItemData sourceItem = GetItemData(source, sourceIdx);
         ItemData targetItem = GetItemData(target, targetIdx);
+        bool actionExecuted = false;
 
         if (source == SelectedSlotType.General && target == SelectedSlotType.General)
         {
-            _inventoryManager.SwapGeneralSlots(sourceIdx, targetIdx);
+            if (sourceItem != null || targetItem != null)
+            {
+                _inventoryManager.SwapGeneralSlots(sourceIdx, targetIdx);
+                actionExecuted = true;
+            }
         }
         else if (source == SelectedSlotType.General && target == SelectedSlotType.Consumable)
         {
-            if (sourceItem is ConsumableItem) _inventoryManager.EquipConsumableFromSlot(sourceIdx);
+            if (sourceItem is ConsumableItem)
+            {
+                _inventoryManager.EquipConsumableFromSlot(sourceIdx);
+                actionExecuted = true;
+            }
         }
         else if (source == SelectedSlotType.Consumable && target == SelectedSlotType.General)
         {
-            if (targetItem == null) _inventoryManager.UnequipConsumable(targetIdx);
-            else if (targetItem is ConsumableItem) _inventoryManager.EquipConsumableFromSlot(targetIdx);
+            if (targetItem == null && sourceItem != null)
+            {
+                _inventoryManager.UnequipConsumable(targetIdx);
+                actionExecuted = true;
+            }
+            else if (targetItem is ConsumableItem)
+            {
+                _inventoryManager.EquipConsumableFromSlot(targetIdx);
+                actionExecuted = true;
+            }
         }
         else if (source == SelectedSlotType.ArmorInventory && target == SelectedSlotType.ArmorInventory)
         {
-            _inventoryManager.SwapArmorInventorySlots(sourceIdx, targetIdx);
+            if (sourceItem != null || targetItem != null)
+            {
+                _inventoryManager.SwapArmorInventorySlots(sourceIdx, targetIdx);
+                actionExecuted = true;
+            }
         }
         else if (source == SelectedSlotType.ArmorInventory && target == SelectedSlotType.Armor)
         {
-            if (sourceItem is ArmorItem) _inventoryManager.EquipArmorFromSlot(sourceIdx);
+            if (sourceItem is ArmorItem)
+            {
+                _inventoryManager.EquipArmorFromSlot(sourceIdx);
+                actionExecuted = true;
+            }
         }
         else if (source == SelectedSlotType.Armor && target == SelectedSlotType.ArmorInventory)
         {
-            if (targetItem == null) _inventoryManager.UnequipArmor(targetIdx);
-            else if (targetItem is ArmorItem) _inventoryManager.EquipArmorFromSlot(targetIdx);
+            if (targetItem == null && sourceItem != null)
+            {
+                _inventoryManager.UnequipArmor(targetIdx);
+                actionExecuted = true;
+            }
+            else if (targetItem is ArmorItem)
+            {
+                _inventoryManager.EquipArmorFromSlot(targetIdx);
+                actionExecuted = true;
+            }
         }
-        OnSlotActionProcessed?.Invoke(source, target, isDrag);
+
+        if (actionExecuted)
+            OnSlotActionProcessed?.Invoke(source, target, isDrag);
+    }
+
+    public RectTransform GetRecommendedTutorialTargetRect(out bool isDestinationStep)
+    {
+        isDestinationStep = false;
+        if (_inventoryManager == null)
+            _inventoryManager = FindAnyObjectByType<InventoryManager>();
+        if (_inventoryManager == null)
+            return null;
+
+        bool hasPendingSource = _isDragging || _currentSelectionType != SelectedSlotType.None;
+        if (hasPendingSource)
+        {
+            isDestinationStep = true;
+            SelectedSlotType srcType = _isDragging ? _dragSourceType : _currentSelectionType;
+            int srcIdx = _isDragging ? _dragSourceIndex : _selectedGeneralIndex;
+            ItemData srcItem = GetItemData(srcType, srcIdx);
+
+            if (srcType == SelectedSlotType.ArmorInventory)
+            {
+                if (_armorButton != null)
+                    return _armorButton.GetComponent<RectTransform>();
+            }
+            else if (srcType == SelectedSlotType.General)
+            {
+                if (srcItem is ConsumableItem && _consumableButton != null)
+                    return _consumableButton.GetComponent<RectTransform>();
+
+                for (int i = 0; i < _generalSlotButtons.Length; i++)
+                {
+                    if (i != srcIdx && _generalSlotButtons[i] != null)
+                        return _generalSlotButtons[i].GetComponent<RectTransform>();
+                }
+            }
+            else if (srcType == SelectedSlotType.Armor)
+            {
+                for (int i = 0; i < _armorInvSlotButtons.Length; i++)
+                {
+                    if (_armorInvSlotButtons[i] != null && GetItemData(SelectedSlotType.ArmorInventory, i) == null)
+                        return _armorInvSlotButtons[i].GetComponent<RectTransform>();
+                }
+                if (_armorInvSlotButtons.Length > 0 && _armorInvSlotButtons[0] != null)
+                    return _armorInvSlotButtons[0].GetComponent<RectTransform>();
+            }
+            else if (srcType == SelectedSlotType.Consumable)
+            {
+                for (int i = 0; i < _generalSlotButtons.Length; i++)
+                {
+                    if (_generalSlotButtons[i] != null && GetItemData(SelectedSlotType.General, i) == null)
+                        return _generalSlotButtons[i].GetComponent<RectTransform>();
+                }
+                if (_generalSlotButtons.Length > 0 && _generalSlotButtons[0] != null)
+                    return _generalSlotButtons[0].GetComponent<RectTransform>();
+            }
+        }
+
+        for (int i = 0; i < _armorInvSlotButtons.Length; i++)
+        {
+            if (_armorInvSlotButtons[i] != null && GetItemData(SelectedSlotType.ArmorInventory, i) != null)
+                return _armorInvSlotButtons[i].GetComponent<RectTransform>();
+        }
+
+        for (int i = 0; i < _generalSlotButtons.Length; i++)
+        {
+            if (_generalSlotButtons[i] != null && GetItemData(SelectedSlotType.General, i) != null)
+                return _generalSlotButtons[i].GetComponent<RectTransform>();
+        }
+
+        if (_armorButton != null && GetItemData(SelectedSlotType.Armor, -1) != null)
+            return _armorButton.GetComponent<RectTransform>();
+
+        if (_consumableButton != null && GetItemData(SelectedSlotType.Consumable, -1) != null)
+            return _consumableButton.GetComponent<RectTransform>();
+
+        if (_generalSlotButtons.Length > 0 && _generalSlotButtons[0] != null)
+            return _generalSlotButtons[0].GetComponent<RectTransform>();
+
+        return null;
+    }
+
+    public bool HasAnyInventoryItem()
+    {
+        if (_inventoryManager == null)
+            _inventoryManager = FindAnyObjectByType<InventoryManager>();
+        if (_inventoryManager == null)
+            return false;
+
+        if (_inventoryManager.EquippedArmor != null || _inventoryManager.EquippedConsumable != null)
+            return true;
+
+        var armorSlots = _inventoryManager.ArmorInventorySlots;
+        if (armorSlots != null)
+        {
+            for (int i = 0; i < armorSlots.Length; i++)
+            {
+                if (armorSlots[i].Item != null) return true;
+            }
+        }
+
+        var generalSlots = _inventoryManager.GeneralSlots;
+        if (generalSlots != null)
+        {
+            for (int i = 0; i < generalSlots.Length; i++)
+            {
+                if (generalSlots[i].Item != null) return true;
+            }
+        }
+
+        return false;
     }
     private ItemData GetItemData(SelectedSlotType type, int index)
     {
