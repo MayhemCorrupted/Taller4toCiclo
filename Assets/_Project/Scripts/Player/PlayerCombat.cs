@@ -119,7 +119,23 @@ public class PlayerCombat : MonoBehaviour
     }
     private void Start()
     {
+        if (IsCheckpointAlreadyActivated())
+        {
+            _isWeaponActive = true;
+        }
+
         ApplyWeaponActiveState(_isWeaponActive);
+    }
+    private static bool IsCheckpointAlreadyActivated()
+    {
+        if (GameManager.Instance != null && GameManager.Instance.IsCheckpointActivated)
+            return true;
+
+        return SaveManager.Instance != null &&
+               SaveManager.Instance.HasActiveSession &&
+               SaveManager.Instance.CurrentRun != null &&
+               SaveManager.Instance.CurrentRun.player != null &&
+               SaveManager.Instance.CurrentRun.player.isCheckpointActivated;
     }
     private void OnEnable()
     {

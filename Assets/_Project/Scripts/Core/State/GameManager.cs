@@ -69,6 +69,7 @@ public class GameManager : MonoBehaviour
     [SerializeField] private Transform _statueCheckpointTransform;
 
     private PlayerHealth _playerHealth;
+    private PlayerCombat _playerCombat;
     private Vector3 _initialSpawnPosition;
     private Quaternion _initialSpawnRotation;
     private bool _hasCapturedInitialSpawn;
@@ -148,6 +149,11 @@ public class GameManager : MonoBehaviour
         _currentLives = pData.remainingLives;
         _baseVesania = Mathf.Clamp(pData.baseVesania, 0, MaxBaseVesania);
 
+        if (_isCheckpointActivated)
+        {
+            ActivateWeaponFromCheckpoint();
+        }
+
         if (SaveManager.Instance.IsLoadingFromDisk && _isCheckpointActivated && _statueCheckpointTransform != null)
         {
             TeleportPlayerTo(_statueCheckpointTransform.position, _statueCheckpointTransform.rotation);
@@ -171,6 +177,13 @@ public class GameManager : MonoBehaviour
             _playerHealth = _player.GetComponent<PlayerHealth>();
             if (_playerHealth == null)
                 _playerHealth = _player.GetComponentInChildren<PlayerHealth>();
+        }
+
+        if (_playerCombat == null)
+        {
+            _playerCombat = _player.GetComponent<PlayerCombat>();
+            if (_playerCombat == null)
+                _playerCombat = _player.GetComponentInChildren<PlayerCombat>(true);
         }
     }
     private void CaptureInitialSpawnPoint()
@@ -206,6 +219,8 @@ public class GameManager : MonoBehaviour
         _currentLives = _startingLives;
         _baseVesania = 0;
 
+        ActivateWeaponFromCheckpoint();
+
         EvaluateVesaniaState(forceNotify: true);
 
         OnCheckpointActivated?.Invoke();
@@ -215,6 +230,16 @@ public class GameManager : MonoBehaviour
         {
             SaveManager.Instance.NotifyCheckpointActivated();
             _ = SaveManager.Instance.AutoSaveRunAsync();
+        }
+    }
+    private void ActivateWeaponFromCheckpoint()
+    {
+        if (_playerCombat == null)
+            ResolvePlayerReferences();
+
+        if (_playerCombat != null && !_playerCombat.IsWeaponActive)
+        {
+            _playerCombat.IsWeaponActive = true;
         }
     }
     public void ActivateCheckpoint(Transform newCheckpointTransform)

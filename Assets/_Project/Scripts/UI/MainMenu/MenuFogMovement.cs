@@ -5,13 +5,13 @@ using UnityEngine.SceneManagement;
 public class MenuFogMovement : MonoBehaviour
 {
     public float speed = 0.01f;
-    private RawImage fog;
+    private Image fog;
     
 
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
     {
-        fog = GetComponent<RawImage>();
+        fog = GetComponent<Image>();
     }
 
     // Update is called once per frame
