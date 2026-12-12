@@ -85,6 +85,7 @@ public class BreakableObject : MonoBehaviour
     private bool _isBroken;
     private PlayerFSM _overlappingPlayer;
     private readonly List<Collider> _intactColliders = new();
+    private readonly List<Collider> _spawnedPieceColliders = new();
     private readonly List<int> _activeTweenIds = new();
     private readonly List<Material> _instancedMaterials = new();
     private readonly List<ParticleSystem> _activeVfxInstances = new();
@@ -448,6 +449,13 @@ public class BreakableObject : MonoBehaviour
             effectiveDelayBeforeFade = Mathf.Max(0f, manualVfxDuration - _fadeDuration);
         }
 
+        RefreshPlayerCacheIfNeeded();
+        _spawnedPieceColliders.Clear();
+
+        CollisionDetectionMode effectiveCollisionMode = _pieceCollisionMode == CollisionDetectionMode.Discrete
+            ? CollisionDetectionMode.ContinuousDynamic
+            : _pieceCollisionMode;
+
         Vector3 explosionOrigin = transform.position;
         int remainingPieces = 0;
 
@@ -466,13 +474,6 @@ public class BreakableObject : MonoBehaviour
 
             ParticleSystem pieceVfx = SpawnBreakVfxAt(pieceCenter + _vfxSpawnOffset, pieceObj.transform);
 
-            Collider pieceCollider = SetupPieceCollider(pieceObj);
-            if (pieceCollider != null)
-            {
-                pieceCollider.enabled = true;
-                pieceCollider.excludeLayers = _piecesExcludeLayers;
-            }
-
             if (!pieceObj.TryGetComponent(out Rigidbody rb))
                 rb = pieceObj.AddComponent<Rigidbody>();
 
@@ -480,8 +481,17 @@ public class BreakableObject : MonoBehaviour
             rb.isKinematic = false;
             rb.useGravity = true;
             rb.interpolation = RigidbodyInterpolation.Interpolate;
-            rb.collisionDetectionMode = _pieceCollisionMode;
-            rb.excludeLayers = _piecesExcludeLayers;
+            rb.collisionDetectionMode = effectiveCollisionMode;
+            rb.excludeLayers |= _piecesExcludeLayers;
+
+            Collider pieceCollider = SetupPieceCollider(pieceObj, pieceRenderer);
+            if (pieceCollider != null)
+            {
+                pieceCollider.enabled = true;
+                pieceCollider.excludeLayers |= _piecesExcludeLayers;
+                ApplyExcludedCharacterControllerIgnores(pieceCollider);
+                _spawnedPieceColliders.Add(pieceCollider);
+            }
 
             rb.AddExplosionForce(_explosionForce, explosionOrigin, _explosionRadius, _upwardModifier, ForceMode.Impulse);
             rb.AddTorque(UnityEngine.Random.insideUnitSphere * (_explosionForce * 0.5f), ForceMode.Impulse);
@@ -537,6 +547,9 @@ public class BreakableObject : MonoBehaviour
 
             _activeTweenIds.Add(tweenId);
         }
+
+        IgnoreSiblingPieceCollisions();
+        _spawnedPieceColliders.Clear();
 
         if (remainingPieces == 0)
         {
@@ -649,7 +662,38 @@ public class BreakableObject : MonoBehaviour
             }
         }
     }
-    private Collider SetupPieceCollider(GameObject pieceObj)
+    private void ApplyExcludedCharacterControllerIgnores(Collider pieceCollider)
+    {
+        if (pieceCollider == null || _piecesExcludeLayers.value == 0) return;
+
+        int excludedMask = _piecesExcludeLayers.value;
+        for (int i = 0; i < _cachedPlayers.Count; i++)
+        {
+            CharacterController cc = _cachedPlayers[i].controller;
+            if (cc != null && ((1 << cc.gameObject.layer) & excludedMask) != 0)
+            {
+                Physics.IgnoreCollision(pieceCollider, cc, true);
+            }
+        }
+    }
+    private void IgnoreSiblingPieceCollisions()
+    {
+        for (int i = 0; i < _spawnedPieceColliders.Count; i++)
+        {
+            Collider colA = _spawnedPieceColliders[i];
+            if (colA == null) continue;
+
+            for (int j = i + 1; j < _spawnedPieceColliders.Count; j++)
+            {
+                Collider colB = _spawnedPieceColliders[j];
+                if (colB != null)
+                {
+                    Physics.IgnoreCollision(colA, colB, true);
+                }
+            }
+        }
+    }
+    private Collider SetupPieceCollider(GameObject pieceObj, Renderer pieceRenderer)
     {
         MeshFilter meshFilter = pieceObj.GetComponent<MeshFilter>();
         Mesh sharedMesh = meshFilter != null ? meshFilter.sharedMesh : null;
@@ -668,7 +712,7 @@ public class BreakableObject : MonoBehaviour
                     return existingMeshCol;
 
                 Destroy(existingMeshCol);
-                return CreateFittedBoxCollider(pieceObj, sharedMesh);
+                return CreateFittedBoxCollider(pieceObj, sharedMesh, pieceRenderer);
             }
 
             return existingCol;
@@ -689,22 +733,37 @@ public class BreakableObject : MonoBehaviour
 
                 Destroy(meshCol);
             }
-            return CreateFittedBoxCollider(pieceObj, sharedMesh);
+            return CreateFittedBoxCollider(pieceObj, sharedMesh, pieceRenderer);
         }
-        return pieceObj.AddComponent<BoxCollider>();
+        return CreateFittedBoxCollider(pieceObj, null, pieceRenderer);
     }
-    private static BoxCollider CreateFittedBoxCollider(GameObject pieceObj, Mesh mesh)
+    private static BoxCollider CreateFittedBoxCollider(GameObject pieceObj, Mesh mesh, Renderer pieceRenderer)
     {
         BoxCollider boxCol = pieceObj.AddComponent<BoxCollider>();
+        Vector3 lossyScale = pieceObj.transform.lossyScale;
+        float scaleX = Mathf.Max(0.001f, Mathf.Abs(lossyScale.x));
+        float scaleY = Mathf.Max(0.001f, Mathf.Abs(lossyScale.y));
+        float scaleZ = Mathf.Max(0.001f, Mathf.Abs(lossyScale.z));
+        const float minWorldThickness = 0.06f;
 
         if (mesh != null)
         {
             Bounds localBounds = mesh.bounds;
             boxCol.center = localBounds.center;
             boxCol.size = new Vector3(
-                Mathf.Max(0.06f, localBounds.size.x),
-                Mathf.Max(0.06f, localBounds.size.y),
-                Mathf.Max(0.06f, localBounds.size.z)
+                Mathf.Max(minWorldThickness / scaleX, localBounds.size.x),
+                Mathf.Max(minWorldThickness / scaleY, localBounds.size.y),
+                Mathf.Max(minWorldThickness / scaleZ, localBounds.size.z)
+            );
+        }
+        else if (pieceRenderer != null && pieceRenderer.bounds.extents != Vector3.zero)
+        {
+            Bounds worldBounds = pieceRenderer.bounds;
+            boxCol.center = pieceObj.transform.InverseTransformPoint(worldBounds.center);
+            boxCol.size = new Vector3(
+                Mathf.Max(minWorldThickness / scaleX, worldBounds.size.x / scaleX),
+                Mathf.Max(minWorldThickness / scaleY, worldBounds.size.y / scaleY),
+                Mathf.Max(minWorldThickness / scaleZ, worldBounds.size.z / scaleZ)
             );
         }
 
