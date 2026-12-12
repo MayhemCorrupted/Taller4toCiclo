@@ -52669,11 +52669,62 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TutorialManager
   _tutorialPanel: {fileID: 166520121}
   _canvasGroup: {fileID: 166520123}
-  _pendingTextColor: {r: 1, g: 1, b: 1, a: 1}
-  _completedTextColor: {r: 0.65, g: 0.65, b: 0.65, a: 0.85}
   _fadeDuration: 0.25
   _hideDelayAfterComplete: 1.1
   _armorReminderDuration: 4.5
+  _headerFontAsset: {fileID: 11400000, guid: 98d7b32e2044b7944a95d04284c62517, type: 2}
+  _bodyFontAsset: {fileID: 11400000, guid: 1b5a6fa980512034fa1630fc93827e65, type: 2}
+  _movementHeaderTitle: MOVIMIENTO
+  _combatHeaderTitle: COMBATE
+  _inventoryHeaderTitle: INVENTARIO
+  _headerFontSize: 19
+  _headerCharacterSpacing: 12
+  _calloutFontSize: 14.5
+  _panelBaseTintColor: {r: 0.05, g: 0.04, b: 0.04, a: 0.88}
+  _panelFrameTintColor: {r: 0.86, g: 0.75, b: 0.54, a: 0.92}
+  _headerTitleColor: {r: 0.95, g: 0.84, b: 0.6, a: 1}
+  _pendingTextColor: {r: 0.92, g: 0.88, b: 0.8, a: 1}
+  _activeKeyHighlightColor: {r: 0.97, g: 0.8, b: 0.45, a: 1}
+  _completedTextColor: {r: 0.54, g: 0.51, b: 0.46, a: 0.72}
+  _panelMaxOpacity: 1
+  _enableVisualPlaceholders: 1
+  _calloutBaseTintColor: {r: 0.06, g: 0.05, b: 0.04, a: 0.94}
+  _sourceHighlightColor: {r: 0.9, g: 0.75, b: 0.44, a: 0.96}
+  _targetHighlightColor: {r: 1, g: 0.9, b: 0.66, a: 1}
+  _completedSignalColor: {r: 0.54, g: 0.51, b: 0.46, a: 0.65}
+  _slotEmberGlowColor: {r: 0.84, g: 0.58, b: 0.22, a: 0.28}
+  _calloutTextColor: {r: 0.96, g: 0.91, b: 0.8, a: 1}
+  _indicatorIconTintColor: {r: 0.98, g: 0.86, b: 0.58, a: 1}
+  _signalingOpacity: 0.96
+  _panelBackgroundSprite: {fileID: 0}
+  _panelFrameSprite: {fileID: 21300000, guid: 49c51bdd07da9654998884d2bb4b52b9, type: 3}
+  _headerDividerSprite: {fileID: -1826199105, guid: a04649a5e9787a249b178f71627c66cd, type: 3}
+  _slotHighlightFrameSprite: {fileID: 1867012132, guid: b777b8424a54b364cba0496e7a9dcc55, type: 3}
+  _slotEmberGlowSprite: {fileID: 0}
+  _sideFinialSprite: {fileID: 0}
+  _calloutBackgroundSprite: {fileID: 0}
+  _calloutFrameSprite: {fileID: -1134608331, guid: 1fae8b94d9d1cab4fa47a5af5d6b231c, type: 3}
+  _arrowIndicatorSprite: {fileID: 225431192, guid: a04649a5e9787a249b178f71627c66cd, type: 3}
+  _arrowSpriteBaseOrientation: 2
+  _actionIconSprite: {fileID: 0}
+  _movementBackgroundImage: {fileID: 1710744370}
+  _movementFrameImage: {fileID: 0}
+  _movementDividerImage: {fileID: 0}
+  _combatBackgroundImage: {fileID: 1947239496}
+  _combatFrameImage: {fileID: 0}
+  _combatDividerImage: {fileID: 0}
+  _inventoryBackgroundImage: {fileID: 1130916324}
+  _inventoryFrameImage: {fileID: 0}
+  _inventoryDividerImage: {fileID: 0}
+  _slotEmberGlowImage: {fileID: 0}
+  _slotHighlightFrameImage: {fileID: 0}
+  _leftFinialImage: {fileID: 0}
+  _rightFinialImage: {fileID: 0}
+  _calloutBackgroundImage: {fileID: 0}
+  _calloutFrameImage: {fileID: 0}
+  _directionalArrowImage: {fileID: 0}
+  _actionIconImage: {fileID: 0}
+  _calloutLabelTMP: {fileID: 0}
   _movementContainer: {fileID: 1710744366}
   _movementLinesTMP:
   - {fileID: 2101088050}
