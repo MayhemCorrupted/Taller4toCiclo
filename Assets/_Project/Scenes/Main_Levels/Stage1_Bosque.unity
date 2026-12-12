@@ -3905,6 +3905,57 @@ MonoBehaviour:
     m_RotationOrder: 4
   _protectStrongerShake: 1
   _useUnscaledTime: 1
+--- !u!1 &900000101
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 900000102}
+  - component: {fileID: 900000103}
+  m_Layer: 0
+  m_Name: CorpseSpawner
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &900000102
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 900000101}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 7824747}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &900000103
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 900000101}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 05d3862835221c04189f00be18a8bb09, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CorpseSpawner
+  _corpsePrefab: {fileID: 1000000000000000001, guid: b5e9d3a28f4c48b1a7d2e3f4a5000002, type: 3}
+  _yOffset: 0
+  _groundLayerMask:
+    serializedVersion: 2
+    m_Bits: 1025
+  _raycastStartHeight: 2
+  _raycastDistance: 10
 --- !u!1 &908257634
 GameObject:
   m_ObjectHideFlags: 0
@@ -11694,6 +11745,34 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 1939642557}
     m_Modifications:
+    - target: {fileID: 1394160610059767332, guid: 3f47e6bd0395c9c4383bed3a5d6cd8ef, type: 3}
+      propertyPath: m_Sprite
+      value: 
+      objectReference: {fileID: 272590575, guid: a04649a5e9787a249b178f71627c66cd, type: 3}
+    - target: {fileID: 1733331488795727869, guid: 3f47e6bd0395c9c4383bed3a5d6cd8ef, type: 3}
+      propertyPath: m_SizeDelta.x
+      value: 129
+      objectReference: {fileID: 0}
+    - target: {fileID: 1733331488795727869, guid: 3f47e6bd0395c9c4383bed3a5d6cd8ef, type: 3}
+      propertyPath: m_SizeDelta.y
+      value: 134.6
+      objectReference: {fileID: 0}
+    - target: {fileID: 1733331488795727869, guid: 3f47e6bd0395c9c4383bed3a5d6cd8ef, type: 3}
+      propertyPath: m_AnchoredPosition.x
+      value: 699.9
+      objectReference: {fileID: 0}
+    - target: {fileID: 1733331488795727869, guid: 3f47e6bd0395c9c4383bed3a5d6cd8ef, type: 3}
+      propertyPath: m_AnchoredPosition.y
+      value: -302.1
+      objectReference: {fileID: 0}
+    - target: {fileID: 3921562566616978088, guid: 3f47e6bd0395c9c4383bed3a5d6cd8ef, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4351021418152854115, guid: 3f47e6bd0395c9c4383bed3a5d6cd8ef, type: 3}
+      propertyPath: m_Sprite
+      value: 
+      objectReference: {fileID: 21300000, guid: eff1a78f9ce85dc4ba16d5a438c3994d, type: 3}
     - target: {fileID: 5917730903113719771, guid: 3f47e6bd0395c9c4383bed3a5d6cd8ef, type: 3}
       propertyPath: _skillIconImage
       value: 
@@ -11790,10 +11869,18 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 8065737913094912792, guid: 3f47e6bd0395c9c4383bed3a5d6cd8ef, type: 3}
+      propertyPath: m_Sprite
+      value: 
+      objectReference: {fileID: 1430977459, guid: 440bfc25fe2e9e94b93a011698a6e0ad, type: 3}
     - target: {fileID: 8752926158308749850, guid: 3f47e6bd0395c9c4383bed3a5d6cd8ef, type: 3}
       propertyPath: m_Name
       value: Mobile UI
       objectReference: {fileID: 0}
+    - target: {fileID: 8913749373684986649, guid: 3f47e6bd0395c9c4383bed3a5d6cd8ef, type: 3}
+      propertyPath: m_Sprite
+      value: 
+      objectReference: {fileID: 225431192, guid: a04649a5e9787a249b178f71627c66cd, type: 3}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -12152,57 +12239,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 085fb390267b17949835f0ccee2f9d5c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Health
---- !u!1 &900000101
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 900000102}
-  - component: {fileID: 900000103}
-  m_Layer: 0
-  m_Name: CorpseSpawner
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &900000102
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 900000101}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 7824747}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &900000103
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 900000101}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 05d3862835221c04189f00be18a8bb09, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::CorpseSpawner
-  _corpsePrefab: {fileID: 1000000000000000001, guid: b5e9d3a28f4c48b1a7d2e3f4a5000002, type: 3}
-  _yOffset: 0
-  _groundLayerMask:
-    serializedVersion: 2
-    m_Bits: 1025
-  _raycastStartHeight: 2
-  _raycastDistance: 10
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

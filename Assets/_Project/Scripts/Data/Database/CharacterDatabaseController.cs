@@ -61,6 +61,7 @@ public class CharacterDatabaseController : MonoBehaviour
             form.AddField("nickname", nickname);
             form.AddField("zone_name", data.player.currentScene);
             form.AddField("save_json", JsonUtility.ToJson(data, false));
+            form.AddField("is_tester", DatabaseManager.Instance.IsTesterSession() ? 1 : 0);
             return form;
         },
         (success, responseText) =>
@@ -135,6 +136,7 @@ public class CharacterDatabaseController : MonoBehaviour
         int currentScore = SaveManager.Instance != null ? SaveManager.Instance.CalculateCurrentScore() : 0;
 
         WWWForm form = new();
+        form.AddField("user_id", DatabaseManager.Instance.currentUserId);
         form.AddField("character_id", p.characterId);
         form.AddField("score", currentScore);
         form.AddField("play_time", Mathf.RoundToInt(p.playTimeSeconds));
@@ -149,9 +151,10 @@ public class CharacterDatabaseController : MonoBehaviour
         form.AddField("stat_fuerza", p.statFuerza);
         form.AddField("stat_agilidad", p.statAgilidad);
         form.AddField("save_json", JsonUtility.ToJson(data, false));
+        form.AddField("is_tester", DatabaseManager.Instance.IsTesterSession() ? 1 : 0);
         return form;
     }
-    public void SendLose(int characterId, int score, float playTimeSeconds, string sceneName, Vector3 deathPos)
+    public void SendLose(int characterId, int score, float playTimeSeconds, string sceneName, Vector3 deathPos, GameSaveContainer runSnapshot = null)
     {
         if (!DatabaseManager.Instance.IsOnline() || characterId <= 0) return;
 
@@ -171,10 +174,11 @@ public class CharacterDatabaseController : MonoBehaviour
             isTester = testerFlag
         };
 
+        PopulatePendingTelemetry(pending, runSnapshot, isVictory: false);
         BinarySaveService.EnqueuePendingRun(pending);
         StartCoroutine(FlushPendingRuns());
     }
-    public void SendWin(int characterId, int score, float playTimeSeconds)
+    public void SendWin(int characterId, int score, float playTimeSeconds, string sceneName = "Stage2_Catedral", GameSaveContainer runSnapshot = null)
     {
         if (!DatabaseManager.Instance.IsOnline() || characterId <= 0) return;
 
@@ -187,11 +191,28 @@ public class CharacterDatabaseController : MonoBehaviour
             result = "win",
             score = score,
             playTime = Mathf.RoundToInt(playTimeSeconds),
+            zoneName = sceneName,
             isTester = testerFlag
         };
 
+        PopulatePendingTelemetry(pending, runSnapshot, isVictory: true);
         BinarySaveService.EnqueuePendingRun(pending);
         StartCoroutine(FlushPendingRuns());
+    }
+    private static void PopulatePendingTelemetry(PendingRunResult pending, GameSaveContainer snapshot, bool isVictory)
+    {
+        if (pending == null || snapshot == null || snapshot.player == null) return;
+
+        StageSaveData activeStage = snapshot.world != null
+            ? snapshot.world.GetStageData(pending.zoneName, "Stage1_Bosque", "Stage2_Catedral")
+            : null;
+
+        pending.hasTelemetry = true;
+        pending.currentState = activeStage != null ? activeStage.currentState : 0;
+        pending.isCheckpointActivated = snapshot.player.isCheckpointActivated ? 1 : 0;
+        pending.remainingLives = isVictory ? Mathf.Max(0, snapshot.player.remainingLives) : 0;
+        pending.baseVesania = snapshot.player.baseVesania;
+        pending.totalDeaths = snapshot.player.totalDeaths;
     }
     public IEnumerator FlushPendingRuns()
     {
@@ -216,15 +237,27 @@ public class CharacterDatabaseController : MonoBehaviour
             yield return StartCoroutine(SendPostWithRetry(url, () =>
             {
                 WWWForm form = new();
+                form.AddField("user_id", item.userId);
                 form.AddField("character_id", item.characterId);
                 form.AddField("result", item.result);
                 form.AddField("score", item.score);
                 form.AddField("play_time", item.playTime);
                 form.AddField("is_tester", item.isTester);
 
+                string fallbackZone = item.result == "win" ? "Stage2_Catedral" : "Stage1_Bosque";
+                form.AddField("zone_name", string.IsNullOrWhiteSpace(item.zoneName) ? fallbackZone : item.zoneName);
+
+                if (item.hasTelemetry)
+                {
+                    form.AddField("current_state", item.currentState);
+                    form.AddField("is_checkpoint_activated", item.isCheckpointActivated);
+                    form.AddField("remaining_lives", item.remainingLives);
+                    form.AddField("base_vesania", item.baseVesania);
+                    form.AddField("total_deaths", item.totalDeaths);
+                }
+
                 if (item.result == "lose")
                 {
-                    form.AddField("zone_name", item.zoneName ?? "Stage1_Bosque");
                     form.AddField("pos_x", item.posX.ToString(CultureInfo.InvariantCulture));
                     form.AddField("pos_y", item.posY.ToString(CultureInfo.InvariantCulture));
                     form.AddField("pos_z", item.posZ.ToString(CultureInfo.InvariantCulture));

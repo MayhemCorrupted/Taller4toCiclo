@@ -536,6 +536,7 @@ public class SaveManager : MonoBehaviour
         if (_currentRun != null && isOnline && _currentRun.player.characterId > 0)
         {
             CollectCurrentGameData();
+            string activeScene = SceneManager.GetActiveScene().name;
             int finalScore = CalculateFinalScore(isVictory);
 
             if (isVictory)
@@ -543,11 +544,16 @@ public class SaveManager : MonoBehaviour
                 DatabaseManager.Instance.Characters.SendWin(
                     _currentRun.player.characterId,
                     finalScore,
-                    _currentRun.player.playTimeSeconds
+                    _currentRun.player.playTimeSeconds,
+                    activeScene,
+                    _currentRun
                 );
             }
             else
             {
+                _currentRun.player.remainingLives = 0;
+                _currentRun.player.totalDeaths++;
+
                 Vector3 deathPos = GameManager.Instance != null && GameManager.Instance.Player != null
                     ? GameManager.Instance.Player.transform.position
                     : Vector3.zero;
@@ -556,8 +562,9 @@ public class SaveManager : MonoBehaviour
                     _currentRun.player.characterId,
                     finalScore,
                     _currentRun.player.playTimeSeconds,
-                    SceneManager.GetActiveScene().name,
-                    deathPos
+                    activeScene,
+                    deathPos,
+                    _currentRun
                 );
             }
         }
@@ -635,7 +642,8 @@ public class SaveManager : MonoBehaviour
             _hasActiveSession = true;
             _isLoadingFromDisk = true;
 
-            DatabaseManager.Instance.Characters.SaveChar(_currentRun);
+            if (DatabaseManager.Instance != null && DatabaseManager.Instance.Characters != null)
+                DatabaseManager.Instance.Characters.SaveChar(_currentRun);
 
             string cachedScene = string.IsNullOrWhiteSpace(_currentRun.player.currentScene)
                 ? _stage1SceneName
@@ -649,7 +657,15 @@ public class SaveManager : MonoBehaviour
 
         if (!string.IsNullOrWhiteSpace(saveJsonFromDb))
         {
-            cloudRun = JsonUtility.FromJson<GameSaveContainer>(saveJsonFromDb);
+            try
+            {
+                cloudRun = JsonUtility.FromJson<GameSaveContainer>(saveJsonFromDb);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[SaveManager] JSON en la nube corrupto en slot {slotIndex}: {ex.Message}");
+                cloudRun = null;
+            }
         }
 
         if (cloudRun == null)

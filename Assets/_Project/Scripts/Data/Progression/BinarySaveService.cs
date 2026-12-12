@@ -17,6 +17,12 @@ using UnityEngine;
     public float posY;
     public float posZ;
     public int isTester;
+    public bool hasTelemetry;
+    public int currentState;
+    public int isCheckpointActivated;
+    public int remainingLives;
+    public int baseVesania;
+    public int totalDeaths;
 }
 [Serializable] public class PendingRunsContainer
 {
