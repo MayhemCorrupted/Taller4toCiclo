@@ -135,7 +135,15 @@ public class DialogueUI : MonoBehaviour
 
             if (preset.canvasGroup == null)
                 preset.canvasGroup = preset.panel.AddComponent<CanvasGroup>();
+
+            DisableNonInteractiveRaycast(preset.panel);
         }
+
+        DisableNonInteractiveRaycast(preset.optionsPanel);
+        if (preset.nameText != null) preset.nameText.raycastTarget = false;
+        if (preset.bodyText != null) preset.bodyText.raycastTarget = false;
+        if (preset.promptText != null) preset.promptText.raycastTarget = false;
+        if (preset.portrait != null) preset.portrait.raycastTarget = false;
 
         if (preset.canvasGroup != null)
             preset.canvasGroup.alpha = 0f;
@@ -147,6 +155,15 @@ public class DialogueUI : MonoBehaviour
 
         if (preset.promptText != null)
             preset.promptText.gameObject.SetActive(false);
+    }
+    private static void DisableNonInteractiveRaycast(GameObject target)
+    {
+        if (target == null || target.TryGetComponent<Button>(out _)) return;
+
+        if (target.TryGetComponent(out Graphic graphic))
+        {
+            graphic.raycastTarget = false;
+        }
     }
     private void OnDisable()
     {

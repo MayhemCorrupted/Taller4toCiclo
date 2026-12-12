@@ -50,6 +50,10 @@ public class MobileHUDController : MonoBehaviour
     private PlayerCombat _playerCombat;
     private PlayerInteraction _playerInteraction;
     private InventoryManager _inventoryManager;
+    public bool IsDialogueTapAdvanceActive =>
+        _dialogueTapAdvanceButton != null &&
+        _dialogueTapAdvanceButton.gameObject.activeInHierarchy &&
+        _dialogueTapAdvanceButton.interactable;
     private void Awake()
     {
         ResolveReferences();
@@ -128,7 +132,7 @@ public class MobileHUDController : MonoBehaviour
             _attackButton.OnHoldTriggered += OnAttackHold;
         }
 
-        if (_heavyAttackButton != null)
+        if (_heavyAttackButton != null && _heavyAttackButton != _attackButton)
             _heavyAttackButton.OnTapTriggered += OnAttackHold;
 
         if (_blockButton != null)
@@ -150,7 +154,10 @@ public class MobileHUDController : MonoBehaviour
             _interactButton.OnTapTriggered += OnInteractTap;
 
         if (_lockOnButton != null)
+        {
             _lockOnButton.OnTapTriggered += OnLockOnTap;
+            _lockOnButton.OnHoldTriggered += OnLockOnHold;
+        }
 
         if (_switchTargetButton != null)
             _switchTargetButton.OnTapTriggered += OnSwitchTargetTap;
@@ -175,7 +182,7 @@ public class MobileHUDController : MonoBehaviour
             _attackButton.OnHoldTriggered -= OnAttackHold;
         }
 
-        if (_heavyAttackButton != null)
+        if (_heavyAttackButton != null && _heavyAttackButton != _attackButton)
             _heavyAttackButton.OnTapTriggered -= OnAttackHold;
 
         if (_blockButton != null)
@@ -197,7 +204,10 @@ public class MobileHUDController : MonoBehaviour
             _interactButton.OnTapTriggered -= OnInteractTap;
 
         if (_lockOnButton != null)
+        {
             _lockOnButton.OnTapTriggered -= OnLockOnTap;
+            _lockOnButton.OnHoldTriggered -= OnLockOnHold;
+        }
 
         if (_switchTargetButton != null)
             _switchTargetButton.OnTapTriggered -= OnSwitchTargetTap;
@@ -216,12 +226,20 @@ public class MobileHUDController : MonoBehaviour
     }
     private void Update()
     {
+        if (_playerInputs == null) ResolveReferences();
         if (_playerInputs == null || !_playerInputs.IsMobileMode) return;
 
         bool canMove = UIManager.Instance == null || !UIManager.Instance.IsGameplayRestricted;
         if (canMove && _moveJoystick != null)
         {
             _playerInputs.SetMobileMoveInput(_moveJoystick.InputVector, _moveJoystick.IsAutoRunning);
+        }
+
+        if (_dialogueTapAdvanceButton != null && UIManager.Instance != null && UIManager.Instance.CurrentState == GameState.Dialogue)
+        {
+            bool shouldShowTapAdvance = !UIManager.Instance.IsDialogueChoiceActive;
+            if (_dialogueTapAdvanceButton.gameObject.activeSelf != shouldShowTapAdvance)
+                _dialogueTapAdvanceButton.gameObject.SetActive(shouldShowTapAdvance);
         }
 
         UpdateSkillCooldownVisual();
@@ -257,14 +275,24 @@ public class MobileHUDController : MonoBehaviour
         if (_gameplayControlsGroup != null)
             _gameplayControlsGroup.SetActive(!isRestricted);
 
+        bool showTopMenus = state != GameState.Dialogue && state != GameState.GameOver;
         if (_topMenuControlsGroup != null)
         {
-            bool showTopMenus = state != GameState.Dialogue && state != GameState.GameOver;
             _topMenuControlsGroup.SetActive(showTopMenus);
+        }
+        else
+        {
+            if (_inventoryButton != null) _inventoryButton.gameObject.SetActive(showTopMenus);
+            if (_pauseButton != null) _pauseButton.gameObject.SetActive(showTopMenus);
+            if (_statsButton != null) _statsButton.gameObject.SetActive(showTopMenus);
         }
 
         if (_dialogueTapAdvanceButton != null)
-            _dialogueTapAdvanceButton.gameObject.SetActive(state == GameState.Dialogue);
+        {
+            bool showDialogueTap = state == GameState.Dialogue &&
+                                   (UIManager.Instance == null || !UIManager.Instance.IsDialogueChoiceActive);
+            _dialogueTapAdvanceButton.gameObject.SetActive(showDialogueTap);
+        }
     }
     private void HandleDeviceModeChanged(string newMode) => RefreshAllVisibility();
     private void HandleCanInteractChanged(bool canInteract)
@@ -301,7 +329,7 @@ public class MobileHUDController : MonoBehaviour
     private void HandleWeaponActiveChanged(bool isWeaponActive)
     {
         if (_attackButton != null) _attackButton.gameObject.SetActive(isWeaponActive);
-        if (_heavyAttackButton != null) _heavyAttackButton.gameObject.SetActive(isWeaponActive);
+        if (_heavyAttackButton != null && _heavyAttackButton != _attackButton) _heavyAttackButton.gameObject.SetActive(isWeaponActive);
         if (_blockButton != null) _blockButton.gameObject.SetActive(isWeaponActive);
         if (_skillButton != null) _skillButton.gameObject.SetActive(isWeaponActive);
         if (_swapSkillButton != null) _swapSkillButton.gameObject.SetActive(isWeaponActive);
@@ -335,6 +363,7 @@ public class MobileHUDController : MonoBehaviour
     private void OnUseItemTap() { if (_playerInputs != null) _playerInputs.TriggerMobileUseItem(); }
     private void OnInteractTap() { if (_playerInputs != null) _playerInputs.TriggerMobileInteract(); }
     private void OnLockOnTap() { if (_playerInputs != null) _playerInputs.TriggerMobileLockOn(); }
+    private void OnLockOnHold() { if (_playerInputs != null) _playerInputs.TriggerMobileLockOnHold(); }
     private void OnSwitchTargetTap() { if (_playerInputs != null) _playerInputs.TriggerMobileSwitchTarget(1f); }
     private void OnInventoryClick() { if (_playerInputs != null) _playerInputs.TriggerMobileOpenInventory(); }
     private void OnPauseClick() { if (_playerInputs != null) _playerInputs.TriggerMobilePause(); }

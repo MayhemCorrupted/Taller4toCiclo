@@ -767,6 +767,25 @@ public class TutorialManager : MonoBehaviour
     {
         if (action == null) return fallback;
 
+        if (_playerInputs != null && _playerInputs.IsMobileMode)
+        {
+            return action.name switch
+            {
+                "Move" => "Joystick",
+                "Run" => "Joystick al máx.",
+                "LightAttack" => "Botón Ataque (Toque)",
+                "HeavyAttack" => "Botón Ataque (Mantener)",
+                "Skill" => "Botón Habilidad",
+                "Swap" => "Botón Cambiar",
+                "Dodge" => "Botón Esquivar",
+                "Block" => "Botón Bloqueo",
+                "Interact" => "Botón Interactuar",
+                "LockOn" => "Botón Fijar",
+                "OpenInventory" => "Botón Inventario",
+                _ => fallback
+            };
+        }
+
         string controlScheme = _playerInputs.CurrentDeviceMode switch
         {
             "Mobile_Touch" => "Touch",

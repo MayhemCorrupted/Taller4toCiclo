@@ -36,6 +36,7 @@ public class UIManager : MonoBehaviour
     public IPanel ActivePanel { get; private set; }
     public bool IsGameplayRestricted { get; private set; }
     public bool ShouldHideHUD { get; private set; }
+    public bool IsDialogueChoiceActive => _isDialogueChoiceActive;
 
     [Header("Configuración de Cambio de Pantalla")]
     [Tooltip("Tiempo mínimo en segundos entre pulsaciones para abrir/cerrar pantallas.")]

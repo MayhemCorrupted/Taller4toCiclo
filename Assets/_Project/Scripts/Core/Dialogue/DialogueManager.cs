@@ -11,11 +11,13 @@ public class DialogueManager : MonoBehaviour
     public bool IsDialogueActive => _isDialogueActive;
     private DialogueUI _dialogueUI;
     private PlayerInputs _playerInputs;
+    private MobileHUDController _mobileHUDController;
     private DialogueSequence _currentSequence;
     private int _currentLineIndex;
     private bool _isDialogueActive = false;
     private bool _isWaitingForChoice = false;
     private bool _isTransitioning = false;
+    private int _lastAdvanceFrame = -1;
     private string _pendingUIID = null;
     private float _customCloseFadeDuration = -1f;
     private Transform _pendingCameraTarget = null;
@@ -32,8 +34,9 @@ public class DialogueManager : MonoBehaviour
         }
         Instance = this;
 
-        _playerInputs = FindAnyObjectByType<PlayerInputs>();
-        _dialogueUI = FindAnyObjectByType<DialogueUI>();
+        _playerInputs = FindAnyObjectByType<PlayerInputs>(FindObjectsInactive.Include);
+        _dialogueUI = FindAnyObjectByType<DialogueUI>(FindObjectsInactive.Include);
+        _mobileHUDController = FindAnyObjectByType<MobileHUDController>(FindObjectsInactive.Include);
     }
     private void OnDestroy()
     {
@@ -42,21 +45,54 @@ public class DialogueManager : MonoBehaviour
     }
     private void OnEnable()
     {
-        if (_playerInputs != null) _playerInputs.OnInteract += AdvanceDialogue;
+        SubscribePlayerInputs();
+    }
+    private void Start()
+    {
+        SubscribePlayerInputs();
     }
     private void OnDisable()
     {
         if (_playerInputs != null) _playerInputs.OnInteract -= AdvanceDialogue;
     }
+    private void SubscribePlayerInputs()
+    {
+        if (_playerInputs == null)
+            _playerInputs = FindAnyObjectByType<PlayerInputs>(FindObjectsInactive.Include);
+
+        if (_playerInputs == null) return;
+
+        _playerInputs.OnInteract -= AdvanceDialogue;
+        _playerInputs.OnInteract += AdvanceDialogue;
+    }
     private void Update()
     {
-        if (_playerInputs != null || !_isDialogueActive || _isWaitingForChoice || _isTransitioning)
+        if (!_isDialogueActive || _isWaitingForChoice || _isTransitioning)
             return;
+
+        if (_playerInputs != null)
+        {
+            if (_playerInputs.IsMobileMode &&
+                !HasActiveDialogueTapAdvanceButton() &&
+                Touchscreen.current != null &&
+                Touchscreen.current.primaryTouch.press.wasPressedThisFrame)
+            {
+                AdvanceDialogue();
+            }
+            return;
+        }
 
         if (WasFallbackAdvancePressed())
         {
             AdvanceDialogue();
         }
+    }
+    private bool HasActiveDialogueTapAdvanceButton()
+    {
+        if (_mobileHUDController == null)
+            _mobileHUDController = FindAnyObjectByType<MobileHUDController>(FindObjectsInactive.Include);
+
+        return _mobileHUDController != null && _mobileHUDController.IsDialogueTapAdvanceActive;
     }
     private static bool WasFallbackAdvancePressed()
     {
@@ -297,9 +333,11 @@ public class DialogueManager : MonoBehaviour
     }
     private void AdvanceDialogue()
     {
+        if (Time.frameCount == _lastAdvanceFrame) return;
         if (!_isDialogueActive || _isWaitingForChoice || _isTransitioning) return;
         if (_currentSequence == null || _currentSequence.Lines == null) return;
 
+        _lastAdvanceFrame = Time.frameCount;
         UpdateUIInteractKey();
 
         if (_dialogueUI.IsTyping)
@@ -437,10 +475,15 @@ public class DialogueManager : MonoBehaviour
     {
         if (_playerInputs == null || _playerInputs.InputSystemAsset == null || _dialogueUI == null) return;
 
+        if (_playerInputs.CurrentDeviceMode == "Mobile_Touch")
+        {
+            _dialogueUI.UpdateInteractKeyName("Tocar");
+            return;
+        }
+
         InputAction interactAction = _playerInputs.InputSystemAsset.Gameplay.Interact;
         string controlScheme = _playerInputs.CurrentDeviceMode switch
         {
-            "Mobile_Touch" => "Touch",
             "PC_Gamepad" => "Gamepad",
             _ => "KeyboardMouse",
         };
