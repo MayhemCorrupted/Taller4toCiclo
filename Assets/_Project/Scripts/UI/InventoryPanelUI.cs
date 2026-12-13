@@ -29,21 +29,36 @@ public class InventoryPanelUI : MonoBehaviour, IPanel
 
     public void OpenPanel()
     {
+        if (_playerInputs == null)
+            _playerInputs = FindAnyObjectByType<PlayerInputs>();
+
+        if (_playerInputs != null)
+            _playerInputs.ResetContinuousInputs();
+
+        GothicMenuSelectionFeedback.ResetUINavigationState();
+
         if (_inventoryPanel != null) _inventoryPanel.SetActive(true);
         if (_renderPreviewCamera != null) _renderPreviewCamera.SetActive(true);
 
-        if (UIManager.Instance != null)
-            UIManager.Instance.NotifyPanelOpened(this);
-
-        bool isMobile = _playerInputs != null && _playerInputs.IsMobileMode;
-        if (!isMobile && _firstSelectedSlot != null && EventSystem.current != null)
+        if (EventSystem.current != null)
         {
             EventSystem.current.SetSelectedGameObject(null);
-            EventSystem.current.SetSelectedGameObject(_firstSelectedSlot);
+            bool isMobile = _playerInputs != null && _playerInputs.IsMobileMode;
+            if (!isMobile && _firstSelectedSlot != null)
+                EventSystem.current.SetSelectedGameObject(_firstSelectedSlot);
         }
+
+        if (UIManager.Instance != null)
+            UIManager.Instance.NotifyPanelOpened(this);
     }
+
     public void ClosePanel()
     {
+        GothicMenuSelectionFeedback.ResetUINavigationState();
+
+        if (EventSystem.current != null)
+            EventSystem.current.SetSelectedGameObject(null);
+
         if (_inventoryPanel != null) _inventoryPanel.SetActive(false);
         if (_renderPreviewCamera != null) _renderPreviewCamera.SetActive(false);
 

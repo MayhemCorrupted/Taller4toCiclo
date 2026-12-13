@@ -104,6 +104,7 @@ public class UIManager : MonoBehaviour
         Instance = this;
         DontDestroyOnLoad(gameObject);
 
+        GothicMenuSelectionFeedback.EnsureCleanSceneUIInputModules();
         BuildGamepadReticleOverlay();
         RebindPlayerInputs();
         DiscoverScenePanels();
@@ -173,6 +174,7 @@ public class UIManager : MonoBehaviour
         _slotsUI = null;
         _cachedCamera = Camera.main;
 
+        GothicMenuSelectionFeedback.EnsureCleanSceneUIInputModules();
         RebindPlayerInputs();
         DiscoverScenePanels();
 
@@ -441,6 +443,8 @@ public class UIManager : MonoBehaviour
         IsGameplayRestricted = restrictInputs;
         ShouldHideHUD = hideHud;
 
+        GothicMenuSelectionFeedback.ResetUINavigationState();
+
         if (newState != GameState.Dialogue)
         {
             _isDialogueChoiceActive = false;
@@ -453,11 +457,16 @@ public class UIManager : MonoBehaviour
             _playerInputs.SetGameplayRestricted(restrictInputs, allowDialogueInteract);
         }
 
+        if (newState == GameState.Gameplay && EventSystem.current != null)
+        {
+            EventSystem.current.SetSelectedGameObject(null);
+        }
+
         UpdateCursorState();
         OnGameplayRestrictionChanged?.Invoke(IsGameplayRestricted);
         OnGameStateChanged?.Invoke(CurrentState);
 
-        if (IsUsingGamepad())
+        if (newState != GameState.Gameplay && IsUsingGamepad())
         {
             EnsureGamepadMenuSelection(forceReselectIfInvalid: true);
         }
@@ -563,9 +572,11 @@ public class UIManager : MonoBehaviour
         if (Gamepad.current != null)
         {
             Gamepad gp = Gamepad.current;
-            usedGamepad = gp.leftStick.ReadValue().sqrMagnitude > 0.08f ||
-                          gp.rightStick.ReadValue().sqrMagnitude > 0.08f ||
-                          gp.dpad.ReadValue().sqrMagnitude > 0.1f ||
+            Vector2 filteredStick = MenuStickFilterProcessor.FilterControlValue(gp.leftStick.ReadValue(), gp.leftStick);
+            Vector2 filteredDpad = MenuStickFilterProcessor.FilterControlValue(gp.dpad.ReadValue(), gp.dpad);
+
+            usedGamepad = filteredStick.sqrMagnitude > 0.01f ||
+                          filteredDpad.sqrMagnitude > 0.01f ||
                           gp.buttonSouth.wasPressedThisFrame ||
                           gp.buttonEast.wasPressedThisFrame ||
                           gp.buttonWest.wasPressedThisFrame ||

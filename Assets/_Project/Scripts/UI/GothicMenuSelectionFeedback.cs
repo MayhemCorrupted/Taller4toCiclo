@@ -1,14 +1,15 @@
+using System;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
-using UnityEngine.SceneManagement;
+using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
 
 /// <summary>
-/// Permite a paneles de estadísticas u opciones exponer los elementos que componen una fila completa
-/// para que el resaltado gótico abarque desde el icono/nombre del atributo hasta sus controles.
+/// Permite a paneles compuestos (como Estadísticas) indicar los RectTransforms de toda una fila
+/// para que el marco modular abarque la fila completa.
 /// </summary>
 public interface IGothicRowHighlightProvider
 {
@@ -20,84 +21,321 @@ public interface IGothicRowHighlightProvider
 }
 
 /// <summary>
-/// Feedback visual de selección estilo Dark Souls / Gótico para navegación con mando y teclado
-/// en Menú Principal, Opciones (Audio/Gráficos/Pausa) y paneles de Estadísticas.
+/// Procesador del New Input System para UI.Navigate que filtra stick drift, ejes descalibrados
+/// al iniciar Play y ejes HID bloqueados, sin usar lecturas manuales en Update().
+/// </summary>
+#if UNITY_EDITOR
+[UnityEditor.InitializeOnLoad]
+#endif
+public sealed class MenuStickFilterProcessor : InputProcessor<Vector2>
+{
+    private struct ControlBaseline
+    {
+        public bool initialized;
+        public Vector2 restingOffset;
+        public Vector2 anchorSample;
+        public double motionlessSince;
+    }
+
+    private static readonly Dictionary<long, ControlBaseline> s_Baselines = new();
+
+#if UNITY_EDITOR
+    static MenuStickFilterProcessor()
+    {
+        RegisterProcessor();
+    }
+#endif
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetOnPlayStart()
+    {
+        s_Baselines.Clear();
+        RegisterProcessor();
+    }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+    private static void RegisterProcessor()
+    {
+        InputSystem.RegisterProcessor<MenuStickFilterProcessor>("MenuStickFilter");
+    }
+
+    public float minDeadzone = 0.40f;
+    public float maxDeadzone = 0.95f;
+
+    public override Vector2 Process(Vector2 value, InputControl control)
+    {
+        return FilterControlValue(value, control, minDeadzone, maxDeadzone);
+    }
+
+    public static Vector2 FilterControlValue(Vector2 value, InputControl control, float minDz = 0.40f, float maxDz = 0.95f)
+    {
+        if (control != null && control.device != null)
+        {
+            long key = ((long)control.device.deviceId << 32) | (uint)control.name.GetHashCode();
+            double now = Time.realtimeSinceStartupAsDouble;
+
+            if (!s_Baselines.TryGetValue(key, out ControlBaseline state) || !state.initialized)
+            {
+                state = new ControlBaseline
+                {
+                    initialized = true,
+                    restingOffset = value.magnitude > 0.22f ? value : Vector2.zero,
+                    anchorSample = value,
+                    motionlessSince = now
+                };
+                s_Baselines[key] = state;
+            }
+            else
+            {
+                if (state.restingOffset != Vector2.zero && value.magnitude <= 0.18f)
+                {
+                    state.restingOffset = Vector2.zero;
+                }
+
+                if (value.magnitude >= minDz && (value - state.anchorSample).magnitude < 0.06f)
+                {
+                    if (now - state.motionlessSince > 2.2)
+                    {
+                        state.restingOffset = value;
+                    }
+                }
+                else
+                {
+                    state.anchorSample = value;
+                    state.motionlessSince = now;
+                }
+
+                s_Baselines[key] = state;
+            }
+
+            if (state.restingOffset != Vector2.zero && (value - state.restingOffset).magnitude < 0.34f)
+            {
+                return Vector2.zero;
+            }
+        }
+
+        float mag = value.magnitude;
+        if (mag < minDz)
+            return Vector2.zero;
+
+        if (mag >= maxDz)
+            return value.normalized;
+
+        float rescaled = (mag - minDz) / Mathf.Max(0.01f, maxDz - minDz);
+        return value.normalized * rescaled;
+    }
+}
+
+/// <summary>
+/// Rastrea el estado Selected nativo de cada Button o elemento interactuable (OnSelect / OnDeselect).
+/// </summary>
+[DisallowMultipleComponent]
+public sealed class UIElementSelectedTracker : MonoBehaviour, ISelectHandler, IDeselectHandler
+{
+    public Selectable Element { get; private set; }
+    public Button AsButton { get; private set; }
+    public bool IsSelected { get; private set; }
+
+    private GothicMenuSelectionFeedback _owner;
+
+    public void Bind(GothicMenuSelectionFeedback owner, Selectable element)
+    {
+        _owner = owner;
+        Element = element;
+        AsButton = element as Button;
+
+        bool currentlyFocused = EventSystem.current != null &&
+                                EventSystem.current.currentSelectedGameObject == gameObject &&
+                                gameObject.activeInHierarchy;
+        IsSelected = currentlyFocused;
+    }
+
+    public void OnSelect(BaseEventData eventData)
+    {
+        IsSelected = true;
+        if (_owner != null)
+            _owner.NotifyElementSelected(Element);
+    }
+
+    public void OnDeselect(BaseEventData eventData)
+    {
+        IsSelected = false;
+        if (_owner != null)
+            _owner.NotifyElementDeselected(Element);
+    }
+
+    private void OnDisable()
+    {
+        if (IsSelected)
+        {
+            IsSelected = false;
+            if (_owner != null)
+                _owner.NotifyElementDeselected(Element);
+        }
+    }
+}
+
+/// <summary>
+/// Sistema de feedback visual gótico por escena para navegación con mando y teclado.
+/// Se coloca directamente en cada escena (sin DontDestroyOnLoad) y permite extraer todos los
+/// botones e interactuables mediante ContextMenu.
 /// </summary>
 public class GothicMenuSelectionFeedback : MonoBehaviour
 {
     public static GothicMenuSelectionFeedback Instance { get; private set; }
 
-    [Header("Paleta Gótica / Dark Souls")]
-    [SerializeField] private Color _emberBandColor = new(0.82f, 0.58f, 0.22f, 0.25f);
-    [SerializeField] private Color _obsidianShadowColor = new(0.05f, 0.04f, 0.03f, 0.42f);
-    [SerializeField] private Color _filigreeGoldColor = new(0.93f, 0.80f, 0.54f, 0.94f);
-    [SerializeField] private Color _flareGoldColor = new(1.0f, 0.94f, 0.76f, 1.0f);
+    [Header("Elementos de la Escena (Extraer con ContextMenu)")]
+    [Tooltip("Array con todos los botones de la escena detectados mediante ContextMenu.")]
+    [SerializeField] private Button[] _buttons = Array.Empty<Button>();
+
+    [Tooltip("Otros apartados interactuables de la escena (InputFields, Sliders, Toggles, Dropdowns).")]
+    [SerializeField] private Selectable[] _otherInteractables = Array.Empty<Selectable>();
+
+    [Tooltip("Si está activo, completa en Awake cualquier botón o interactuable nuevo que falte en los arrays.")]
+    [SerializeField] private bool _autoDetectMissingOnAwake = true;
+
+    [Header("Tamaño Modular y Movimiento")]
+    [SerializeField] private Vector2 _framePadding = new(28f, 12f);
+    [SerializeField] private Vector2 _minFrameSize = new(96f, 34f);
+    [SerializeField] private float _moveSpeed = 24f;
+    [SerializeField] private float _pulseSpeed = 3.2f;
+    [SerializeField] private float _sideArrowBreath = 4.0f;
+
+    [Header("Colores Góticos")]
+    [SerializeField] private Color _glowColor = new(0.82f, 0.58f, 0.22f, 0.25f);
+    [SerializeField] private Color _shadowColor = new(0.05f, 0.04f, 0.03f, 0.42f);
+    [SerializeField] private Color _borderColor = new(0.93f, 0.80f, 0.54f, 0.94f);
+    [SerializeField] private Color _flashColor = new(1.0f, 0.94f, 0.76f, 1.0f);
     [SerializeField] private Color _selectedTextColor = new(0.99f, 0.93f, 0.78f, 1.0f);
 
-    [Header("Animación")]
-    [SerializeField] private float _moveSmoothSpeed = 24f;
-    [SerializeField] private float _breathingSpeed = 3.2f;
-    [SerializeField] private float _finialBreathPixels = 4.0f;
+    // Estado de selección actual basado en el estado Selected de los botones/interactuables
+    private readonly List<UIElementSelectedTracker> _buttonTrackers = new();
+    private readonly List<UIElementSelectedTracker> _interactableTrackers = new();
+    private readonly HashSet<Selectable> _registeredElements = new();
+    private readonly List<IGothicRowHighlightProvider> _rowProviders = new();
+    private readonly Dictionary<TMP_Text, Color> _originalTextColors = new();
+    private readonly Vector3[] _cornersBuffer = new Vector3[4];
 
-    private Canvas _overlayCanvas;
-    private CanvasGroup _rootCanvasGroup;
-
-    // Resaltado principal (fila completa o botón)
-    private RectTransform _primaryRoot;
-    private Image _shadowBackplate;
-    private Image _emberGlowBand;
-    private Image _topFiligreeLine;
-    private Image _bottomFiligreeLine;
-    private Image _topCenterDiamond;
-    private Image _bottomCenterDiamond;
-    private RectTransform _leftFinialRect;
-    private RectTransform _rightFinialRect;
-    private Image _leftFinialImage;
-    private Image _rightFinialImage;
-    private readonly Image[] _cornerBrackets = new Image[4];
-
-    // Sub-marco secundario para el control puntual dentro de una fila (ej. flecha +/-, slider, dropdown, toggle)
-    private RectTransform _subControlRoot;
-    private readonly Image[] _subControlBorders = new Image[4];
-    private TextMeshProUGUI _leftAdjustChevron;
-    private TextMeshProUGUI _rightAdjustChevron;
-
-    // Sprites procedurales cacheados
-    private Texture2D _emberBandTex;
-    private Texture2D _taperedLineTex;
-    private Texture2D _gothicFinialTex;
-    private Texture2D _diamondCrestTex;
-    private Texture2D _cornerBracketTex;
-
-    private Sprite _emberBandSprite;
-    private Sprite _taperedLineSprite;
-    private Sprite _gothicFinialSprite;
-    private Sprite _diamondCrestSprite;
-    private Sprite _cornerBracketSprite;
-
-    // Estado de seguimiento e iluminación de texto
-    private GameObject _lastSelectedObject;
+    private Selectable _selectedElement;
+    private Button _selectedButton;
+    private Selectable _lastVisualElement;
     private Transform _lastPanelRoot;
-    private bool _hasValidPosition;
-    private Vector2 _currentPrimaryCenter;
-    private Vector2 _currentPrimarySize;
+
+    private bool _hasPosition;
+    private Vector2 _currentCenter;
+    private Vector2 _currentSize;
     private Vector2 _currentSubCenter;
     private Vector2 _currentSubSize;
-    private float _emberFlareTimer;
-    private const float EmberFlareDuration = 0.22f;
+    private float _flashTimer;
+    private const float FlashDuration = 0.22f;
 
-    private readonly Vector3[] _worldCornersBuffer = new Vector3[4];
-    private readonly Dictionary<TMP_Text, Color> _tintedTextsOriginalColors = new();
-    private readonly List<IGothicRowHighlightProvider> _rowProviders = new();
+    // Elementos visuales del marco modular
+    private Canvas _canvas;
+    private RectTransform _frameRect;
+    private Image _shadowImage;
+    private Image _glowImage;
+    private Image _topLine;
+    private Image _bottomLine;
+    private Image _topDiamond;
+    private Image _bottomDiamond;
+    private RectTransform _leftArrowRect;
+    private RectTransform _rightArrowRect;
+    private Image _leftArrowImage;
+    private Image _rightArrowImage;
+    private readonly Image[] _cornerImages = new Image[4];
 
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-    private static void AutoBootstrap()
+    // Sub-marco para controles dentro de filas compuestas (Sliders / Estadísticas)
+    private RectTransform _subFrameRect;
+    private readonly Image[] _subFrameBorders = new Image[4];
+    private TextMeshProUGUI _leftChevronText;
+    private TextMeshProUGUI _rightChevronText;
+
+    // Texturas y Sprites procedurales
+    private Texture2D _bandTex;
+    private Texture2D _lineTex;
+    private Texture2D _arrowTex;
+    private Texture2D _diamondTex;
+    private Texture2D _cornerTex;
+
+    private Sprite _bandSprite;
+    private Sprite _lineSprite;
+    private Sprite _arrowSprite;
+    private Sprite _diamondSprite;
+    private Sprite _cornerSprite;
+
+    private static PlayerInputActions s_FallbackUIActions;
+    private static bool s_QuittingHooked;
+
+    // =========================================================================
+    // EXTRACCIÓN POR CONTEXT MENU EN EL INSPECTOR
+    // =========================================================================
+
+    [ContextMenu("Extraer Botones de la Escena")]
+    public void ExtractSceneButtons()
     {
-        if (Instance != null) return;
+        List<Button> foundButtons = new();
+        List<Selectable> foundOthers = new();
 
-        GameObject host = new("GothicMenuSelectionFeedback");
-        host.AddComponent<GothicMenuSelectionFeedback>();
+        if (gameObject.scene.IsValid())
+        {
+            GameObject[] roots = gameObject.scene.GetRootGameObjects();
+            for (int r = 0; r < roots.Length; r++)
+            {
+                Selectable[] all = roots[r].GetComponentsInChildren<Selectable>(true);
+                for (int i = 0; i < all.Length; i++)
+                {
+                    Selectable sel = all[i];
+                    if (sel == null || ShouldIgnoreSelectable(sel))
+                        continue;
+
+                    if (sel is Button btn)
+                    {
+                        if (!foundButtons.Contains(btn))
+                            foundButtons.Add(btn);
+                    }
+                    else
+                    {
+                        if (!foundOthers.Contains(sel))
+                            foundOthers.Add(sel);
+                    }
+                }
+            }
+        }
+
+        _buttons = foundButtons.ToArray();
+        _otherInteractables = foundOthers.ToArray();
+
+#if UNITY_EDITOR
+        if (!Application.isPlaying)
+        {
+            UnityEditor.EditorUtility.SetDirty(this);
+            if (gameObject.scene.IsValid())
+                UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(gameObject.scene);
+            Debug.Log($"[GothicMenuSelectionFeedback] Extraídos {_buttons.Length} botones y {_otherInteractables.Length} interactuables en la escena '{gameObject.scene.name}'.", this);
+        }
+#endif
     }
+
+    private static bool ShouldIgnoreSelectable(Selectable sel)
+    {
+        if (sel.navigation.mode == Navigation.Mode.None)
+            return true;
+
+        // Ignorar plantillas internas inactivas de TMP_Dropdown ("Template")
+        Transform cur = sel.transform;
+        while (cur != null)
+        {
+            if (cur.name == "Template")
+                return true;
+            cur = cur.parent;
+        }
+
+        return false;
+    }
+
+    // =========================================================================
+    // CICLO DE VIDA (POR ESCENA, SIN DONTDESTROYONLOAD)
+    // =========================================================================
 
     private void Awake()
     {
@@ -108,220 +346,338 @@ public class GothicMenuSelectionFeedback : MonoBehaviour
         }
 
         Instance = this;
-        DontDestroyOnLoad(gameObject);
 
-        GenerateGothicSprites();
-        BuildOverlayHierarchy();
-        RefreshRowProviders();
-    }
+        EnsureCleanSceneUIInputModules();
 
-    private void OnEnable()
-    {
-        SceneManager.sceneLoaded += HandleSceneLoaded;
+        if (_autoDetectMissingOnAwake || ((_buttons == null || _buttons.Length == 0) && (_otherInteractables == null || _otherInteractables.Length == 0)))
+        {
+            MergeMissingSceneElements();
+        }
+
+        RegisterTrackedElements();
+        FindRowProvidersInScene();
+        CreateSprites();
+        CreateOverlayUI();
     }
 
     private void OnDisable()
     {
-        SceneManager.sceneLoaded -= HandleSceneLoaded;
-        RestoreAllTintedTexts();
+        RestoreOriginalTexts();
+        SetFrameVisible(false);
     }
 
     private void OnDestroy()
     {
-        RestoreAllTintedTexts();
+        RestoreOriginalTexts();
 
-        if (_emberBandTex != null) Destroy(_emberBandTex);
-        if (_taperedLineTex != null) Destroy(_taperedLineTex);
-        if (_gothicFinialTex != null) Destroy(_gothicFinialTex);
-        if (_diamondCrestTex != null) Destroy(_diamondCrestTex);
-        if (_cornerBracketTex != null) Destroy(_cornerBracketTex);
+        if (_bandTex != null) Destroy(_bandTex);
+        if (_lineTex != null) Destroy(_lineTex);
+        if (_arrowTex != null) Destroy(_arrowTex);
+        if (_diamondTex != null) Destroy(_diamondTex);
+        if (_cornerTex != null) Destroy(_cornerTex);
 
         if (Instance == this)
             Instance = null;
     }
 
-    private void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
-    {
-        RestoreAllTintedTexts();
-        _lastSelectedObject = null;
-        _lastPanelRoot = null;
-        _hasValidPosition = false;
-        RefreshRowProviders();
-        SetOverlayVisible(false);
-    }
-
-    public void RegisterRowProvider(IGothicRowHighlightProvider provider)
-    {
-        if (provider != null && !_rowProviders.Contains(provider))
-            _rowProviders.Add(provider);
-    }
-
-    public void UnregisterRowProvider(IGothicRowHighlightProvider provider)
-    {
-        if (provider != null)
-            _rowProviders.Remove(provider);
-    }
-
-    /// <summary>
-    /// Dispara un destello dorado breve al confirmar una opción o modificar una estadística.
-    /// </summary>
-    public static void TriggerEmberPulse()
-    {
-        if (Instance != null)
-            Instance._emberFlareTimer = EmberFlareDuration;
-    }
-
-    private void RefreshRowProviders()
-    {
-        _rowProviders.Clear();
-        MonoBehaviour[] behaviours = FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Include, FindObjectsSortMode.None);
-        for (int i = 0; i < behaviours.Length; i++)
-        {
-            if (behaviours[i] is IGothicRowHighlightProvider provider)
-                _rowProviders.Add(provider);
-        }
-    }
-
     private void Update()
     {
-        if (_emberFlareTimer > 0f)
-            _emberFlareTimer = Mathf.Max(0f, _emberFlareTimer - Time.unscaledDeltaTime);
+        if (_flashTimer > 0f)
+            _flashTimer = Mathf.Max(0f, _flashTimer - Time.unscaledDeltaTime);
 
-        DetectConfirmOrAdjustPulseInput();
+        SyncSelectedStateFromTrackers();
+        DetectConfirmPulse();
     }
 
     private void LateUpdate()
     {
-        UpdateSelectionVisuals();
+        UpdateFeedbackVisuals();
     }
 
-    private void DetectConfirmOrAdjustPulseInput()
+    // =========================================================================
+    // REGISTRO Y DETECCIÓN DEL ESTADO SELECTED EN BOTONES E INTERACTUABLES
+    // =========================================================================
+
+    private void MergeMissingSceneElements()
     {
-        if (_lastSelectedObject == null || !_lastSelectedObject.activeInHierarchy)
-            return;
+        List<Button> buttonList = _buttons != null ? new List<Button>(_buttons) : new List<Button>();
+        List<Selectable> otherList = _otherInteractables != null ? new List<Selectable>(_otherInteractables) : new List<Selectable>();
 
-        bool submitPressed =
-            (Gamepad.current != null && Gamepad.current.buttonSouth.wasPressedThisFrame) ||
-            (Keyboard.current != null && (Keyboard.current.enterKey.wasPressedThisFrame || Keyboard.current.spaceKey.wasPressedThisFrame));
+        buttonList.RemoveAll(b => b == null);
+        otherList.RemoveAll(s => s == null);
 
-        if (submitPressed)
+        if (gameObject.scene.IsValid())
         {
-            _emberFlareTimer = EmberFlareDuration;
-            return;
-        }
-
-        if (_lastSelectedObject.TryGetComponent<Slider>(out _))
-        {
-            bool horizontalAdjust =
-                (Gamepad.current != null && (Gamepad.current.dpad.left.wasPressedThisFrame ||
-                                             Gamepad.current.dpad.right.wasPressedThisFrame)) ||
-                (Keyboard.current != null && (Keyboard.current.aKey.wasPressedThisFrame ||
-                                              Keyboard.current.dKey.wasPressedThisFrame ||
-                                              Keyboard.current.leftArrowKey.wasPressedThisFrame ||
-                                              Keyboard.current.rightArrowKey.wasPressedThisFrame));
-            if (horizontalAdjust)
-                _emberFlareTimer = EmberFlareDuration * 0.75f;
-        }
-    }
-
-    private void UpdateSelectionVisuals()
-    {
-        if (!ShouldShowFeedback(out GameObject selectedObj, out Selectable selectable))
-        {
-            if (_lastSelectedObject != null)
+            GameObject[] roots = gameObject.scene.GetRootGameObjects();
+            for (int r = 0; r < roots.Length; r++)
             {
-                RestoreAllTintedTexts();
-                _lastSelectedObject = null;
+                Selectable[] all = roots[r].GetComponentsInChildren<Selectable>(true);
+                for (int i = 0; i < all.Length; i++)
+                {
+                    Selectable sel = all[i];
+                    if (sel == null || ShouldIgnoreSelectable(sel))
+                        continue;
+
+                    if (sel is Button btn)
+                    {
+                        if (!buttonList.Contains(btn))
+                            buttonList.Add(btn);
+                    }
+                    else
+                    {
+                        if (!otherList.Contains(sel))
+                            otherList.Add(sel);
+                    }
+                }
             }
-            _hasValidPosition = false;
-            SetOverlayVisible(false);
-            return;
         }
 
-        // Ignorar slots de la cuadrícula de inventario para no duplicar el resaltado propio de SlotsUI
-        if (selectedObj.TryGetComponent<SlotInteraction>(out _))
+        _buttons = buttonList.ToArray();
+        _otherInteractables = otherList.ToArray();
+    }
+
+    public void RegisterTrackedElements()
+    {
+        _buttonTrackers.Clear();
+        _interactableTrackers.Clear();
+        _registeredElements.Clear();
+
+        if (_buttons != null)
         {
-            RestoreAllTintedTexts();
-            _lastSelectedObject = null;
-            _hasValidPosition = false;
-            SetOverlayVisible(false);
-            return;
+            for (int i = 0; i < _buttons.Length; i++)
+            {
+                Button btn = _buttons[i];
+                if (btn == null || ShouldIgnoreSelectable(btn))
+                    continue;
+
+                UIElementSelectedTracker tracker = AttachTracker(btn);
+                _buttonTrackers.Add(tracker);
+                _registeredElements.Add(btn);
+
+                if (tracker.IsSelected)
+                {
+                    _selectedButton = btn;
+                    _selectedElement = btn;
+                }
+            }
         }
 
-        RectTransform controlRect = selectedObj.GetComponent<RectTransform>();
-        if (controlRect == null || !TryGetScreenBounds(controlRect, out Vector2 controlCenter, out Vector2 controlSize))
+        if (_otherInteractables != null)
         {
-            SetOverlayVisible(false);
+            for (int i = 0; i < _otherInteractables.Length; i++)
+            {
+                Selectable sel = _otherInteractables[i];
+                if (sel == null || ShouldIgnoreSelectable(sel))
+                    continue;
+
+                UIElementSelectedTracker tracker = AttachTracker(sel);
+                _interactableTrackers.Add(tracker);
+                _registeredElements.Add(sel);
+
+                if (tracker.IsSelected)
+                {
+                    _selectedButton = null;
+                    _selectedElement = sel;
+                }
+            }
+        }
+    }
+
+    private UIElementSelectedTracker AttachTracker(Selectable element)
+    {
+        if (!element.TryGetComponent<UIElementSelectedTracker>(out var tracker))
+            tracker = element.gameObject.AddComponent<UIElementSelectedTracker>();
+
+        tracker.Bind(this, element);
+        return tracker;
+    }
+
+    internal void NotifyElementSelected(Selectable element)
+    {
+        if (element == null || ShouldIgnoreSelectable(element))
+            return;
+
+        _selectedElement = element;
+        _selectedButton = element as Button;
+    }
+
+    internal void NotifyElementDeselected(Selectable element)
+    {
+        if (_selectedElement == element)
+        {
+            _selectedElement = null;
+            _selectedButton = null;
+        }
+    }
+
+    /// <summary>
+    /// Verifica el estado Selected de los botones del array (y de los demás interactuables registrados,
+    /// incluyendo ítems dinámicos si se despliega un TMP_Dropdown en ejecución).
+    /// </summary>
+    private void SyncSelectedStateFromTrackers()
+    {
+        if (EventSystem.current == null)
+        {
+            _selectedButton = null;
+            _selectedElement = null;
             return;
         }
 
-        bool hasCompositeRow = TryResolveRowBounds(
-            selectedObj,
-            controlRect,
-            controlCenter,
-            controlSize,
+        // 1. Si ya tenemos un botón con estado Selected válido y activo, mantenerlo
+        if (_selectedButton != null &&
+            _selectedButton.gameObject.activeInHierarchy &&
+            EventSystem.current.currentSelectedGameObject == _selectedButton.gameObject)
+        {
+            _selectedElement = _selectedButton;
+            return;
+        }
+
+        // 2. Revisar el array de botones para encontrar cuál está en estado Selected
+        for (int i = 0; i < _buttonTrackers.Count; i++)
+        {
+            UIElementSelectedTracker tracker = _buttonTrackers[i];
+            if (tracker != null &&
+                tracker.AsButton != null &&
+                tracker.AsButton.gameObject.activeInHierarchy &&
+                (tracker.IsSelected || EventSystem.current.currentSelectedGameObject == tracker.gameObject))
+            {
+                _selectedButton = tracker.AsButton;
+                _selectedElement = _selectedButton;
+                return;
+            }
+        }
+
+        // 3. Revisar otros apartados interactuables (InputFields, Sliders, Toggles, Dropdowns)
+        for (int i = 0; i < _interactableTrackers.Count; i++)
+        {
+            UIElementSelectedTracker tracker = _interactableTrackers[i];
+            if (tracker != null &&
+                tracker.Element != null &&
+                tracker.Element.gameObject.activeInHierarchy &&
+                (tracker.IsSelected || EventSystem.current.currentSelectedGameObject == tracker.gameObject))
+            {
+                _selectedButton = null;
+                _selectedElement = tracker.Element;
+                return;
+            }
+        }
+
+        // 4. Soporte para ítems creados dinámicamente al abrir un TMP_Dropdown o botones instanciados en runtime
+        GameObject currentObj = EventSystem.current.currentSelectedGameObject;
+        if (currentObj != null &&
+            currentObj.activeInHierarchy &&
+            currentObj.TryGetComponent<Selectable>(out var dynamicSelectable) &&
+            !ShouldIgnoreSelectable(dynamicSelectable))
+        {
+            if (!_registeredElements.Contains(dynamicSelectable))
+            {
+                UIElementSelectedTracker tracker = AttachTracker(dynamicSelectable);
+                _registeredElements.Add(dynamicSelectable);
+                if (dynamicSelectable is Button dynBtn)
+                    _buttonTrackers.Add(tracker);
+                else
+                    _interactableTrackers.Add(tracker);
+            }
+
+            _selectedButton = dynamicSelectable as Button;
+            _selectedElement = dynamicSelectable;
+            return;
+        }
+
+        _selectedButton = null;
+        _selectedElement = null;
+    }
+
+    // =========================================================================
+    // CÁLCULO DE ANCHURA Y ALTURA MODULAR + ACTUALIZACIÓN VISUAL
+    // =========================================================================
+
+    private void UpdateFeedbackVisuals()
+    {
+        if (!CanShowFeedback())
+        {
+            ClearVisualState();
+            return;
+        }
+
+        RectTransform targetRect = _selectedElement.GetComponent<RectTransform>();
+        if (targetRect == null || !TryGetElementScreenRect(targetRect, out Vector2 elementCenter, out Vector2 elementSize))
+        {
+            SetFrameVisible(false);
+            return;
+        }
+
+        bool isCompositeRow = TryGetRowScreenRect(
+            _selectedElement.gameObject,
+            targetRect,
+            elementCenter,
+            elementSize,
             out Vector2 rowCenter,
             out Vector2 rowSize,
-            out Transform textScopeRoot,
-            out bool showAdjustChevrons,
+            out Transform textRoot,
+            out bool showArrows,
             out bool canDecrease,
             out bool canIncrease);
 
-        Vector2 targetPrimaryCenter = hasCompositeRow ? rowCenter : controlCenter;
-        Vector2 targetPrimarySize = hasCompositeRow ? rowSize : controlSize;
+        Vector2 targetCenter = isCompositeRow ? rowCenter : elementCenter;
+        Vector2 targetBaseSize = isCompositeRow ? rowSize : elementSize;
 
-        Transform currentPanelRoot = controlRect.root;
-        bool selectionChanged = selectedObj != _lastSelectedObject;
-        bool panelChanged = currentPanelRoot != _lastPanelRoot;
+        Transform panelRoot = targetRect.root;
+        bool elementChanged = _selectedElement != _lastVisualElement;
+        bool panelChanged = panelRoot != _lastPanelRoot;
 
-        if (selectionChanged)
+        if (elementChanged)
         {
-            _lastSelectedObject = selectedObj;
-            _lastPanelRoot = currentPanelRoot;
-            UpdateIlluminatedTexts(textScopeRoot != null ? textScopeRoot : selectedObj.transform);
-            _emberFlareTimer = Mathf.Max(_emberFlareTimer, EmberFlareDuration * 0.45f);
+            _lastVisualElement = _selectedElement;
+            _lastPanelRoot = panelRoot;
+            HighlightTexts(textRoot != null ? textRoot : _selectedElement.transform);
+            _flashTimer = Mathf.Max(_flashTimer, FlashDuration * 0.45f);
         }
 
-        float scale = Mathf.Max(0.55f, Screen.height / 1080f);
-        Vector2 paddedPrimarySize = targetPrimarySize + new Vector2(28f * scale, 12f * scale);
-        paddedPrimarySize.x = Mathf.Max(paddedPrimarySize.x, 96f * scale);
-        paddedPrimarySize.y = Mathf.Max(paddedPrimarySize.y, 34f * scale);
+        // Anchura y altura modular adaptada al tamaño de cada botón, casilla, InputField o fila
+        float screenScale = Mathf.Max(0.55f, Screen.height / 1080f);
+        bool isSquareElement = !isCompositeRow && Mathf.Abs(targetBaseSize.x - targetBaseSize.y) <= 22f;
+        Vector2 appliedPadding = isSquareElement ? new Vector2(12f, 12f) : _framePadding;
 
-        Vector2 paddedSubSize = controlSize + new Vector2(10f * scale, 8f * scale);
-
-        if (!_hasValidPosition || panelChanged || Vector2.Distance(_currentPrimaryCenter, targetPrimaryCenter) > Screen.height * 0.45f)
+        Vector2 modularSize = targetBaseSize + (appliedPadding * screenScale);
+        if (!isSquareElement)
         {
-            _currentPrimaryCenter = targetPrimaryCenter;
-            _currentPrimarySize = paddedPrimarySize;
-            _currentSubCenter = controlCenter;
-            _currentSubSize = paddedSubSize;
-            _hasValidPosition = true;
+            modularSize.x = Mathf.Max(modularSize.x, _minFrameSize.x * screenScale);
+            modularSize.y = Mathf.Max(modularSize.y, _minFrameSize.y * screenScale);
+        }
+
+        Vector2 modularSubSize = elementSize + (new Vector2(10f, 8f) * screenScale);
+
+        if (!_hasPosition || panelChanged || Vector2.Distance(_currentCenter, targetCenter) > Screen.height * 0.45f)
+        {
+            _currentCenter = targetCenter;
+            _currentSize = modularSize;
+            _currentSubCenter = elementCenter;
+            _currentSubSize = modularSubSize;
+            _hasPosition = true;
         }
         else
         {
-            float t = 1f - Mathf.Exp(-_moveSmoothSpeed * Time.unscaledDeltaTime);
-            _currentPrimaryCenter = Vector2.Lerp(_currentPrimaryCenter, targetPrimaryCenter, t);
-            _currentPrimarySize = Vector2.Lerp(_currentPrimarySize, paddedPrimarySize, t);
-            _currentSubCenter = Vector2.Lerp(_currentSubCenter, controlCenter, t);
-            _currentSubSize = Vector2.Lerp(_currentSubSize, paddedSubSize, t);
+            float t = 1f - Mathf.Exp(-_moveSpeed * Time.unscaledDeltaTime);
+            _currentCenter = Vector2.Lerp(_currentCenter, targetCenter, t);
+            _currentSize = Vector2.Lerp(_currentSize, modularSize, t);
+            _currentSubCenter = Vector2.Lerp(_currentSubCenter, elementCenter, t);
+            _currentSubSize = Vector2.Lerp(_currentSubSize, modularSubSize, t);
         }
 
-        SetOverlayVisible(true);
-        ApplyGothicLayoutAndAnimation(
-            scale,
-            hasCompositeRow,
-            showAdjustChevrons,
+        SetFrameVisible(true);
+        AnimateModularFrame(
+            screenScale,
+            isCompositeRow,
+            showArrows,
             canDecrease,
             canIncrease,
-            selectable != null && selectable.IsInteractable());
+            _selectedElement.IsInteractable());
     }
 
-    private bool ShouldShowFeedback(out GameObject selectedObj, out Selectable selectable)
+    private bool CanShowFeedback()
     {
-        selectedObj = null;
-        selectable = null;
-
-        if (EventSystem.current == null)
+        if (EventSystem.current == null || _selectedElement == null || !_selectedElement.gameObject.activeInHierarchy)
             return false;
 
         if (UIManager.Instance != null)
@@ -334,89 +690,87 @@ public class GothicMenuSelectionFeedback : MonoBehaviour
                 return false;
         }
 
-        selectedObj = EventSystem.current.currentSelectedGameObject;
-        if (selectedObj == null || !selectedObj.activeInHierarchy)
-            return false;
-
-        if (!selectedObj.TryGetComponent(out selectable))
-            return false;
-
         return true;
     }
 
-    private bool TryResolveRowBounds(
+    private void ClearVisualState()
+    {
+        if (_lastVisualElement != null)
+        {
+            RestoreOriginalTexts();
+            _lastVisualElement = null;
+        }
+
+        _hasPosition = false;
+        SetFrameVisible(false);
+    }
+
+    private bool TryGetRowScreenRect(
         GameObject selectedObj,
-        RectTransform controlRect,
-        Vector2 controlCenter,
-        Vector2 controlSize,
+        RectTransform elementRect,
+        Vector2 elementCenter,
+        Vector2 elementSize,
         out Vector2 rowCenter,
         out Vector2 rowSize,
-        out Transform textScopeRoot,
-        out bool showAdjustChevrons,
+        out Transform textRoot,
+        out bool showArrows,
         out bool canDecrease,
         out bool canIncrease)
     {
-        rowCenter = controlCenter;
-        rowSize = controlSize;
-        textScopeRoot = selectedObj.transform;
-        showAdjustChevrons = false;
+        rowCenter = elementCenter;
+        rowSize = elementSize;
+        textRoot = selectedObj.transform;
+        showArrows = false;
         canDecrease = false;
         canIncrease = false;
 
-        // 1. Proveedores explícitos de filas de estadísticas (IntroOnboardingUI / StatsUI)
+        // 1. Filas de estadísticas (StatsUI / IntroOnboardingUI)
         for (int i = 0; i < _rowProviders.Count; i++)
         {
             IGothicRowHighlightProvider provider = _rowProviders[i];
-            if (provider == null || (provider is Object unityObj && unityObj == null))
+            if (provider == null || (provider is UnityEngine.Object unityObj && unityObj == null))
                 continue;
 
-            if (provider.TryGetRowBoundsForSelectable(selectedObj, out RectTransform[] elements, out canDecrease, out canIncrease) &&
-                elements != null && elements.Length > 0)
+            if (provider.TryGetRowBoundsForSelectable(selectedObj, out RectTransform[] rowRects, out canDecrease, out canIncrease) &&
+                rowRects != null && rowRects.Length > 0 &&
+                TryGetCombinedScreenRect(rowRects, out rowCenter, out rowSize))
             {
-                if (TryGetCombinedScreenBounds(elements, out rowCenter, out rowSize))
-                {
-                    textScopeRoot = elements[0] != null ? elements[0].transform : selectedObj.transform;
-                    showAdjustChevrons = true;
-                    return true;
-                }
+                textRoot = rowRects[0] != null ? rowRects[0].transform : selectedObj.transform;
+                showArrows = true;
+                return true;
             }
         }
 
-        // 2. Filas de opciones (Sliders de Audio, Dropdowns y Toggles de Gráficos)
+        // 2. Filas de opciones (Sliders, Dropdowns, Toggles)
         bool isSlider = selectedObj.TryGetComponent<Slider>(out var slider);
         bool isDropdown = selectedObj.TryGetComponent<TMP_Dropdown>(out _);
         bool isToggle = !isDropdown && selectedObj.TryGetComponent<Toggle>(out _);
 
-        // Si el Toggle es un ítem dentro de una lista desplegable abierta ("Dropdown List"), resaltar solo ese ítem
-        if (isToggle && IsInsideDropdownPopupList(selectedObj.transform))
-        {
+        if (isToggle && IsDropdownItem(selectedObj.transform))
             return false;
-        }
 
         if (isSlider || isDropdown || isToggle)
         {
             if (isSlider && slider != null)
             {
-                showAdjustChevrons = true;
+                showArrows = true;
                 canDecrease = slider.value > slider.minValue + 0.001f;
                 canIncrease = slider.value < slider.maxValue - 0.001f;
             }
 
-            RectTransform parentRow = controlRect.parent as RectTransform;
-            if (parentRow != null && IsLikelyOptionRowContainer(parentRow, controlSize))
+            RectTransform parentRow = elementRect.parent as RectTransform;
+            if (parentRow != null && IsOptionRow(parentRow, elementSize) &&
+                TryGetChildrenScreenRect(parentRow, out rowCenter, out rowSize))
             {
-                if (TryGetCombinedChildrenScreenBounds(parentRow, out rowCenter, out rowSize))
-                {
-                    textScopeRoot = parentRow;
-                    return Vector2.Distance(rowSize, controlSize) > 28f;
-                }
+                textRoot = parentRow;
+                return Vector2.Distance(rowSize, elementSize) > 28f;
             }
         }
 
         return false;
     }
 
-    private static bool IsInsideDropdownPopupList(Transform t)
+    private static bool IsDropdownItem(Transform t)
     {
         Transform cur = t;
         int depth = 0;
@@ -430,140 +784,161 @@ public class GothicMenuSelectionFeedback : MonoBehaviour
         return false;
     }
 
-    private bool IsLikelyOptionRowContainer(RectTransform parentRow, Vector2 controlSize)
+    private bool IsOptionRow(RectTransform parentRow, Vector2 controlSize)
     {
-        // Una fila horizontal contiene la etiqueta de la opción + su control (1 a 4 controles/hijos), no todo el panel
-        Selectable[] childSelectables = parentRow.GetComponentsInChildren<Selectable>(false);
-        if (childSelectables.Length > 3)
+        Selectable[] rowControls = parentRow.GetComponentsInChildren<Selectable>(false);
+        if (rowControls.Length > 3)
             return false;
 
-        if (!TryGetCombinedChildrenScreenBounds(parentRow, out _, out Vector2 parentBoundsSize))
+        if (!TryGetChildrenScreenRect(parentRow, out _, out Vector2 parentSize))
             return false;
 
-        return parentBoundsSize.y <= Mathf.Max(controlSize.y * 2.6f, Screen.height * 0.14f) &&
-               parentBoundsSize.x >= controlSize.x * 1.15f;
+        return parentSize.y <= Mathf.Max(controlSize.y * 2.6f, Screen.height * 0.14f) &&
+               parentSize.x >= controlSize.x * 1.15f;
     }
 
-    private void ApplyGothicLayoutAndAnimation(
+    private void AnimateModularFrame(
         float scale,
-        bool showSubControlFrame,
+        bool showSubFrame,
         bool showChevrons,
         bool canDecrease,
         bool canIncrease,
         bool isInteractable)
     {
-        float breathWave = Mathf.Sin(Time.unscaledTime * _breathingSpeed);
-        float breath01 = (breathWave + 1f) * 0.5f;
-        float flareT = _emberFlareTimer > 0f ? Mathf.Clamp01(_emberFlareTimer / EmberFlareDuration) : 0f;
-        float pulseExpand = flareT * (6f * scale);
+        float wave = Mathf.Sin(Time.unscaledTime * _pulseSpeed);
+        float wave01 = (wave + 1f) * 0.5f;
+        float flashT = _flashTimer > 0f ? Mathf.Clamp01(_flashTimer / FlashDuration) : 0f;
+        float flashExpand = flashT * (6f * scale);
 
-        Vector2 finalSize = _currentPrimarySize + new Vector2(pulseExpand * 2f, pulseExpand * 0.7f);
-        _primaryRoot.anchoredPosition = _currentPrimaryCenter;
-        _primaryRoot.sizeDelta = finalSize;
+        Vector2 finalSize = _currentSize + new Vector2(flashExpand * 2f, flashExpand * 0.7f);
+        _frameRect.anchoredPosition = _currentCenter;
+        _frameRect.sizeDelta = finalSize;
 
-        Color goldColor = Color.Lerp(_filigreeGoldColor, _flareGoldColor, flareT);
+        Color borderCol = Color.Lerp(_borderColor, _flashColor, flashT);
         if (!isInteractable)
-            goldColor.a *= 0.55f;
+            borderCol.a *= 0.55f;
 
-        Color bandColor = Color.Lerp(_emberBandColor, new Color(0.98f, 0.78f, 0.38f, 0.42f), flareT);
-        bandColor.a *= Mathf.Lerp(0.86f, 1.08f, breath01);
-        _emberGlowBand.color = bandColor;
+        Color glowCol = Color.Lerp(_glowColor, new Color(0.98f, 0.78f, 0.38f, 0.42f), flashT);
+        glowCol.a *= Mathf.Lerp(0.86f, 1.08f, wave01);
+        _glowImage.color = glowCol;
 
-        Color shadowColor = _obsidianShadowColor;
-        shadowColor.a *= Mathf.Lerp(0.9f, 1.0f, breath01);
-        _shadowBackplate.color = shadowColor;
+        Color shadowCol = _shadowColor;
+        shadowCol.a *= Mathf.Lerp(0.9f, 1.0f, wave01);
+        _shadowImage.color = shadowCol;
 
-        float hairlineHeight = Mathf.Max(1.6f, 2.2f * scale);
-        _topFiligreeLine.rectTransform.sizeDelta = new Vector2(0f, hairlineHeight);
-        _bottomFiligreeLine.rectTransform.sizeDelta = new Vector2(0f, hairlineHeight);
-        _topFiligreeLine.color = goldColor;
-        _bottomFiligreeLine.color = goldColor;
+        float lineThickness = Mathf.Max(1.6f, 2.2f * scale);
+        _topLine.rectTransform.sizeDelta = new Vector2(0f, lineThickness);
+        _bottomLine.rectTransform.sizeDelta = new Vector2(0f, lineThickness);
+        _topLine.color = borderCol;
+        _bottomLine.color = borderCol;
 
-        float diamondSize = Mathf.Lerp(9f, 11.5f, flareT) * scale;
-        _topCenterDiamond.rectTransform.sizeDelta = new Vector2(diamondSize, diamondSize);
-        _bottomCenterDiamond.rectTransform.sizeDelta = new Vector2(diamondSize, diamondSize);
-        _topCenterDiamond.color = goldColor;
-        _bottomCenterDiamond.color = goldColor;
+        float diamondSize = Mathf.Lerp(9f, 11.5f, flashT) * scale;
+        _topDiamond.rectTransform.sizeDelta = new Vector2(diamondSize, diamondSize);
+        _bottomDiamond.rectTransform.sizeDelta = new Vector2(diamondSize, diamondSize);
+        _topDiamond.color = borderCol;
+        _bottomDiamond.color = borderCol;
 
-        // Remates laterales en punta de lanza gótica (respiración suave hacia adentro/afuera)
-        float finialSize = Mathf.Clamp(finalSize.y * 0.62f, 20f * scale, 34f * scale);
-        float breathOffset = (breathWave * _finialBreathPixels * scale) + (flareT * 4f * scale);
-        float lateralPad = (8f * scale) + breathOffset;
+        float arrowSize = Mathf.Clamp(finalSize.y * 0.62f, 20f * scale, 34f * scale);
+        float arrowOffset = (8f * scale) + (wave * _sideArrowBreath * scale) + (flashT * 4f * scale);
 
-        _leftFinialRect.sizeDelta = new Vector2(finialSize, finialSize);
-        _rightFinialRect.sizeDelta = new Vector2(finialSize, finialSize);
-        _leftFinialRect.anchoredPosition = new Vector2(-lateralPad, 0f);
-        _rightFinialRect.anchoredPosition = new Vector2(lateralPad, 0f);
-        _leftFinialImage.color = goldColor;
-        _rightFinialImage.color = goldColor;
+        _leftArrowRect.sizeDelta = new Vector2(arrowSize, arrowSize);
+        _rightArrowRect.sizeDelta = new Vector2(arrowSize, arrowSize);
+        _leftArrowRect.anchoredPosition = new Vector2(-arrowOffset, 0f);
+        _rightArrowRect.anchoredPosition = new Vector2(arrowOffset, 0f);
+        _leftArrowImage.color = borderCol;
+        _rightArrowImage.color = borderCol;
 
         float cornerSize = Mathf.Clamp(finalSize.y * 0.34f, 10f * scale, 18f * scale);
-        Color cornerColor = goldColor;
-        cornerColor.a *= 0.85f;
+        Color cornerCol = borderCol;
+        cornerCol.a *= 0.85f;
         for (int i = 0; i < 4; i++)
         {
-            _cornerBrackets[i].rectTransform.sizeDelta = new Vector2(cornerSize, cornerSize);
-            _cornerBrackets[i].color = cornerColor;
+            _cornerImages[i].rectTransform.sizeDelta = new Vector2(cornerSize, cornerSize);
+            _cornerImages[i].color = cornerCol;
         }
 
-        // Sub-marco del control puntual (cuando se resalta una fila completa de estadística u opción)
-        bool displaySub = showSubControlFrame || showChevrons;
-        if (_subControlRoot.gameObject.activeSelf != displaySub)
-            _subControlRoot.gameObject.SetActive(displaySub);
+        bool displaySub = showSubFrame || showChevrons;
+        if (_subFrameRect.gameObject.activeSelf != displaySub)
+            _subFrameRect.gameObject.SetActive(displaySub);
 
         if (displaySub)
         {
-            _subControlRoot.anchoredPosition = _currentSubCenter;
-            _subControlRoot.sizeDelta = _currentSubSize + new Vector2(pulseExpand, pulseExpand * 0.5f);
+            _subFrameRect.anchoredPosition = _currentSubCenter;
+            _subFrameRect.sizeDelta = _currentSubSize + new Vector2(flashExpand, flashExpand * 0.5f);
 
-            float subBorderThickness = Mathf.Max(1.4f, 1.8f * scale);
-            Color subColor = Color.Lerp(goldColor, _flareGoldColor, 0.35f);
-            subColor.a = showSubControlFrame ? 0.85f : 0f;
+            float subThickness = Mathf.Max(1.4f, 1.8f * scale);
+            Color subCol = Color.Lerp(borderCol, _flashColor, 0.35f);
+            subCol.a = showSubFrame ? 0.85f : 0f;
 
             for (int i = 0; i < 4; i++)
             {
-                _subControlBorders[i].color = subColor;
-                RectTransform brt = _subControlBorders[i].rectTransform;
-                brt.sizeDelta = (i < 2) ? new Vector2(0f, subBorderThickness) : new Vector2(subBorderThickness, 0f);
+                _subFrameBorders[i].color = subCol;
+                RectTransform brt = _subFrameBorders[i].rectTransform;
+                brt.sizeDelta = (i < 2) ? new Vector2(0f, subThickness) : new Vector2(subThickness, 0f);
             }
 
-            if (_leftAdjustChevron.gameObject.activeSelf != showChevrons)
-                _leftAdjustChevron.gameObject.SetActive(showChevrons);
-            if (_rightAdjustChevron.gameObject.activeSelf != showChevrons)
-                _rightAdjustChevron.gameObject.SetActive(showChevrons);
+            if (_leftChevronText.gameObject.activeSelf != showChevrons)
+                _leftChevronText.gameObject.SetActive(showChevrons);
+            if (_rightChevronText.gameObject.activeSelf != showChevrons)
+                _rightChevronText.gameObject.SetActive(showChevrons);
 
             if (showChevrons)
             {
-                float chevSlide = Mathf.Abs(breathWave) * (3.5f * scale);
+                float slide = Mathf.Abs(wave) * (3.5f * scale);
                 float fontSize = Mathf.Clamp(16f * scale, 12f, 24f);
 
-                _leftAdjustChevron.fontSize = fontSize;
-                _rightAdjustChevron.fontSize = fontSize;
+                _leftChevronText.fontSize = fontSize;
+                _rightChevronText.fontSize = fontSize;
+                _leftChevronText.rectTransform.anchoredPosition = new Vector2(-(12f * scale) - slide, 0f);
+                _rightChevronText.rectTransform.anchoredPosition = new Vector2((12f * scale) + slide, 0f);
 
-                _leftAdjustChevron.rectTransform.anchoredPosition = new Vector2(-(12f * scale) - chevSlide, 0f);
-                _rightAdjustChevron.rectTransform.anchoredPosition = new Vector2((12f * scale) + chevSlide, 0f);
-
-                Color leftCol = goldColor;
+                Color leftCol = borderCol;
                 leftCol.a = canDecrease ? 0.95f : 0.22f;
-                _leftAdjustChevron.color = leftCol;
+                _leftChevronText.color = leftCol;
 
-                Color rightCol = goldColor;
+                Color rightCol = borderCol;
                 rightCol.a = canIncrease ? 0.95f : 0.22f;
-                _rightAdjustChevron.color = rightCol;
+                _rightChevronText.color = rightCol;
             }
         }
     }
 
-    private void UpdateIlluminatedTexts(Transform scopeRoot)
+    private void DetectConfirmPulse()
     {
-        RestoreAllTintedTexts();
-        if (scopeRoot == null) return;
-
-        // No alterar el texto interno de un InputField editable
-        if (scopeRoot.TryGetComponent<TMP_InputField>(out _))
+        if (_selectedElement == null || !_selectedElement.gameObject.activeInHierarchy)
             return;
 
-        TMP_Text[] texts = scopeRoot.GetComponentsInChildren<TMP_Text>(false);
+        bool submitPressed =
+            (Gamepad.current != null && Gamepad.current.buttonSouth.wasPressedThisFrame) ||
+            (Keyboard.current != null && (Keyboard.current.enterKey.wasPressedThisFrame || Keyboard.current.spaceKey.wasPressedThisFrame));
+
+        if (submitPressed)
+        {
+            _flashTimer = FlashDuration;
+            return;
+        }
+
+        if (_selectedElement is Slider)
+        {
+            bool horizontalAdjust =
+                (Gamepad.current != null && (Gamepad.current.dpad.left.wasPressedThisFrame ||
+                                             Gamepad.current.dpad.right.wasPressedThisFrame)) ||
+                (Keyboard.current != null && (Keyboard.current.aKey.wasPressedThisFrame ||
+                                              Keyboard.current.dKey.wasPressedThisFrame ||
+                                              Keyboard.current.leftArrowKey.wasPressedThisFrame ||
+                                              Keyboard.current.rightArrowKey.wasPressedThisFrame));
+            if (horizontalAdjust)
+                _flashTimer = FlashDuration * 0.75f;
+        }
+    }
+
+    private void HighlightTexts(Transform root)
+    {
+        RestoreOriginalTexts();
+        if (root == null || root.TryGetComponent<TMP_InputField>(out _))
+            return;
+
+        TMP_Text[] texts = root.GetComponentsInChildren<TMP_Text>(false);
         for (int i = 0; i < texts.Length; i++)
         {
             TMP_Text t = texts[i];
@@ -571,55 +946,161 @@ public class GothicMenuSelectionFeedback : MonoBehaviour
                 continue;
 
             Color orig = t.color;
-            // Solo iluminar textos neutros/grisáceos/blancos para respetar colores semánticos (ej. errores en rojo)
-            float maxChannelDiff = Mathf.Max(Mathf.Abs(orig.r - orig.g), Mathf.Max(Mathf.Abs(orig.g - orig.b), Mathf.Abs(orig.r - orig.b)));
-            if (maxChannelDiff <= 0.22f && orig.a > 0.2f)
+            float diff = Mathf.Max(Mathf.Abs(orig.r - orig.g), Mathf.Max(Mathf.Abs(orig.g - orig.b), Mathf.Abs(orig.r - orig.b)));
+            if (diff <= 0.22f && orig.a > 0.2f)
             {
-                _tintedTextsOriginalColors[t] = orig;
-                Color illuminated = _selectedTextColor;
-                illuminated.a = Mathf.Max(orig.a, 0.95f);
-                t.color = illuminated;
+                _originalTextColors[t] = orig;
+                Color activeCol = _selectedTextColor;
+                activeCol.a = Mathf.Max(orig.a, 0.95f);
+                t.color = activeCol;
             }
         }
     }
 
-    private void RestoreAllTintedTexts()
+    private void RestoreOriginalTexts()
     {
-        if (_tintedTextsOriginalColors.Count == 0) return;
+        if (_originalTextColors.Count == 0)
+            return;
 
-        foreach (var kvp in _tintedTextsOriginalColors)
+        foreach (var pair in _originalTextColors)
         {
-            if (kvp.Key != null)
-                kvp.Key.color = kvp.Value;
+            if (pair.Key != null)
+                pair.Key.color = pair.Value;
         }
-        _tintedTextsOriginalColors.Clear();
+        _originalTextColors.Clear();
     }
 
-    private bool TryGetCombinedChildrenScreenBounds(RectTransform root, out Vector2 center, out Vector2 size)
+    // =========================================================================
+    // UTILIDADES DE EVENT SYSTEM, INPUT MODULE Y BOUNDS
+    // =========================================================================
+
+    public void RegisterRowProvider(IGothicRowHighlightProvider provider)
+    {
+        if (provider != null && !_rowProviders.Contains(provider))
+            _rowProviders.Add(provider);
+    }
+
+    public void UnregisterRowProvider(IGothicRowHighlightProvider provider)
+    {
+        if (provider != null)
+            _rowProviders.Remove(provider);
+    }
+
+    public static void TriggerEmberPulse()
+    {
+        if (Instance != null)
+            Instance._flashTimer = FlashDuration;
+    }
+
+    private void FindRowProvidersInScene()
+    {
+        _rowProviders.Clear();
+        MonoBehaviour[] scripts = FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        for (int i = 0; i < scripts.Length; i++)
+        {
+            if (scripts[i] is IGothicRowHighlightProvider provider)
+                _rowProviders.Add(provider);
+        }
+    }
+
+    public static void EnsureCleanSceneUIInputModules()
+    {
+        InputSystemUIInputModule[] modules = FindObjectsByType<InputSystemUIInputModule>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+
+        for (int i = 0; i < modules.Length; i++)
+        {
+            InputSystemUIInputModule module = modules[i];
+            if (module == null)
+                continue;
+
+            module.moveRepeatDelay = 0.5f;
+            module.moveRepeatRate = 0.1f;
+
+            bool usesProjectAsset = module.actionsAsset != null &&
+                                    module.actionsAsset.name == "PlayerInputActions" &&
+                                    module.move != null;
+            if (usesProjectAsset)
+                continue;
+
+            if (s_FallbackUIActions == null)
+            {
+                s_FallbackUIActions = new PlayerInputActions();
+                if (!s_QuittingHooked)
+                {
+                    s_QuittingHooked = true;
+                    Application.quitting += CleanupFallbackUIActions;
+                }
+            }
+
+            if (module.move != null && module.move.action != null && module.move.action.enabled)
+                module.move.action.Disable();
+
+            module.actionsAsset = s_FallbackUIActions.asset;
+            module.point = InputActionReference.Create(s_FallbackUIActions.UI.Point);
+            module.move = InputActionReference.Create(s_FallbackUIActions.UI.Navigate);
+            module.submit = InputActionReference.Create(s_FallbackUIActions.UI.Submit);
+            module.cancel = InputActionReference.Create(s_FallbackUIActions.UI.Cancel);
+            module.leftClick = InputActionReference.Create(s_FallbackUIActions.UI.Click);
+            module.middleClick = InputActionReference.Create(s_FallbackUIActions.UI.MiddleClick);
+            module.rightClick = InputActionReference.Create(s_FallbackUIActions.UI.RightClick);
+            module.scrollWheel = InputActionReference.Create(s_FallbackUIActions.UI.ScrollWheel);
+            module.trackedDevicePosition = null;
+            module.trackedDeviceOrientation = null;
+        }
+    }
+
+    public static void ResetUINavigationState()
+    {
+        if (EventSystem.current == null)
+            return;
+
+        if (EventSystem.current.currentInputModule is InputSystemUIInputModule module)
+        {
+            module.moveRepeatDelay = 0.5f;
+            InputAction moveAction = module.move != null ? module.move.action : null;
+            if (moveAction != null && moveAction.enabled)
+            {
+                moveAction.Disable();
+                moveAction.Enable();
+            }
+        }
+    }
+
+    private static void CleanupFallbackUIActions()
+    {
+        if (s_FallbackUIActions != null)
+        {
+            s_FallbackUIActions.Disable();
+            s_FallbackUIActions.Dispose();
+            s_FallbackUIActions = null;
+        }
+    }
+
+    private bool TryGetChildrenScreenRect(RectTransform root, out Vector2 center, out Vector2 size)
     {
         Graphic[] graphics = root.GetComponentsInChildren<Graphic>(false);
         if (graphics == null || graphics.Length == 0)
-            return TryGetScreenBounds(root, out center, out size);
+            return TryGetElementScreenRect(root, out center, out size);
 
         RectTransform[] rects = new RectTransform[graphics.Length];
         for (int i = 0; i < graphics.Length; i++)
             rects[i] = graphics[i].rectTransform;
 
-        return TryGetCombinedScreenBounds(rects, out center, out size);
+        return TryGetCombinedScreenRect(rects, out center, out size);
     }
 
-    private bool TryGetCombinedScreenBounds(RectTransform[] elements, out Vector2 center, out Vector2 size)
+    private bool TryGetCombinedScreenRect(RectTransform[] rects, out Vector2 center, out Vector2 size)
     {
         center = Vector2.zero;
         size = Vector2.zero;
 
-        bool hasAny = false;
+        bool found = false;
         Vector2 min = new(float.MaxValue, float.MaxValue);
         Vector2 max = new(float.MinValue, float.MinValue);
 
-        for (int i = 0; i < elements.Length; i++)
+        for (int i = 0; i < rects.Length; i++)
         {
-            RectTransform rt = elements[i];
+            RectTransform rt = rects[i];
             if (rt == null || !rt.gameObject.activeInHierarchy)
                 continue;
 
@@ -627,20 +1108,22 @@ public class GothicMenuSelectionFeedback : MonoBehaviour
             {
                 min = Vector2.Min(min, rtMin);
                 max = Vector2.Max(max, rtMax);
-                hasAny = true;
+                found = true;
             }
         }
 
-        if (!hasAny) return false;
+        if (!found)
+            return false;
 
         size = max - min;
-        if (size.x < 4f || size.y < 4f) return false;
+        if (size.x < 4f || size.y < 4f)
+            return false;
 
         center = (min + max) * 0.5f;
         return true;
     }
 
-    private bool TryGetScreenBounds(RectTransform target, out Vector2 center, out Vector2 size)
+    private bool TryGetElementScreenRect(RectTransform target, out Vector2 center, out Vector2 size)
     {
         center = Vector2.zero;
         size = Vector2.zero;
@@ -670,10 +1153,10 @@ public class GothicMenuSelectionFeedback : MonoBehaviour
                 uiCam = root.worldCamera;
         }
 
-        target.GetWorldCorners(_worldCornersBuffer);
+        target.GetWorldCorners(_cornersBuffer);
         for (int i = 0; i < 4; i++)
         {
-            Vector2 pt = RectTransformUtility.WorldToScreenPoint(uiCam, _worldCornersBuffer[i]);
+            Vector2 pt = RectTransformUtility.WorldToScreenPoint(uiCam, _cornersBuffer[i]);
             min = Vector2.Min(min, pt);
             max = Vector2.Max(max, pt);
         }
@@ -681,70 +1164,61 @@ public class GothicMenuSelectionFeedback : MonoBehaviour
         return (max.x - min.x) >= 2f && (max.y - min.y) >= 2f;
     }
 
-    private void SetOverlayVisible(bool visible)
+    private void SetFrameVisible(bool visible)
     {
-        if (_primaryRoot != null && _primaryRoot.gameObject.activeSelf != visible)
-            _primaryRoot.gameObject.SetActive(visible);
+        if (_frameRect != null && _frameRect.gameObject.activeSelf != visible)
+            _frameRect.gameObject.SetActive(visible);
 
-        if (!visible && _subControlRoot != null && _subControlRoot.gameObject.activeSelf)
-            _subControlRoot.gameObject.SetActive(false);
+        if (!visible && _subFrameRect != null && _subFrameRect.gameObject.activeSelf)
+            _subFrameRect.gameObject.SetActive(false);
     }
 
     // =========================================================================
-    // CONSTRUCCIÓN DE LA JERARQUÍA UI Y TEXTURAS PROCEDURALES GÓTICAS
+    // CREACIÓN DEL MARCO MODULAR Y TEXTURAS GÓTICAS
     // =========================================================================
 
-    private void BuildOverlayHierarchy()
+    private void CreateOverlayUI()
     {
-        GameObject canvasObj = new("GothicSelectionOverlayCanvas");
+        GameObject canvasObj = new("SelectionFeedbackCanvas");
         canvasObj.transform.SetParent(transform, false);
 
-        _overlayCanvas = canvasObj.AddComponent<Canvas>();
-        _overlayCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
-        // Superior a TMP_Dropdown popup list (sortingOrder = 30000) para verse también sobre listas desplegables
-        _overlayCanvas.sortingOrder = 30100;
+        _canvas = canvasObj.AddComponent<Canvas>();
+        _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        _canvas.sortingOrder = 30100;
 
         CanvasScaler scaler = canvasObj.AddComponent<CanvasScaler>();
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
 
-        _rootCanvasGroup = canvasObj.AddComponent<CanvasGroup>();
-        _rootCanvasGroup.interactable = false;
-        _rootCanvasGroup.blocksRaycasts = false;
+        CanvasGroup group = canvasObj.AddComponent<CanvasGroup>();
+        group.interactable = false;
+        group.blocksRaycasts = false;
 
-        // Contenedor primario
-        GameObject primaryObj = new("GothicPrimaryHighlight");
-        primaryObj.transform.SetParent(canvasObj.transform, false);
-        _primaryRoot = primaryObj.AddComponent<RectTransform>();
-        _primaryRoot.anchorMin = Vector2.zero;
-        _primaryRoot.anchorMax = Vector2.zero;
-        _primaryRoot.pivot = new Vector2(0.5f, 0.5f);
+        GameObject frameObj = new("ModularSelectionFrame");
+        frameObj.transform.SetParent(canvasObj.transform, false);
+        _frameRect = frameObj.AddComponent<RectTransform>();
+        _frameRect.anchorMin = Vector2.zero;
+        _frameRect.anchorMax = Vector2.zero;
+        _frameRect.pivot = new Vector2(0.5f, 0.5f);
 
-        // Sombra abisal difuminada + banda de brasa dorada estilo Dark Souls
-        _shadowBackplate = CreateStretchedChildImage("ObsidianVignette", _primaryRoot, _emberBandSprite, _obsidianShadowColor);
-        _emberGlowBand = CreateStretchedChildImage("EmberGlowBand", _primaryRoot, _emberBandSprite, _emberBandColor);
+        _shadowImage = CreateStretchedImage("Shadow", _frameRect, _bandSprite, _shadowColor);
+        _glowImage = CreateStretchedImage("Glow", _frameRect, _bandSprite, _glowColor);
 
-        // Líneas de filigrana superior e inferior afiladas en los extremos
-        _topFiligreeLine = CreateEdgeLine("TopFiligreeHairline", _primaryRoot, isTop: true);
-        _bottomFiligreeLine = CreateEdgeLine("BottomFiligreeHairline", _primaryRoot, isTop: false);
+        _topLine = CreateHorizontalLine("TopLine", _frameRect, isTop: true);
+        _bottomLine = CreateHorizontalLine("BottomLine", _frameRect, isTop: false);
 
-        // Nodos centrales en diamante de 4 puntas (eco del divisor de ROTBOUND)
-        _topCenterDiamond = CreateCenterDiamond("TopDiamondNode", _primaryRoot, anchorY: 1f);
-        _bottomCenterDiamond = CreateCenterDiamond("BottomDiamondNode", _primaryRoot, anchorY: 0f);
+        _topDiamond = CreateCenterDiamond("TopDiamond", _frameRect, anchorY: 1f);
+        _bottomDiamond = CreateCenterDiamond("BottomDiamond", _frameRect, anchorY: 0f);
 
-        // Remates laterales en punta de lanza gótica (izquierda y derecha)
-        _leftFinialImage = CreateLateralFinial("LeftGothicFinial", _primaryRoot, isLeft: true, out _leftFinialRect);
-        _rightFinialImage = CreateLateralFinial("RightGothicFinial", _primaryRoot, isLeft: false, out _rightFinialRect);
+        _leftArrowImage = CreateSideArrow("LeftArrow", _frameRect, isLeft: true, out _leftArrowRect);
+        _rightArrowImage = CreateSideArrow("RightArrow", _frameRect, isLeft: false, out _rightArrowRect);
 
-        // Esquinas de filigrana gótica
-        CreateCornerBrackets(_primaryRoot);
+        CreateCorners(_frameRect);
+        CreateSubFrame(canvasObj.transform);
 
-        // Sub-marco secundario para controles dentro de filas (flechas +/-, sliders, dropdowns)
-        BuildSubControlFrame(canvasObj.transform);
-
-        SetOverlayVisible(false);
+        SetFrameVisible(false);
     }
 
-    private static Image CreateStretchedChildImage(string name, RectTransform parent, Sprite sprite, Color color)
+    private static Image CreateStretchedImage(string name, RectTransform parent, Sprite sprite, Color color)
     {
         GameObject go = new(name);
         go.transform.SetParent(parent, false);
@@ -761,7 +1235,7 @@ public class GothicMenuSelectionFeedback : MonoBehaviour
         return img;
     }
 
-    private Image CreateEdgeLine(string name, RectTransform parent, bool isTop)
+    private Image CreateHorizontalLine(string name, RectTransform parent, bool isTop)
     {
         GameObject go = new(name);
         go.transform.SetParent(parent, false);
@@ -775,8 +1249,8 @@ public class GothicMenuSelectionFeedback : MonoBehaviour
 
         Image img = go.AddComponent<Image>();
         img.raycastTarget = false;
-        img.sprite = _taperedLineSprite;
-        img.color = _filigreeGoldColor;
+        img.sprite = _lineSprite;
+        img.color = _borderColor;
         return img;
     }
 
@@ -793,12 +1267,12 @@ public class GothicMenuSelectionFeedback : MonoBehaviour
 
         Image img = go.AddComponent<Image>();
         img.raycastTarget = false;
-        img.sprite = _diamondCrestSprite;
-        img.color = _filigreeGoldColor;
+        img.sprite = _diamondSprite;
+        img.color = _borderColor;
         return img;
     }
 
-    private Image CreateLateralFinial(string name, RectTransform parent, bool isLeft, out RectTransform rect)
+    private Image CreateSideArrow(string name, RectTransform parent, bool isLeft, out RectTransform rect)
     {
         GameObject go = new(name);
         go.transform.SetParent(parent, false);
@@ -812,33 +1286,20 @@ public class GothicMenuSelectionFeedback : MonoBehaviour
 
         Image img = go.AddComponent<Image>();
         img.raycastTarget = false;
-        img.sprite = _gothicFinialSprite;
+        img.sprite = _arrowSprite;
         img.preserveAspect = true;
-        img.color = _filigreeGoldColor;
+        img.color = _borderColor;
         return img;
     }
 
-    private void CreateCornerBrackets(RectTransform parent)
+    private void CreateCorners(RectTransform parent)
     {
-        // 0=TopLeft, 1=TopRight, 2=BottomLeft, 3=BottomRight
-        Vector2[] anchors =
-        {
-            new(0f, 1f),
-            new(1f, 1f),
-            new(0f, 0f),
-            new(1f, 0f)
-        };
-        Vector3[] scales =
-        {
-            new(1f, 1f, 1f),
-            new(-1f, 1f, 1f),
-            new(1f, -1f, 1f),
-            new(-1f, -1f, 1f)
-        };
+        Vector2[] anchors = { new(0f, 1f), new(1f, 1f), new(0f, 0f), new(1f, 0f) };
+        Vector3[] scales = { new(1f, 1f, 1f), new(-1f, 1f, 1f), new(1f, -1f, 1f), new(-1f, -1f, 1f) };
 
         for (int i = 0; i < 4; i++)
         {
-            GameObject go = new($"GothicCorner_{i}");
+            GameObject go = new($"Corner_{i}");
             go.transform.SetParent(parent, false);
             RectTransform rt = go.AddComponent<RectTransform>();
             rt.anchorMin = anchors[i];
@@ -850,32 +1311,32 @@ public class GothicMenuSelectionFeedback : MonoBehaviour
 
             Image img = go.AddComponent<Image>();
             img.raycastTarget = false;
-            img.sprite = _cornerBracketSprite;
-            img.color = _filigreeGoldColor;
-            _cornerBrackets[i] = img;
+            img.sprite = _cornerSprite;
+            img.color = _borderColor;
+            _cornerImages[i] = img;
         }
     }
 
-    private void BuildSubControlFrame(Transform canvasParent)
+    private void CreateSubFrame(Transform canvasParent)
     {
-        GameObject subObj = new("GothicSubControlFocus");
+        GameObject subObj = new("SubControlFrame");
         subObj.transform.SetParent(canvasParent, false);
-        _subControlRoot = subObj.AddComponent<RectTransform>();
-        _subControlRoot.anchorMin = Vector2.zero;
-        _subControlRoot.anchorMax = Vector2.zero;
-        _subControlRoot.pivot = new Vector2(0.5f, 0.5f);
+        _subFrameRect = subObj.AddComponent<RectTransform>();
+        _subFrameRect.anchorMin = Vector2.zero;
+        _subFrameRect.anchorMax = Vector2.zero;
+        _subFrameRect.pivot = new Vector2(0.5f, 0.5f);
 
         string[] names = { "Top", "Bottom", "Left", "Right" };
         for (int i = 0; i < 4; i++)
         {
             GameObject b = new(names[i]);
-            b.transform.SetParent(_subControlRoot, false);
+            b.transform.SetParent(_subFrameRect, false);
             RectTransform rt = b.AddComponent<RectTransform>();
             Image img = b.AddComponent<Image>();
             img.raycastTarget = false;
-            img.sprite = (i < 2) ? _taperedLineSprite : null;
-            img.color = _filigreeGoldColor;
-            _subControlBorders[i] = img;
+            img.sprite = (i < 2) ? _lineSprite : null;
+            img.color = _borderColor;
+            _subFrameBorders[i] = img;
 
             switch (i)
             {
@@ -902,12 +1363,12 @@ public class GothicMenuSelectionFeedback : MonoBehaviour
             }
         }
 
-        _leftAdjustChevron = CreateAdjustChevron("LeftChevron", _subControlRoot, isLeft: true);
-        _rightAdjustChevron = CreateAdjustChevron("RightChevron", _subControlRoot, isLeft: false);
+        _leftChevronText = CreateChevronText("LeftChevron", _subFrameRect, isLeft: true);
+        _rightChevronText = CreateChevronText("RightChevron", _subFrameRect, isLeft: false);
         subObj.SetActive(false);
     }
 
-    private TextMeshProUGUI CreateAdjustChevron(string name, RectTransform parent, bool isLeft)
+    private TextMeshProUGUI CreateChevronText(string name, RectTransform parent, bool isLeft)
     {
         GameObject go = new(name);
         go.transform.SetParent(parent, false);
@@ -923,31 +1384,31 @@ public class GothicMenuSelectionFeedback : MonoBehaviour
         tmp.alignment = TextAlignmentOptions.Center;
         tmp.text = isLeft ? "◄" : "►";
         tmp.fontSize = 16f;
-        tmp.color = _filigreeGoldColor;
+        tmp.color = _borderColor;
         return tmp;
     }
 
-    private void GenerateGothicSprites()
+    private void CreateSprites()
     {
-        _emberBandTex = BuildFeatheredBandTexture(128, 64);
-        _emberBandSprite = Sprite.Create(_emberBandTex, new Rect(0, 0, 128, 64), new Vector2(0.5f, 0.5f));
+        _bandTex = CreateBandTexture(128, 64);
+        _bandSprite = Sprite.Create(_bandTex, new Rect(0, 0, 128, 64), new Vector2(0.5f, 0.5f));
 
-        _taperedLineTex = BuildTaperedFiligreeLineTexture(128, 8);
-        _taperedLineSprite = Sprite.Create(_taperedLineTex, new Rect(0, 0, 128, 8), new Vector2(0.5f, 0.5f));
+        _lineTex = CreateLineTexture(128, 8);
+        _lineSprite = Sprite.Create(_lineTex, new Rect(0, 0, 128, 8), new Vector2(0.5f, 0.5f));
 
-        _gothicFinialTex = BuildGothicSpearFinialTexture(64);
-        _gothicFinialSprite = Sprite.Create(_gothicFinialTex, new Rect(0, 0, 64, 64), new Vector2(0.5f, 0.5f));
+        _arrowTex = CreateSpearArrowTexture(64);
+        _arrowSprite = Sprite.Create(_arrowTex, new Rect(0, 0, 64, 64), new Vector2(0.5f, 0.5f));
 
-        _diamondCrestTex = BuildFourPointStarTexture(32);
-        _diamondCrestSprite = Sprite.Create(_diamondCrestTex, new Rect(0, 0, 32, 32), new Vector2(0.5f, 0.5f));
+        _diamondTex = CreateDiamondTexture(32);
+        _diamondSprite = Sprite.Create(_diamondTex, new Rect(0, 0, 32, 32), new Vector2(0.5f, 0.5f));
 
-        _cornerBracketTex = BuildGothicCornerTexture(32);
-        _cornerBracketSprite = Sprite.Create(_cornerBracketTex, new Rect(0, 0, 32, 32), new Vector2(0f, 1f));
+        _cornerTex = CreateCornerTexture(32);
+        _cornerSprite = Sprite.Create(_cornerTex, new Rect(0, 0, 32, 32), new Vector2(0f, 1f));
     }
 
-    private static Texture2D BuildFeatheredBandTexture(int width, int height)
+    private static Texture2D CreateBandTexture(int width, int height)
     {
-        Texture2D tex = CreateCleanTexture(width, height);
+        Texture2D tex = NewTexture(width, height);
         Color[] pixels = new Color[width * height];
 
         for (int y = 0; y < height; y++)
@@ -959,8 +1420,7 @@ public class GothicMenuSelectionFeedback : MonoBehaviour
             {
                 float nx = Mathf.Abs(((x + 0.5f) / width) * 2f - 1f);
                 float vx = Mathf.SmoothStep(1f, 0f, Mathf.Pow(nx, 1.35f));
-                float alpha = vx * vy;
-                pixels[(y * width) + x] = new Color(1f, 1f, 1f, alpha);
+                pixels[(y * width) + x] = new Color(1f, 1f, 1f, vx * vy);
             }
         }
 
@@ -969,9 +1429,9 @@ public class GothicMenuSelectionFeedback : MonoBehaviour
         return tex;
     }
 
-    private static Texture2D BuildTaperedFiligreeLineTexture(int width, int height)
+    private static Texture2D CreateLineTexture(int width, int height)
     {
-        Texture2D tex = CreateCleanTexture(width, height);
+        Texture2D tex = NewTexture(width, height);
         Color[] pixels = new Color[width * height];
         float centerY = (height - 1) * 0.5f;
 
@@ -993,14 +1453,9 @@ public class GothicMenuSelectionFeedback : MonoBehaviour
         return tex;
     }
 
-    /// <summary>
-    /// Construye un ornamento gótico en punta de lanza / cruz estrellada con ojo romboidal hueco,
-    /// inspirado directamente en los remates de MenuRotbound.png y StatsBG.png.
-    /// La punta principal apunta hacia la derecha (+X, hacia la opción seleccionada).
-    /// </summary>
-    private static Texture2D BuildGothicSpearFinialTexture(int size)
+    private static Texture2D CreateSpearArrowTexture(int size)
     {
-        Texture2D tex = CreateCleanTexture(size, size);
+        Texture2D tex = NewTexture(size, size);
         Color[] pixels = new Color[size * size];
 
         float cx = size * 0.42f;
@@ -1012,39 +1467,32 @@ public class GothicMenuSelectionFeedback : MonoBehaviour
             {
                 float dx = (x - cx) / (size * 0.5f);
                 float dy = Mathf.Abs(y - cy) / (size * 0.5f);
-
                 float alpha = 0f;
 
-                // Lanza horizontal asimétrica (punta larga hacia +X, cola fina hacia -X)
-                float spearHalfLen = dx >= 0f ? 1.05f : 0.68f;
-                float normX = Mathf.Abs(dx) / spearHalfLen;
+                float halfLen = dx >= 0f ? 1.05f : 0.68f;
+                float normX = Mathf.Abs(dx) / halfLen;
                 if (normX <= 1f)
                 {
-                    float spearHalfThick = Mathf.Lerp(0.20f, 0.0f, Mathf.Pow(normX, 0.68f));
-                    float edge = spearHalfThick - dy;
+                    float halfThick = Mathf.Lerp(0.20f, 0f, Mathf.Pow(normX, 0.68f));
+                    float edge = halfThick - dy;
                     if (edge > -0.04f)
                         alpha = Mathf.Max(alpha, Mathf.Clamp01((edge + 0.04f) / 0.06f));
                 }
 
-                // Espinas verticales góticas cruzadas (cruz de 4 puntas cóncavas)
-                float vertNormY = dy / 0.72f;
-                if (vertNormY <= 1f)
+                float normY = dy / 0.72f;
+                if (normY <= 1f)
                 {
-                    float vertHalfThick = Mathf.Lerp(0.14f, 0.0f, Mathf.Pow(vertNormY, 0.62f));
-                    float edgeV = vertHalfThick - Mathf.Abs(dx);
+                    float vThick = Mathf.Lerp(0.14f, 0f, Mathf.Pow(normY, 0.62f));
+                    float edgeV = vThick - Mathf.Abs(dx);
                     if (edgeV > -0.04f)
                         alpha = Mathf.Max(alpha, Mathf.Clamp01((edgeV + 0.04f) / 0.06f));
                 }
 
-                // Rombo exterior de filigrana fina alrededor del núcleo
                 float diamondDist = (Mathf.Abs(dx) * 1.15f) + (dy * 1.35f);
                 float ringDelta = Mathf.Abs(diamondDist - 0.34f);
                 if (ringDelta < 0.055f)
-                {
                     alpha = Mathf.Max(alpha, Mathf.Clamp01(1f - (ringDelta / 0.055f)) * 0.9f);
-                }
 
-                // Ojo hueco interior para darle aspecto de herrería gótica calada
                 if (diamondDist < 0.16f)
                 {
                     float cutout = Mathf.Clamp01((0.16f - diamondDist) / 0.05f);
@@ -1060,9 +1508,9 @@ public class GothicMenuSelectionFeedback : MonoBehaviour
         return tex;
     }
 
-    private static Texture2D BuildFourPointStarTexture(int size)
+    private static Texture2D CreateDiamondTexture(int size)
     {
-        Texture2D tex = CreateCleanTexture(size, size);
+        Texture2D tex = NewTexture(size, size);
         Color[] pixels = new Color[size * size];
         float c = (size - 1) * 0.5f;
 
@@ -1072,11 +1520,8 @@ public class GothicMenuSelectionFeedback : MonoBehaviour
             {
                 float dx = Mathf.Abs(x - c) / c;
                 float dy = Mathf.Abs(y - c) / c;
-
-                // Estrella cóncava de 4 puntas: |x|^0.55 + |y|^0.55 <= 1
-                float starMetric = Mathf.Pow(dx, 0.55f) + Mathf.Pow(dy, 0.55f);
-                float alpha = Mathf.Clamp01((1.02f - starMetric) / 0.16f);
-                pixels[(y * size) + x] = new Color(1f, 1f, 1f, alpha);
+                float star = Mathf.Pow(dx, 0.55f) + Mathf.Pow(dy, 0.55f);
+                pixels[(y * size) + x] = new Color(1f, 1f, 1f, Mathf.Clamp01((1.02f - star) / 0.16f));
             }
         }
 
@@ -1085,23 +1530,20 @@ public class GothicMenuSelectionFeedback : MonoBehaviour
         return tex;
     }
 
-    private static Texture2D BuildGothicCornerTexture(int size)
+    private static Texture2D CreateCornerTexture(int size)
     {
-        Texture2D tex = CreateCleanTexture(size, size);
+        Texture2D tex = NewTexture(size, size);
         Color[] pixels = new Color[size * size];
 
-        // Esquina superior-izquierda en coordenadas de textura (y = size-1 es arriba, x = 0 es izquierda)
         for (int y = 0; y < size; y++)
         {
             for (int x = 0; x < size; x++)
             {
                 float fromLeft = x / (float)(size - 1);
                 float fromTop = (size - 1 - y) / (float)(size - 1);
-
                 float stroke = 2.1f / size;
                 float alpha = 0f;
 
-                // Brazo horizontal superior afilado hacia la derecha
                 if (fromTop <= stroke * 1.4f)
                 {
                     float taper = Mathf.SmoothStep(1f, 0f, fromLeft);
@@ -1109,7 +1551,6 @@ public class GothicMenuSelectionFeedback : MonoBehaviour
                     alpha = Mathf.Max(alpha, taper * thick);
                 }
 
-                // Brazo vertical izquierdo afilado hacia abajo
                 if (fromLeft <= stroke * 1.4f)
                 {
                     float taper = Mathf.SmoothStep(1f, 0f, fromTop);
@@ -1117,7 +1558,6 @@ public class GothicMenuSelectionFeedback : MonoBehaviour
                     alpha = Mathf.Max(alpha, taper * thick);
                 }
 
-                // Pequeña espina diagonal interior en el vértice
                 if (fromLeft < 0.24f && fromTop < 0.24f && Mathf.Abs(fromLeft - fromTop) < stroke)
                 {
                     float diagFade = 1f - ((fromLeft + fromTop) / 0.48f);
@@ -1133,7 +1573,7 @@ public class GothicMenuSelectionFeedback : MonoBehaviour
         return tex;
     }
 
-    private static Texture2D CreateCleanTexture(int width, int height)
+    private static Texture2D NewTexture(int width, int height)
     {
         return new Texture2D(width, height, TextureFormat.RGBA32, false)
         {

@@ -108,8 +108,9 @@ public class PauseMenuUI : MonoBehaviour, IPanel
     {
         if (_isTransitioning || _isMenuOpen) return;
 
-        if (UIManager.Instance != null)
-            UIManager.Instance.NotifyPanelOpened(this);
+        GothicMenuSelectionFeedback.ResetUINavigationState();
+        if (EventSystem.current != null)
+            EventSystem.current.SetSelectedGameObject(null);
 
         StartCoroutine(OpenMenuRoutine());
     }
@@ -196,6 +197,9 @@ public class PauseMenuUI : MonoBehaviour, IPanel
         EnforceLayerOrder();
         SlideInSelection(_resumeButton);
 
+        if (UIManager.Instance != null)
+            UIManager.Instance.NotifyPanelOpened(this);
+
         float waitTime = Mathf.Max(_fadeDuration, _slideDuration);
         yield return new WaitForSecondsRealtime(waitTime);
 
@@ -206,6 +210,10 @@ public class PauseMenuUI : MonoBehaviour, IPanel
         _isTransitioning = true;
         _isMenuOpen = false;
         IsOpen?.Invoke(false);
+
+        GothicMenuSelectionFeedback.ResetUINavigationState();
+        if (EventSystem.current != null)
+            EventSystem.current.SetSelectedGameObject(null);
 
         if (UIManager.Instance != null)
             UIManager.Instance.NotifyPanelClosed(this);
