@@ -11556,8 +11556,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 180, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -811, y: 99}
-  m_SizeDelta: {x: 807.112, y: 1345.893}
+  m_AnchoredPosition: {x: -574, y: -115.76}
+  m_SizeDelta: {x: 1346, y: 1358.675}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &983558094
 MonoBehaviour:
@@ -11585,7 +11585,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.RawImage
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 0.015686275}
+  m_Color: {r: 0.206, g: 0.206, b: 0.206, a: 0.14901961}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -17370,6 +17370,10 @@ MonoBehaviour:
   _interactCursorHotspot: {x: 16, y: 16}
   _uiCursorTexture: {fileID: 2800000, guid: 29a21c31172978f4c9bea66fc499e546, type: 3}
   _uiCursorHotspot: {x: 0, y: 0}
+  _gamepadReticleMaxScreenRadius: 195
+  _gamepadReticleSize: {x: 36, y: 36}
+  _gamepadReticleActiveAlpha: 0.95
+  _gamepadReticleIdleAlpha: 0.45
 --- !u!4 &1492366178
 Transform:
   m_ObjectHideFlags: 0
@@ -23701,8 +23705,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 811, y: -115.76}
-  m_SizeDelta: {x: 719.349, y: 1358.675}
+  m_AnchoredPosition: {x: 574, y: -115.76}
+  m_SizeDelta: {x: 1346, y: 1358.675}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1917447646
 MonoBehaviour:
@@ -23730,7 +23734,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.RawImage
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 0.015686275}
+  m_Color: {r: 0.206, g: 0.206, b: 0.206, a: 0.14901961}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
