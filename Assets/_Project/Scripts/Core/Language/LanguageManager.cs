@@ -4,16 +4,20 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.Localization;
 using UnityEngine.Localization.Settings;
-[Serializable] public struct LocalizedTMP
+
+[Serializable]
+public struct LocalizedTMP
 {
     public string localizedName;
     public LocalizedString localizedText;
     public TextMeshProUGUI localizedTMP;
     [HideInInspector] public LocalizedString.ChangeHandler changeHandler;
 }
+
 public class LanguageManager : MonoBehaviour
 {
     public static LanguageManager Instance { get; private set; }
+
     private class BindingInfo
     {
         public LocalizedString LocString;
@@ -21,20 +25,27 @@ public class LanguageManager : MonoBehaviour
     }
 
     private readonly Dictionary<TMP_Text, BindingInfo> _activeBindings = new();
-    private const string LanguagePrefKey = "SelectedLanguageIndex";
 
     private void Start()
     {
-        StartCoroutine(LoadSavedLanguage());
+        StartCoroutine(SetInitialSpanishLanguage());
     }
 
-    private System.Collections.IEnumerator LoadSavedLanguage()
+    private System.Collections.IEnumerator SetInitialSpanishLanguage()
     {
         yield return LocalizationSettings.InitializationOperation;
 
-        if (PlayerPrefs.HasKey(LanguagePrefKey))
+        var locales = LocalizationSettings.AvailableLocales.Locales;
+        int spanishIndex = locales.FindIndex(locale =>
+            locale.Identifier.Code.StartsWith("es", StringComparison.OrdinalIgnoreCase));
+
+        if (spanishIndex != -1)
         {
-            ChangeLanguage(PlayerPrefs.GetInt(LanguagePrefKey));
+            ChangeLanguage(spanishIndex);
+        }
+        else
+        {
+            GameLogger.LogWarning("[LanguageManager] No se encontró un locale en español ('es') en AvailableLocales.");
         }
     }
 
@@ -49,6 +60,7 @@ public class LanguageManager : MonoBehaviour
         int nextIndex = (currentIndex + 1) % locales.Count;
         ChangeLanguage(nextIndex);
     }
+
     private void Awake()
     {
         if (Instance != null && Instance != this)
@@ -59,6 +71,7 @@ public class LanguageManager : MonoBehaviour
 
         Instance = this;
     }
+
     private void OnDestroy()
     {
         if (Instance != this) return;
@@ -74,6 +87,7 @@ public class LanguageManager : MonoBehaviour
         _activeBindings.Clear();
         Instance = null;
     }
+
     public void RegisterElements(LocalizedTMP[] elements)
     {
         if (elements == null) return;
@@ -83,6 +97,7 @@ public class LanguageManager : MonoBehaviour
             BindText(element.localizedTMP, element.localizedText);
         }
     }
+
     public void UnregisterElements(LocalizedTMP[] elements)
     {
         if (elements == null) return;
@@ -92,6 +107,7 @@ public class LanguageManager : MonoBehaviour
             UnbindText(element.localizedTMP);
         }
     }
+
     public void BindText(TMP_Text uiText, LocalizedString locString, Action<string> onUpdate = null)
     {
         if (uiText == null || locString == null) return;
@@ -121,6 +137,7 @@ public class LanguageManager : MonoBehaviour
         locString.StringChanged += Handler;
         _activeBindings[uiText] = new BindingInfo { LocString = locString, Handler = Handler };
     }
+
     public void UnbindText(TMP_Text uiText)
     {
         if (ReferenceEquals(uiText, null)) return;
@@ -134,6 +151,7 @@ public class LanguageManager : MonoBehaviour
             _activeBindings.Remove(uiText);
         }
     }
+
     public void ChangeLanguage(int localeIndex)
     {
         if (!LocalizationSettings.InitializationOperation.IsDone) return;

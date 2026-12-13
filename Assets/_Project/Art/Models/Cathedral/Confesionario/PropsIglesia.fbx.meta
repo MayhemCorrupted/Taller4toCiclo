@@ -3,7 +3,12 @@ guid: fb4dacdd0d5ff024497f4b632ae5a090
 ModelImporter:
   serializedVersion: 24200
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: standardSurface1
+    second: {fileID: 2100000, guid: 59afa43a2d188ed49b16fe616782f9fb, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -91,7 +96,7 @@ ModelImporter:
     armStretch: 0.05
     legStretch: 0.05
     feetSpacing: 0
-    globalScale: 0.0077999993
+    globalScale: 0.78
     rootMotionBoneName: 
     hasTranslationDoF: 0
     hasExtraRoot: 0

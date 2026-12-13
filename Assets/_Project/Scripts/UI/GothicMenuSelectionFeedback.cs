@@ -262,6 +262,7 @@ public class GothicMenuSelectionFeedback : MonoBehaviour
 
     [Header("Colores Góticos")]
     [SerializeField] private Color _glowColor = new(0.82f, 0.58f, 0.22f, 0.25f);
+    [SerializeField] private Color _glowFlashColor = new(0.98f, 0.78f, 0.38f, 0.42f);
     [SerializeField] private Color _shadowColor = new(0.05f, 0.04f, 0.03f, 0.42f);
     [SerializeField] private Color _borderColor = new(0.93f, 0.80f, 0.54f, 0.94f);
     [SerializeField] private Color _flashColor = new(1.0f, 0.94f, 0.76f, 1.0f);
@@ -724,6 +725,17 @@ public class GothicMenuSelectionFeedback : MonoBehaviour
             _currentSubSize = Vector2.Lerp(_currentSubSize, modularSubSize, t);
         }
 
+        if (_frameRect == null)
+        {
+            if (_bandSprite == null)
+                CreateSprites();
+
+            CreateOverlayUI();
+
+            if (_frameRect == null)
+                return;
+        }
+
         SetFrameVisible(true);
         AnimateModularFrame(
             screenScale,
@@ -877,7 +889,7 @@ public class GothicMenuSelectionFeedback : MonoBehaviour
         if (!isInteractable)
             borderCol.a *= 0.55f;
 
-        Color glowCol = Color.Lerp(_glowColor, new Color(0.98f, 0.78f, 0.38f, 0.42f), flashT);
+        Color glowCol = Color.Lerp(_glowColor, _glowFlashColor, flashT);
         glowCol.a *= Mathf.Lerp(0.86f, 1.08f, wave01);
         _glowImage.color = glowCol;
 

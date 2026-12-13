@@ -10099,11 +10099,12 @@ MonoBehaviour:
   _moveSpeed: 24
   _pulseSpeed: 3.2
   _sideArrowBreath: 4
-  _glowColor: {r: 0.82, g: 0.58, b: 0.22, a: 0.25}
-  _shadowColor: {r: 0.05, g: 0.04, b: 0.03, a: 0.42}
-  _borderColor: {r: 0.93, g: 0.8, b: 0.54, a: 0.94}
-  _flashColor: {r: 1, g: 0.94, b: 0.76, a: 1}
-  _selectedTextColor: {r: 0.99, g: 0.93, b: 0.78, a: 1}
+  _glowColor: {r: 0.5764706, g: 0.023529412, b: 0, a: 0.25}
+  _glowFlashColor: {r: 0.24705882, g: 0, b: 0, a: 0.42}
+  _shadowColor: {r: 0.34901962, g: 0.007843138, b: 0, a: 0.42}
+  _borderColor: {r: 0.6745098, g: 0.6745098, b: 0.6745098, a: 0.94}
+  _flashColor: {r: 0.4627451, g: 0.011764706, b: 0, a: 1}
+  _selectedTextColor: {r: 1, g: 1, b: 1, a: 1}
 --- !u!43 &1986832716
 Mesh:
   m_ObjectHideFlags: 0
