@@ -10,27 +10,44 @@ public class DescriptionUI : MonoBehaviour
     private void Awake()
     {
         _slotsUI = FindAnyObjectByType<SlotsUI>();
-        _slotsUI.OnItemSelected += ShowItemInfo;
+        if (_slotsUI != null)
+            _slotsUI.OnItemSelected += ShowItemInfo;
         ShowItemInfo(null);
     }
     private void OnDestroy()
     {
-        _slotsUI.OnItemSelected -= ShowItemInfo;
-        ShowItemInfo(null);
+        if (_slotsUI != null)
+            _slotsUI.OnItemSelected -= ShowItemInfo;
+        ClearTextBindings();
     }
-    private void ShowItemInfo(ItemData item)
+    private void ClearTextBindings()
     {
+        if (LanguageManager.Instance == null) return;
         LanguageManager.Instance.UnbindText(_itemNameText);
         LanguageManager.Instance.UnbindText(_itemDescriptionText);
         LanguageManager.Instance.UnbindText(_itemEffectText);
+    }
+    private void ShowItemInfo(ItemData item)
+    {
+        ClearTextBindings();
 
         _currentItemInfo = item;
 
         if (_currentItemInfo != null)
         {
-            LanguageManager.Instance.BindText(_itemNameText, _currentItemInfo.ItemName);
-            LanguageManager.Instance.BindText(_itemDescriptionText, _currentItemInfo.ItemDescription);
-            LanguageManager.Instance.BindText(_itemEffectText, _currentItemInfo.ItemEffect);
+            LanguageManager lang = LanguageManager.Instance ?? LanguageManager.EnsureInstance();
+            if (lang != null)
+            {
+                lang.BindText(_itemNameText, _currentItemInfo.ItemName);
+                lang.BindText(_itemDescriptionText, _currentItemInfo.ItemDescription);
+                lang.BindText(_itemEffectText, _currentItemInfo.ItemEffect);
+            }
+            else
+            {
+                if (_itemNameText != null) _itemNameText.text = _currentItemInfo.name;
+                if (_itemDescriptionText != null) _itemDescriptionText.text = "-";
+                if (_itemEffectText != null) _itemEffectText.text = "-";
+            }
         }
         else
         {

@@ -410,14 +410,16 @@ public class DialogueUI : MonoBehaviour
 
         _currentCharDelay = rawCharInterval / totalMultiplier;
 
-        if (_activeUI.nameText != null && LanguageManager.Instance != null)
+        LanguageManager lang = LanguageManager.Instance ?? LanguageManager.EnsureInstance();
+
+        if (_activeUI.nameText != null && lang != null)
         {
-            LanguageManager.Instance.BindText(_activeUI.nameText, line.SpeakerName);
+            lang.BindText(_activeUI.nameText, line.SpeakerName);
         }
 
-        if (_activeUI.bodyText != null && LanguageManager.Instance != null)
+        if (_activeUI.bodyText != null && lang != null)
         {
-            LanguageManager.Instance.BindText(_activeUI.bodyText, line.DialogueText, (text) =>
+            lang.BindText(_activeUI.bodyText, line.DialogueText, (text) =>
             {
                 if (_activeUI.bodyText.text == text && IsTyping) return;
 
@@ -565,15 +567,19 @@ public class DialogueUI : MonoBehaviour
 
         if (_activeUI.optionButtons == null) return;
 
+        LanguageManager lang = LanguageManager.Instance ?? LanguageManager.EnsureInstance();
+        int activeOptionCount = 0;
+
         for (int i = 0; i < options.Length; i++)
         {
             if (i >= _activeUI.optionButtons.Length || _activeUI.optionButtons[i] == null) break;
             int index = i;
             _activeUI.optionButtons[index].gameObject.SetActive(true);
+            activeOptionCount++;
 
-            if (LanguageManager.Instance != null && _activeUI.optionTexts != null && index < _activeUI.optionTexts.Length && _activeUI.optionTexts[index] != null)
+            if (lang != null && _activeUI.optionTexts != null && index < _activeUI.optionTexts.Length && _activeUI.optionTexts[index] != null)
             {
-                LanguageManager.Instance.BindText(_activeUI.optionTexts[index], options[index].OptionText);
+                lang.BindText(_activeUI.optionTexts[index], options[index].OptionText);
             }
 
             _activeUI.optionButtons[index].onClick.RemoveAllListeners();
@@ -583,12 +589,26 @@ public class DialogueUI : MonoBehaviour
             });
         }
 
-        if (UIManager.Instance != null)
+        for (int i = 0; i < activeOptionCount; i++)
         {
-            UIManager.Instance.SetDialogueOptionsVisible(options.Length > 0);
+            Button currentBtn = _activeUI.optionButtons[i];
+            if (currentBtn == null) continue;
+
+            Navigation nav = currentBtn.navigation;
+            nav.mode = Navigation.Mode.Explicit;
+            nav.selectOnUp = i > 0 ? _activeUI.optionButtons[i - 1] : null;
+            nav.selectOnDown = i < activeOptionCount - 1 ? _activeUI.optionButtons[i + 1] : null;
+            nav.selectOnLeft = null;
+            nav.selectOnRight = null;
+            currentBtn.navigation = nav;
         }
 
-        if (options.Length > 0 && _activeUI.optionButtons.Length > 0 && _activeUI.optionButtons[0] != null && EventSystem.current != null)
+        if (UIManager.Instance != null)
+        {
+            UIManager.Instance.SetDialogueOptionsVisible(activeOptionCount > 0);
+        }
+
+        if (activeOptionCount > 0 && _activeUI.optionButtons.Length > 0 && _activeUI.optionButtons[0] != null && EventSystem.current != null)
         {
             EventSystem.current.SetSelectedGameObject(null);
             EventSystem.current.SetSelectedGameObject(_activeUI.optionButtons[0].gameObject);
@@ -651,13 +671,14 @@ public class DialogueUI : MonoBehaviour
                 yield return new WaitForSeconds(delay);
         }
 
-        if (_activeUI.promptText == null || LanguageManager.Instance == null) yield break;
+        LanguageManager lang = LanguageManager.Instance ?? LanguageManager.EnsureInstance();
+        if (_activeUI.promptText == null || lang == null) yield break;
 
         LocalizedString targetString = IsTyping
             ? (!_activeUI.skipText.IsEmpty ? _activeUI.skipText : _defaultUI.skipText)
             : (!_activeUI.nextText.IsEmpty ? _activeUI.nextText : _defaultUI.nextText);
 
-        LanguageManager.Instance.BindText(_activeUI.promptText, targetString, (text) =>
+        lang.BindText(_activeUI.promptText, targetString, (text) =>
         {
             if (_activeUI.promptText != null)
             {

@@ -298,6 +298,12 @@ public class TutorialManager : MonoBehaviour
         if (_canvasGroup == null && _tutorialPanel != null)
             _canvasGroup = _tutorialPanel.GetComponent<CanvasGroup>();
 
+        if (_canvasGroup != null)
+        {
+            _canvasGroup.interactable = false;
+            _canvasGroup.blocksRaycasts = false;
+        }
+
         GenerateFallbackGothicSprites();
         ApplyGothicStylingToPhaseContainers();
         BuildOrBindSignalingOverlay();

@@ -70,6 +70,34 @@ public class LanguageManager : MonoBehaviour
         }
 
         Instance = this;
+        if (transform.parent != null)
+            transform.SetParent(null);
+        DontDestroyOnLoad(gameObject);
+    }
+
+    /// <summary>
+    /// Devuelve la instancia activa o crea una persistente si se cargó directamente una escena sin LanguageManager.
+    /// </summary>
+    public static LanguageManager EnsureInstance()
+    {
+        if (Instance != null)
+            return Instance;
+
+        LanguageManager existing = FindAnyObjectByType<LanguageManager>(FindObjectsInactive.Include);
+        if (existing != null)
+        {
+            Instance = existing;
+            if (existing.transform.parent != null)
+                existing.transform.SetParent(null);
+            DontDestroyOnLoad(existing.gameObject);
+            return existing;
+        }
+
+        if (!Application.isPlaying)
+            return null;
+
+        GameObject go = new("LanguageManager (Auto)");
+        return go.AddComponent<LanguageManager>();
     }
 
     private void OnDestroy()

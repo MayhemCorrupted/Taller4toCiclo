@@ -234,7 +234,6 @@ public class PlayerInputs : MonoBehaviour
         if (_inputActions == null) return;
 
         _inputActions.UI.Enable();
-        _inputActions.UI.Navigate.Disable();
 
         if (!restrict)
         {

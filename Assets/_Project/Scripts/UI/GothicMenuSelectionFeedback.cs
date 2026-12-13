@@ -66,6 +66,7 @@ public sealed class MenuStickFilterProcessor : InputProcessor<Vector2>
         return FilterControlValue(value, control, minDeadzone, maxDeadzone);
     }
 
+    [UnityEngine.Scripting.Preserve]
     public static Vector2 FilterControlValue(Vector2 value, InputControl control, float minDz = 0.40f, float maxDz = 0.95f)
     {
         // La cruceta digital (DpadControl) nunca debe pasar por calibración de stick analógico
@@ -138,10 +139,13 @@ public sealed class MenuStickFilterProcessor : InputProcessor<Vector2>
 [UnityEngine.Scripting.Preserve]
 public sealed class MenuStickComposite : InputBindingComposite<Vector2>
 {
+    [UnityEngine.Scripting.Preserve]
     [UnityEngine.InputSystem.Layouts.InputControl(layout = "Vector2")]
     public int stick;
 
+    [UnityEngine.Scripting.Preserve]
     public float minDeadzone = 0.40f;
+    [UnityEngine.Scripting.Preserve]
     public float maxDeadzone = 0.95f;
 
 #if UNITY_EDITOR
@@ -1092,7 +1096,10 @@ public class GothicMenuSelectionFeedback : MonoBehaviour
                                     module.actionsAsset.name == "PlayerInputActions" &&
                                     module.move != null;
             if (usesProjectAsset)
+            {
+                EnsureUIModuleActionsEnabled(module);
                 continue;
+            }
 
             if (s_FallbackUIActions == null)
             {
@@ -1132,12 +1139,35 @@ public class GothicMenuSelectionFeedback : MonoBehaviour
             module.moveRepeatRate = 0.20f;
             module.deselectOnBackgroundClick = false;
             InputAction moveAction = module.move != null ? module.move.action : null;
-            if (moveAction != null && moveAction.enabled)
+            if (moveAction != null)
             {
-                moveAction.Disable();
+                if (moveAction.enabled)
+                    moveAction.Disable();
                 moveAction.Enable();
             }
         }
+    }
+
+    private static void EnsureUIModuleActionsEnabled(InputSystemUIInputModule module)
+    {
+        if (module == null || !module.isActiveAndEnabled)
+            return;
+
+        TryEnableReference(module.point);
+        TryEnableReference(module.leftClick);
+        TryEnableReference(module.rightClick);
+        TryEnableReference(module.middleClick);
+        TryEnableReference(module.move);
+        TryEnableReference(module.submit);
+        TryEnableReference(module.cancel);
+        TryEnableReference(module.scrollWheel);
+    }
+
+    private static void TryEnableReference(InputActionReference actionRef)
+    {
+        InputAction action = actionRef != null ? actionRef.action : null;
+        if (action != null && !action.enabled)
+            action.Enable();
     }
 
     private static void CleanupFallbackUIActions()
