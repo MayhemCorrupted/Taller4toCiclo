@@ -120,6 +120,9 @@ public class PlayerCombat : MonoBehaviour
     public event Action<bool> OnWeaponActiveChanged;
     public event Action<int> OnSkillSwapped;
     public event Action<Transform> OnLockOnTargetChanged;
+    public event Action<bool> OnAttackSwing;
+    public event Action<int> OnSkillExecuted;
+    public event Action OnRangedProjectileFired;
     private void Awake()
     {
         _playerInputs = GetComponent<PlayerInputs>();
@@ -369,6 +372,7 @@ public class PlayerCombat : MonoBehaviour
     public void ExecuteSkill()
     {
         _swapCooldownTimer = _swapCooldownDuration;
+        OnSkillExecuted?.Invoke(CurrentSkillID);
         if (CurrentSkillID == 0)
         {
             float damage = CalculateGrossDamage(2.5f);
@@ -417,6 +421,7 @@ public class PlayerCombat : MonoBehaviour
                 {
                     projectile.Init(shootDirection, damage);
                 }
+                OnRangedProjectileFired?.Invoke();
             }
             yield return new WaitForSeconds(_burstDelay);
         }
@@ -463,7 +468,7 @@ public class PlayerCombat : MonoBehaviour
         if (!_isWeaponActive || IsPlayerDead()) return;
 
         IsHeavyAttackActive = isHeavyAttack;
-
+        OnAttackSwing?.Invoke(isHeavyAttack);
         float attackMultiplier = isHeavyAttack ? 2.2f : 1.0f;
         float grossDamage = CalculateGrossDamage(attackMultiplier);
 

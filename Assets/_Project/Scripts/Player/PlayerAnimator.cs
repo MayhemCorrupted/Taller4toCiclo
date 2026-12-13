@@ -66,9 +66,9 @@ public class PlayerAnimator : MonoBehaviour
     private bool _isHurtPlaying = false;
     private float _hurtSafetyTimer = 0f;
     private const float MaxHurtLockDuration = 1.2f;
-
     private int _combatLayerIndex = 1;
     private int _layingLayerIndex = -1;
+    private PlayerAudio _playerAudio;
     private void Awake()
     {
         _playerFSM = GetComponentInParent<PlayerFSM>();
@@ -76,7 +76,7 @@ public class PlayerAnimator : MonoBehaviour
         _playerCombat = GetComponentInParent<PlayerCombat>();
         _playerHealth = GetComponentInParent<PlayerHealth>();
         _playerStats = GetComponentInParent<PlayerStats>();
-
+        _playerAudio = GetComponentInParent<PlayerAudio>();
         _inventoryManager = FindAnyObjectByType<InventoryManager>();
 
         _playerRoot = _playerFSM != null ? _playerFSM.transform : transform;
@@ -671,6 +671,10 @@ public class PlayerAnimator : MonoBehaviour
     public void AE_ActivateLightHitbox()
     {
         if (_playerCombat != null) _playerCombat.ActivateWeapon(false);
+    }
+    public void AE_Footstep()
+    {
+        if (_playerAudio != null) _playerAudio.PlayFootstepFromAnimation();
     }
     public void AE_ActivateHeavyHitbox()
     {

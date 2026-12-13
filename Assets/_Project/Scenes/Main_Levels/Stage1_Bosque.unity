@@ -381,6 +381,61 @@ NavMeshObstacle:
   m_CarveOnlyStationary: 1
   m_Center: {x: 0, y: 0, z: 0}
   m_TimeToStationary: 0.5
+--- !u!1 &100019403
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 100019405}
+  - component: {fileID: 100019404}
+  m_Layer: 0
+  m_Name: MusicLibrary
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &100019404
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 100019403}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2db66b8a54f2339468dfc130ed826db6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::AudioLibrary
+  _defaultMixerBus: 2
+  _ignoreListenerPause: 0
+  _soundEntries:
+  - soundId: placeholder
+    targetSource: {fileID: 752314035}
+    clips:
+    - {fileID: 8300000, guid: 6ce70fa5f0af3b844927ac3f048c0ead, type: 3}
+    volume: 1
+    minPitch: 1
+    maxPitch: 1
+    interruptPrevious: 1
+--- !u!4 &100019405
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 100019403}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!224 &110998164 stripped
 RectTransform:
   m_CorrespondingSourceObject: {fileID: 5751668501964662121, guid: eba498c149562fe42849b8512350a024, type: 3}
@@ -2452,10 +2507,6 @@ PrefabInstance:
       propertyPath: _promptCanvasGroup
       value: 
       objectReference: {fileID: 982918409}
-    - target: {fileID: 3025988303473007654, guid: fd326435e1d5af846a6f9a3d2b40ff8c, type: 3}
-      propertyPath: m_IsActive
-      value: 1
-      objectReference: {fileID: 0}
     - target: {fileID: 5401380329016130178, guid: fd326435e1d5af846a6f9a3d2b40ff8c, type: 3}
       propertyPath: m_Name
       value: Player
@@ -2830,6 +2881,11 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 738738004}
   m_CullTransparentMesh: 1
+--- !u!82 &752314035 stripped
+AudioSource:
+  m_CorrespondingSourceObject: {fileID: 724425360053850375, guid: 0598798e5261b9541a97fcb22317f61b, type: 3}
+  m_PrefabInstance: {fileID: 1337709983}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &755469867
 GameObject:
   m_ObjectHideFlags: 0
@@ -3355,6 +3411,18 @@ MonoBehaviour:
             m_StringArgument: StartGameFade
             m_BoolArgument: 0
           m_CallState: 2
+        - m_Target: {fileID: 100019404}
+          m_TargetAssemblyTypeName: AudioLibrary, Assembly-CSharp
+          m_MethodName: PlayInterrupt
+          m_Mode: 5
+          m_Arguments:
+            m_ObjectArgument: {fileID: 0}
+            m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+            m_IntArgument: 1
+            m_FloatArgument: 0
+            m_StringArgument: placeholder
+            m_BoolArgument: 0
+          m_CallState: 2
   - eventID: StartMoveTutorial
     cameraTarget: {fileID: 0}
     cameraOffset: {x: 0, y: 0, z: 0}
@@ -3637,6 +3705,27 @@ MonoBehaviour:
     onEventTriggered:
       m_PersistentCalls:
         m_Calls: []
+  - eventID: StartInitialMusic
+    cameraTarget: {fileID: 0}
+    cameraOffset: {x: 0, y: 0, z: 0}
+    cameraSpline: {fileID: 0}
+    transitionDuration: 7
+    reverseSplineOnExit: 0
+    onEventTriggered:
+      m_PersistentCalls:
+        m_Calls:
+        - m_Target: {fileID: 100019404}
+          m_TargetAssemblyTypeName: AudioLibrary, Assembly-CSharp
+          m_MethodName: PlayInterrupt
+          m_Mode: 5
+          m_Arguments:
+            m_ObjectArgument: {fileID: 0}
+            m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+            m_IntArgument: 0
+            m_FloatArgument: 0
+            m_StringArgument: placeholder
+            m_BoolArgument: 0
+          m_CallState: 2
 --- !u!1 &856514314
 GameObject:
   m_ObjectHideFlags: 0
@@ -6346,6 +6435,22 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 724425360053850375, guid: 0598798e5261b9541a97fcb22317f61b, type: 3}
+      propertyPath: MinDistance
+      value: 495.0495
+      objectReference: {fileID: 0}
+    - target: {fileID: 724425360053850375, guid: 0598798e5261b9541a97fcb22317f61b, type: 3}
+      propertyPath: rolloffMode
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 3694619706306300782, guid: 0598798e5261b9541a97fcb22317f61b, type: 3}
+      propertyPath: MinDistance
+      value: 495.0495
+      objectReference: {fileID: 0}
+    - target: {fileID: 3694619706306300782, guid: 0598798e5261b9541a97fcb22317f61b, type: 3}
+      propertyPath: rolloffMode
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 5128346359639625752, guid: 0598798e5261b9541a97fcb22317f61b, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0
@@ -6386,9 +6491,33 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 5546510227627514705, guid: 0598798e5261b9541a97fcb22317f61b, type: 3}
+      propertyPath: MinDistance
+      value: 495.0495
+      objectReference: {fileID: 0}
+    - target: {fileID: 5546510227627514705, guid: 0598798e5261b9541a97fcb22317f61b, type: 3}
+      propertyPath: rolloffMode
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 5870807390581652385, guid: 0598798e5261b9541a97fcb22317f61b, type: 3}
+      propertyPath: MinDistance
+      value: 495.0495
+      objectReference: {fileID: 0}
     - target: {fileID: 6566591786242846589, guid: 0598798e5261b9541a97fcb22317f61b, type: 3}
       propertyPath: m_Name
       value: Audio Manager
+      objectReference: {fileID: 0}
+    - target: {fileID: 7605925237955484190, guid: 0598798e5261b9541a97fcb22317f61b, type: 3}
+      propertyPath: MinDistance
+      value: 495.0495
+      objectReference: {fileID: 0}
+    - target: {fileID: 7605925237955484190, guid: 0598798e5261b9541a97fcb22317f61b, type: 3}
+      propertyPath: rolloffMode
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 9098402020310688907, guid: 0598798e5261b9541a97fcb22317f61b, type: 3}
+      propertyPath: MinDistance
+      value: 495.0495
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -12321,6 +12450,7 @@ SceneRoots:
   - {fileID: 1384624965}
   - {fileID: 1798368306}
   - {fileID: 1337709983}
+  - {fileID: 100019405}
   - {fileID: 1145476256224936130}
   - {fileID: 308470455}
   - {fileID: 1768172765}
