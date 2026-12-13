@@ -9,6 +9,7 @@ public class SlotsUI : MonoBehaviour
     public event Action<ItemData> OnItemSelected;
     public event Action<SelectedSlotType, SelectedSlotType, bool> OnSlotActionProcessed;
     private InventoryManager _inventoryManager;
+    private PlayerInputs _playerInputs;
     [SerializeField] private Button[] _generalSlotButtons = new Button[6];
     [SerializeField] private Image[] _generalSlotIcons = new Image[6];
     [SerializeField] private TextMeshProUGUI[] _generalSlotCounts = new TextMeshProUGUI[6];
@@ -44,6 +45,7 @@ public class SlotsUI : MonoBehaviour
     private void Awake()
     {
         _inventoryManager = FindAnyObjectByType<InventoryManager>();
+        _playerInputs = FindAnyObjectByType<PlayerInputs>();
 
         for (int i = 0; i < _generalSlotButtons.Length; i++)
             _generalSlotButtons[i].gameObject.AddComponent<SlotInteraction>().Initialize(this, SelectedSlotType.General, i);
@@ -53,6 +55,8 @@ public class SlotsUI : MonoBehaviour
 
         _armorButton.gameObject.AddComponent<SlotInteraction>().Initialize(this, SelectedSlotType.Armor);
         _consumableButton.gameObject.AddComponent<SlotInteraction>().Initialize(this, SelectedSlotType.Consumable);
+
+        ConfigureExplicitSlotNavigation();
 
         if (_dragIcon != null)
         {
@@ -94,18 +98,85 @@ public class SlotsUI : MonoBehaviour
             _inventoryManager.OnArmorInventoryUpdated -= UpdateArmorInventorySlots;
         }
     }
-    public void HandlePointerEnter(SelectedSlotType type, int index)
+    private void ConfigureExplicitSlotNavigation()
+    {
+        Button armorInv0 = _armorInvSlotButtons != null && _armorInvSlotButtons.Length > 0 ? _armorInvSlotButtons[0] : null;
+        Button armorInv1 = _armorInvSlotButtons != null && _armorInvSlotButtons.Length > 1 ? _armorInvSlotButtons[1] : null;
+        Button armorInv2 = _armorInvSlotButtons != null && _armorInvSlotButtons.Length > 2 ? _armorInvSlotButtons[2] : null;
+
+        Button gen0 = _generalSlotButtons != null && _generalSlotButtons.Length > 0 ? _generalSlotButtons[0] : null;
+        Button gen1 = _generalSlotButtons != null && _generalSlotButtons.Length > 1 ? _generalSlotButtons[1] : null;
+        Button gen2 = _generalSlotButtons != null && _generalSlotButtons.Length > 2 ? _generalSlotButtons[2] : null;
+        Button gen3 = _generalSlotButtons != null && _generalSlotButtons.Length > 3 ? _generalSlotButtons[3] : null;
+        Button gen4 = _generalSlotButtons != null && _generalSlotButtons.Length > 4 ? _generalSlotButtons[4] : null;
+        Button gen5 = _generalSlotButtons != null && _generalSlotButtons.Length > 5 ? _generalSlotButtons[5] : null;
+
+        // Columna izquierda (Inventario de Armaduras: 0 arriba, 1 centro, 2 abajo)
+        SetButtonNavigation(armorInv0, up: null, down: armorInv1, left: null, right: _armorButton);
+        SetButtonNavigation(armorInv1, up: armorInv0, down: armorInv2, left: null, right: _armorButton);
+        SetButtonNavigation(armorInv2, up: armorInv1, down: _consumableButton, left: null, right: _armorButton);
+
+        // Equipamiento central (Armadura equipada arriba-centro, Consumible equipado abajo-centro)
+        SetButtonNavigation(_armorButton, up: armorInv0, down: _consumableButton, left: armorInv1, right: gen0);
+        SetButtonNavigation(_consumableButton, up: gen3, down: null, left: _armorButton, right: gen4);
+
+        // Cuadrícula derecha 3x2 (Slots generales: fila superior 0..2, fila inferior 3..5)
+        SetButtonNavigation(gen0, up: null, down: gen3, left: _armorButton, right: gen1);
+        SetButtonNavigation(gen1, up: null, down: gen4, left: gen0, right: gen2);
+        SetButtonNavigation(gen2, up: null, down: gen5, left: gen1, right: null);
+
+        SetButtonNavigation(gen3, up: gen0, down: _consumableButton, left: _armorButton, right: gen4);
+        SetButtonNavigation(gen4, up: gen1, down: _consumableButton, left: gen3, right: gen5);
+        SetButtonNavigation(gen5, up: gen2, down: _consumableButton, left: gen4, right: null);
+    }
+
+    private static void SetButtonNavigation(Button target, Selectable up, Selectable down, Selectable left, Selectable right)
+    {
+        if (target == null)
+            return;
+
+        Navigation nav = target.navigation;
+        nav.mode = Navigation.Mode.Explicit;
+        nav.selectOnUp = up;
+        nav.selectOnDown = down;
+        nav.selectOnLeft = left;
+        nav.selectOnRight = right;
+        target.navigation = nav;
+    }
+
+    public void HandlePointerEnter(SelectedSlotType type, int index, bool isPointer = false)
     {
         if (_isDragging) return;
+        if (isPointer)
+        {
+            if (_playerInputs == null)
+                _playerInputs = FindAnyObjectByType<PlayerInputs>();
+            if (_playerInputs != null && _playerInputs.IsGamepadMode)
+                return;
+        }
+
         ItemData item = GetItemData(type, index);
         if (item != null)
         {
             OnItemSelected?.Invoke(item);
         }
+        else if (!isPointer && _currentSelectionType == SelectedSlotType.None)
+        {
+            OnItemSelected?.Invoke(null);
+        }
     }
-    public void HandlePointerExit()
+
+    public void HandlePointerExit(bool isPointer = false)
     {
         if (_isDragging) return;
+        if (isPointer)
+        {
+            if (_playerInputs == null)
+                _playerInputs = FindAnyObjectByType<PlayerInputs>();
+            if (_playerInputs != null && _playerInputs.IsGamepadMode)
+                return;
+        }
+
         if (_currentSelectionType != SelectedSlotType.None)
             OnItemSelected?.Invoke(GetItemData(_currentSelectionType, _selectedGeneralIndex));
         else

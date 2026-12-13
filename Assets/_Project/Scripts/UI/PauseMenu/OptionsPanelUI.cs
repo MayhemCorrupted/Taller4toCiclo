@@ -52,6 +52,15 @@ public class OptionsPanelUI : MonoBehaviour
 
         if (_returnButton != null)
             _returnButton.onClick.AddListener(RequestReturnToMain);
+
+        PauseMenuUI.SetVerticalChainNavigation(new[]
+        {
+            _graphicsSectionButton,
+            _audioSectionButton,
+            _controlsSectionButton,
+            _accessibilitySectionButton,
+            _returnButton
+        });
     }
     private void OnDestroy()
     {

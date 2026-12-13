@@ -33,8 +33,6 @@ public sealed class MenuStickFilterProcessor : InputProcessor<Vector2>
     {
         public bool initialized;
         public Vector2 restingOffset;
-        public Vector2 anchorSample;
-        public double motionlessSince;
     }
 
     private static readonly Dictionary<long, ControlBaseline> s_Baselines = new();
@@ -72,39 +70,19 @@ public sealed class MenuStickFilterProcessor : InputProcessor<Vector2>
         if (control != null && control.device != null)
         {
             long key = ((long)control.device.deviceId << 32) | (uint)control.name.GetHashCode();
-            double now = Time.realtimeSinceStartupAsDouble;
 
             if (!s_Baselines.TryGetValue(key, out ControlBaseline state) || !state.initialized)
             {
                 state = new ControlBaseline
                 {
                     initialized = true,
-                    restingOffset = value.magnitude > 0.22f ? value : Vector2.zero,
-                    anchorSample = value,
-                    motionlessSince = now
+                    restingOffset = value.magnitude > 0.22f ? value : Vector2.zero
                 };
                 s_Baselines[key] = state;
             }
-            else
+            else if (state.restingOffset != Vector2.zero && value.magnitude <= 0.18f)
             {
-                if (state.restingOffset != Vector2.zero && value.magnitude <= 0.18f)
-                {
-                    state.restingOffset = Vector2.zero;
-                }
-
-                if (value.magnitude >= minDz && (value - state.anchorSample).magnitude < 0.06f)
-                {
-                    if (now - state.motionlessSince > 2.2)
-                    {
-                        state.restingOffset = value;
-                    }
-                }
-                else
-                {
-                    state.anchorSample = value;
-                    state.motionlessSince = now;
-                }
-
+                state.restingOffset = Vector2.zero;
                 s_Baselines[key] = state;
             }
 
@@ -118,11 +96,29 @@ public sealed class MenuStickFilterProcessor : InputProcessor<Vector2>
         if (mag < minDz)
             return Vector2.zero;
 
+        Vector2 filtered;
         if (mag >= maxDz)
-            return value.normalized;
+        {
+            filtered = value.normalized;
+        }
+        else
+        {
+            float rescaled = (mag - minDz) / Mathf.Max(0.01f, maxDz - minDz);
+            filtered = value.normalized * rescaled;
+        }
 
-        float rescaled = (mag - minDz) / Mathf.Max(0.01f, maxDz - minDz);
-        return value.normalized * rescaled;
+        // Estabilización de eje dominante en sticks analógicos para evitar saltos diagonales involuntarios
+        if (control is UnityEngine.InputSystem.Controls.StickControl)
+        {
+            float absX = Mathf.Abs(filtered.x);
+            float absY = Mathf.Abs(filtered.y);
+            if (absX > absY * 1.55f)
+                filtered.y = 0f;
+            else if (absY > absX * 1.55f)
+                filtered.x = 0f;
+        }
+
+        return filtered;
     }
 }
 
@@ -1013,8 +1009,9 @@ public class GothicMenuSelectionFeedback : MonoBehaviour
             if (module == null)
                 continue;
 
-            module.moveRepeatDelay = 0.5f;
-            module.moveRepeatRate = 0.1f;
+            module.moveRepeatDelay = 0.45f;
+            module.moveRepeatRate = 0.20f;
+            module.deselectOnBackgroundClick = false;
 
             bool usesProjectAsset = module.actionsAsset != null &&
                                     module.actionsAsset.name == "PlayerInputActions" &&
@@ -1056,7 +1053,9 @@ public class GothicMenuSelectionFeedback : MonoBehaviour
 
         if (EventSystem.current.currentInputModule is InputSystemUIInputModule module)
         {
-            module.moveRepeatDelay = 0.5f;
+            module.moveRepeatDelay = 0.45f;
+            module.moveRepeatRate = 0.20f;
+            module.deselectOnBackgroundClick = false;
             InputAction moveAction = module.move != null ? module.move.action : null;
             if (moveAction != null && moveAction.enabled)
             {

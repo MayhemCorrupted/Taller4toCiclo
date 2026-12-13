@@ -32,8 +32,8 @@ public class SlotInteraction : MonoBehaviour, IPointerClickHandler, ISubmitHandl
     public void OnDrag(PointerEventData eventData) => _uiManager.HandleDrag(eventData);
     public void OnEndDrag(PointerEventData eventData) => _uiManager.HandleEndDrag();
     public void OnDrop(PointerEventData eventData) => _uiManager.HandleDrop(_type, _index);
-    public void OnPointerEnter(PointerEventData eventData) => _uiManager.HandlePointerEnter(_type, _index);
-    public void OnPointerExit(PointerEventData eventData) => _uiManager.HandlePointerExit();
-    public void OnSelect(BaseEventData eventData) => _uiManager.HandlePointerEnter(_type, _index);
-    public void OnDeselect(BaseEventData eventData) => _uiManager.HandlePointerExit();
+    public void OnPointerEnter(PointerEventData eventData) => _uiManager.HandlePointerEnter(_type, _index, true);
+    public void OnPointerExit(PointerEventData eventData) => _uiManager.HandlePointerExit(true);
+    public void OnSelect(BaseEventData eventData) => _uiManager.HandlePointerEnter(_type, _index, false);
+    public void OnDeselect(BaseEventData eventData) => _uiManager.HandlePointerExit(false);
 }

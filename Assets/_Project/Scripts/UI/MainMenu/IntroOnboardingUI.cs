@@ -61,8 +61,10 @@ public class IntroOnboardingUI : MonoBehaviour, IGothicRowHighlightProvider
     private int _remainingPoints;
     private bool _hasConfirmedStats;
     private bool _isLoadingNextScene;
-    private float _nextHorizontalAdjustTime;
-    private const float HorizontalAdjustRepeatCooldown = 0.18f;
+    private int _heldHorizontalDir = 0;
+    private float _nextHorizontalAdjustTime = 0f;
+    private const float HorizontalInitialDelay = 0.42f;
+    private const float HorizontalRepeatRate = 0.20f;
 
     private void Awake()
     {
@@ -74,6 +76,8 @@ public class IntroOnboardingUI : MonoBehaviour, IGothicRowHighlightProvider
         _fuerzaLevel = _minStatLevel;
         _agilidadLevel = _minStatLevel;
         _remainingPoints = _startingAttributePoints;
+
+        ConfigureExplicitNavigation();
     }
 
     private void OnEnable()
@@ -135,46 +139,81 @@ public class IntroOnboardingUI : MonoBehaviour, IGothicRowHighlightProvider
     private void Update()
     {
         if (_hasConfirmedStats || _statsContainer == null || !_statsContainer.activeInHierarchy)
+        {
+            _heldHorizontalDir = 0;
             return;
+        }
 
         if (EventSystem.current == null)
+        {
+            _heldHorizontalDir = 0;
             return;
+        }
 
         GameObject selected = EventSystem.current.currentSelectedGameObject;
         if (selected == null || !selected.activeInHierarchy)
         {
-            if (Gamepad.current != null)
-                SelectInitialControl();
+            _heldHorizontalDir = 0;
+            SelectInitialControl();
             return;
         }
 
         int rowIndex = GetRowIndexForObject(selected);
         if (rowIndex < 0)
+        {
+            _heldHorizontalDir = 0;
             return;
+        }
 
-        int horizontalDir = ReadGamepadHorizontalStep();
+        int horizontalDir = ReadHorizontalStepWithRepeat();
         if (horizontalDir != 0)
         {
             ModifyStatByIndex(rowIndex, horizontalDir);
         }
     }
 
-    private int ReadGamepadHorizontalStep()
+    private int ReadHorizontalStepWithRepeat()
     {
-        if (Gamepad.current == null || Time.unscaledTime < _nextHorizontalAdjustTime)
-            return 0;
+        int rawDir = 0;
 
-        Gamepad gp = Gamepad.current;
-        if (gp.dpad.right.wasPressedThisFrame || gp.leftStick.ReadValue().x > 0.65f)
+        if (Gamepad.current != null)
         {
-            _nextHorizontalAdjustTime = Time.unscaledTime + HorizontalAdjustRepeatCooldown;
-            return +1;
+            Gamepad gp = Gamepad.current;
+            Vector2 dpadVal = MenuStickFilterProcessor.FilterControlValue(gp.dpad.ReadValue(), gp.dpad);
+            Vector2 stickVal = MenuStickFilterProcessor.FilterControlValue(gp.leftStick.ReadValue(), gp.leftStick);
+            float gx = Mathf.Abs(dpadVal.x) >= Mathf.Abs(stickVal.x) ? dpadVal.x : stickVal.x;
+
+            if (gx >= 0.45f) rawDir = 1;
+            else if (gx <= -0.45f) rawDir = -1;
         }
 
-        if (gp.dpad.left.wasPressedThisFrame || gp.leftStick.ReadValue().x < -0.65f)
+        if (rawDir == 0 && Keyboard.current != null)
         {
-            _nextHorizontalAdjustTime = Time.unscaledTime + HorizontalAdjustRepeatCooldown;
-            return -1;
+            Keyboard kb = Keyboard.current;
+            bool right = kb.dKey.isPressed || kb.rightArrowKey.isPressed;
+            bool left = kb.aKey.isPressed || kb.leftArrowKey.isPressed;
+            if (right && !left) rawDir = 1;
+            else if (left && !right) rawDir = -1;
+        }
+
+        if (rawDir == 0)
+        {
+            _heldHorizontalDir = 0;
+            return 0;
+        }
+
+        float now = Time.unscaledTime;
+        if (rawDir != _heldHorizontalDir)
+        {
+            _heldHorizontalDir = rawDir;
+            _nextHorizontalAdjustTime = now + HorizontalInitialDelay;
+            return rawDir;
+        }
+
+        if (now >= _nextHorizontalAdjustTime)
+        {
+            _nextHorizontalAdjustTime = now + HorizontalRepeatRate;
+            return rawDir;
         }
 
         return 0;
@@ -274,26 +313,95 @@ public class IntroOnboardingUI : MonoBehaviour, IGothicRowHighlightProvider
 
         if (_vidaLevelText != null) _vidaLevelText.text = _vidaLevel.ToString();
         if (_vidaPreviewText != null) _vidaPreviewText.text = $"{80 + (12 * _vidaLevel)} HP";
-        if (_vidaPlusButton != null) _vidaPlusButton.interactable = canAdd && _vidaLevel < _maxStatLevel;
-        if (_vidaMinusButton != null) _vidaMinusButton.interactable = _vidaLevel > _minStatLevel;
+        ApplyRowButtonState(_vidaPlusButton, canAdd && _vidaLevel < _maxStatLevel);
+        ApplyRowButtonState(_vidaMinusButton, _vidaLevel > _minStatLevel);
 
         if (_staminaLevelText != null) _staminaLevelText.text = _staminaLevel.ToString();
         if (_staminaPreviewText != null) _staminaPreviewText.text = $"{60 + (8 * _staminaLevel)} ST";
-        if (_staminaPlusButton != null) _staminaPlusButton.interactable = canAdd && _staminaLevel < _maxStatLevel;
-        if (_staminaMinusButton != null) _staminaMinusButton.interactable = _staminaLevel > _minStatLevel;
+        ApplyRowButtonState(_staminaPlusButton, canAdd && _staminaLevel < _maxStatLevel);
+        ApplyRowButtonState(_staminaMinusButton, _staminaLevel > _minStatLevel);
 
         float strengthBonus = _fuerzaLevel <= 6
             ? _fuerzaLevel * 0.05f
             : (6 * 0.05f) + ((_fuerzaLevel - 6) * 0.03f);
         if (_fuerzaLevelText != null) _fuerzaLevelText.text = _fuerzaLevel.ToString();
         if (_fuerzaPreviewText != null) _fuerzaPreviewText.text = $"+{Mathf.RoundToInt(strengthBonus * 100f)}%";
-        if (_fuerzaPlusButton != null) _fuerzaPlusButton.interactable = canAdd && _fuerzaLevel < _maxStatLevel;
-        if (_fuerzaMinusButton != null) _fuerzaMinusButton.interactable = _fuerzaLevel > _minStatLevel;
+        ApplyRowButtonState(_fuerzaPlusButton, canAdd && _fuerzaLevel < _maxStatLevel);
+        ApplyRowButtonState(_fuerzaMinusButton, _fuerzaLevel > _minStatLevel);
 
         if (_agilidadLevelText != null) _agilidadLevelText.text = _agilidadLevel.ToString();
         if (_agilidadPreviewText != null) _agilidadPreviewText.text = $"+{_agilidadLevel * 3}% Vel.";
-        if (_agilidadPlusButton != null) _agilidadPlusButton.interactable = canAdd && _agilidadLevel < _maxStatLevel;
-        if (_agilidadMinusButton != null) _agilidadMinusButton.interactable = _agilidadLevel > _minStatLevel;
+        ApplyRowButtonState(_agilidadPlusButton, canAdd && _agilidadLevel < _maxStatLevel);
+        ApplyRowButtonState(_agilidadMinusButton, _agilidadLevel > _minStatLevel);
+
+        ConfigureExplicitNavigation();
+    }
+
+    private static void ApplyRowButtonState(Button btn, bool available)
+    {
+        if (btn == null) return;
+        btn.interactable = true;
+
+        if (!btn.TryGetComponent<CanvasGroup>(out var cg))
+            cg = btn.gameObject.AddComponent<CanvasGroup>();
+
+        cg.alpha = available ? 1f : 0.32f;
+    }
+
+    private void ConfigureExplicitNavigation()
+    {
+        GetRowControls(0, out _, out _, out Button r0Plus, out Button r0Minus);
+        GetRowControls(1, out _, out _, out Button r1Plus, out Button r1Minus);
+        GetRowControls(2, out _, out _, out Button r2Plus, out Button r2Minus);
+        GetRowControls(3, out _, out _, out Button r3Plus, out Button r3Minus);
+
+        Button a0 = r0Plus != null ? r0Plus : r0Minus;
+        Button a1 = r1Plus != null ? r1Plus : r1Minus;
+        Button a2 = r2Plus != null ? r2Plus : r2Minus;
+        Button a3 = r3Plus != null ? r3Plus : r3Minus;
+
+        Selectable confirm = (_confirmStatsButton != null && _confirmStatsButton.interactable) ? _confirmStatsButton : null;
+
+        SetRowPairNavigation(r0Plus, r0Minus, up: null, down: a1 != null ? a1 : confirm);
+        SetRowPairNavigation(r1Plus, r1Minus, up: a0, down: a2 != null ? a2 : confirm);
+        SetRowPairNavigation(r2Plus, r2Minus, up: a1, down: a3 != null ? a3 : confirm);
+        SetRowPairNavigation(r3Plus, r3Minus, up: a2, down: confirm);
+
+        if (_confirmStatsButton != null)
+        {
+            Navigation nav = _confirmStatsButton.navigation;
+            nav.mode = Navigation.Mode.Explicit;
+            nav.selectOnUp = a3 != null ? a3 : a0;
+            nav.selectOnDown = null;
+            nav.selectOnLeft = null;
+            nav.selectOnRight = null;
+            _confirmStatsButton.navigation = nav;
+        }
+    }
+
+    private static void SetRowPairNavigation(Button plusBtn, Button minusBtn, Selectable up, Selectable down)
+    {
+        if (plusBtn != null)
+        {
+            Navigation nav = plusBtn.navigation;
+            nav.mode = Navigation.Mode.Explicit;
+            nav.selectOnUp = up;
+            nav.selectOnDown = down;
+            nav.selectOnLeft = null;
+            nav.selectOnRight = null;
+            plusBtn.navigation = nav;
+        }
+
+        if (minusBtn != null)
+        {
+            Navigation nav = minusBtn.navigation;
+            nav.mode = Navigation.Mode.Explicit;
+            nav.selectOnUp = up;
+            nav.selectOnDown = down;
+            nav.selectOnLeft = null;
+            nav.selectOnRight = null;
+            minusBtn.navigation = nav;
+        }
     }
 
     public bool TryGetRowBoundsForSelectable(

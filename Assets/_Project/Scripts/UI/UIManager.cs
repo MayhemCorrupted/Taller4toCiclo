@@ -466,7 +466,7 @@ public class UIManager : MonoBehaviour
         OnGameplayRestrictionChanged?.Invoke(IsGameplayRestricted);
         OnGameStateChanged?.Invoke(CurrentState);
 
-        if (newState != GameState.Gameplay && IsUsingGamepad())
+        if (newState != GameState.Gameplay)
         {
             EnsureGamepadMenuSelection(forceReselectIfInvalid: true);
         }
@@ -618,7 +618,15 @@ public class UIManager : MonoBehaviour
 
         if (CurrentState == GameState.Ranking)
         {
-            ClosePanel(GameState.Ranking);
+            if (_panelsByState.TryGetValue(GameState.Ranking, out IPanel rankPanel) && rankPanel is RankingUI rankingUI)
+                rankingUI.CloseRanking();
+            else
+                ClosePanel(GameState.Ranking);
+            return;
+        }
+
+        if (CurrentState == GameState.Account)
+        {
             return;
         }
 
@@ -635,7 +643,7 @@ public class UIManager : MonoBehaviour
     private void EnsureGamepadMenuSelection(bool forceReselectIfInvalid = false)
     {
         if (EventSystem.current == null) return;
-        if (!IsUsingGamepad() && !forceReselectIfInvalid) return;
+        if (_playerInputs != null && _playerInputs.IsMobileMode) return;
 
         bool isInteractiveUIState = CurrentState != GameState.Gameplay &&
                                     (CurrentState != GameState.Dialogue || _isDialogueChoiceActive);
@@ -643,11 +651,18 @@ public class UIManager : MonoBehaviour
         if (!isInteractiveUIState && _playerInputs != null)
             return;
 
+        if (!isInteractiveUIState && _playerInputs == null && !IsUsingGamepad() && !forceReselectIfInvalid)
+            return;
+
         GameObject current = EventSystem.current.currentSelectedGameObject;
         if (current != null && current.activeInHierarchy)
         {
-            if (current.TryGetComponent<Selectable>(out var sel) && sel.IsInteractable())
+            if (current.TryGetComponent<Selectable>(out var sel) &&
+                sel.IsInteractable() &&
+                IsSelectableInsideActiveScope(sel))
+            {
                 return;
+            }
         }
 
         Selectable candidate = FindFirstActiveSelectableInCurrentUI();
@@ -658,8 +673,48 @@ public class UIManager : MonoBehaviour
         }
     }
 
+    private bool IsSelectableInsideActiveScope(Selectable sel)
+    {
+        if (sel == null) return false;
+
+        Transform t = sel.transform;
+        Transform cur = t;
+        while (cur != null)
+        {
+            if (cur.name == "Dropdown List")
+                return true;
+            cur = cur.parent;
+        }
+
+        if (ActivePanel is PauseMenuUI pauseMenu && pauseMenu.IsMenuOpen)
+        {
+            Transform scope = pauseMenu.GetActiveSectionTransform();
+            if (scope != null)
+                return t.IsChildOf(scope);
+        }
+
+        if (ActivePanel is MonoBehaviour activePanelBehaviour && activePanelBehaviour != null)
+        {
+            if (activePanelBehaviour.GetComponentsInChildren<Selectable>(false).Length > 0)
+                return t.IsChildOf(activePanelBehaviour.transform);
+        }
+
+        return true;
+    }
+
     private Selectable FindFirstActiveSelectableInCurrentUI()
     {
+        if (ActivePanel is PauseMenuUI pauseMenu && pauseMenu.IsMenuOpen)
+        {
+            Transform scope = pauseMenu.GetActiveSectionTransform();
+            if (scope != null)
+            {
+                Selectable inSection = FindFirstInteractableSelectable(scope.GetComponentsInChildren<Selectable>(false));
+                if (inSection != null)
+                    return inSection;
+            }
+        }
+
         if (ActivePanel is MonoBehaviour activePanelBehaviour && activePanelBehaviour != null)
         {
             Selectable inPanel = FindFirstInteractableSelectable(activePanelBehaviour.GetComponentsInChildren<Selectable>(false));

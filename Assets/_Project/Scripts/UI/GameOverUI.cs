@@ -1,6 +1,8 @@
 using System.Collections;
 using UnityEngine;
 using UnityEngine.Events;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
 public class GameOverUI : MonoBehaviour, IPanel
 {
     [Header("Configuración de Panel")]
@@ -127,8 +129,32 @@ public class GameOverUI : MonoBehaviour, IPanel
             _canvasGroup.blocksRaycasts = true;
         }
 
+        FocusActiveOutcomeButton();
         _fadeInCoroutine = null;
         OnGameOverFadeInComplete?.Invoke();
+    }
+
+    private void FocusActiveOutcomeButton()
+    {
+        if (EventSystem.current == null) return;
+
+        GameObject activeOutcome = (_victoryPanel != null && _victoryPanel.activeInHierarchy)
+            ? _victoryPanel
+            : (_defeatPanel != null && _defeatPanel.activeInHierarchy ? _defeatPanel : _panelObject);
+
+        if (activeOutcome == null) return;
+
+        Selectable[] selectables = activeOutcome.GetComponentsInChildren<Selectable>(false);
+        for (int i = 0; i < selectables.Length; i++)
+        {
+            Selectable s = selectables[i];
+            if (s != null && s.gameObject.activeInHierarchy && s.IsInteractable() && s.navigation.mode != Navigation.Mode.None)
+            {
+                EventSystem.current.SetSelectedGameObject(null);
+                EventSystem.current.SetSelectedGameObject(s.gameObject);
+                return;
+            }
+        }
     }
     private void ResetPanelVisuals()
     {

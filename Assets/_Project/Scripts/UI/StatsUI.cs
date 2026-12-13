@@ -37,8 +37,10 @@ public class StatsUI : MonoBehaviour, IPanel, IGothicRowHighlightProvider
     private int _initialAvailablePoints = 0;
     private int _lastOpenFrame = -1;
     private bool _wasNotifiedOpen = false;
-    private float _nextHorizontalAdjustTime;
-    private const float HorizontalAdjustRepeatCooldown = 0.18f;
+    private int _heldHorizontalDir = 0;
+    private float _nextHorizontalAdjustTime = 0f;
+    private const float HorizontalInitialDelay = 0.42f;
+    private const float HorizontalRepeatRate = 0.20f;
 
     private readonly int[] _baseStats = new int[4];
     private readonly int[] _tempStats = new int[4];
@@ -101,6 +103,8 @@ public class StatsUI : MonoBehaviour, IPanel, IGothicRowHighlightProvider
 
         if (_closeButton != null && _closeButton != _confirmButton)
             _closeButton.onClick.AddListener(CancelAndClose);
+
+        ConfigureExplicitNavigation();
     }
 
     private void OnEnable()
@@ -155,30 +159,77 @@ public class StatsUI : MonoBehaviour, IPanel, IGothicRowHighlightProvider
     private void Update()
     {
         if (!IsOpen || EventSystem.current == null)
+        {
+            _heldHorizontalDir = 0;
             return;
+        }
 
         GameObject selected = EventSystem.current.currentSelectedGameObject;
         if (selected == null || !selected.activeInHierarchy)
+        {
+            _heldHorizontalDir = 0;
             return;
+        }
 
         int rowIndex = GetRowIndexForObject(selected);
         if (rowIndex < 0)
-            return;
-
-        if (Gamepad.current == null || Time.unscaledTime < _nextHorizontalAdjustTime)
-            return;
-
-        Gamepad gp = Gamepad.current;
-        if (gp.dpad.right.wasPressedThisFrame || gp.leftStick.ReadValue().x > 0.65f)
         {
-            _nextHorizontalAdjustTime = Time.unscaledTime + HorizontalAdjustRepeatCooldown;
+            _heldHorizontalDir = 0;
+            return;
+        }
+
+        int stepDir = ReadHorizontalStepWithRepeat();
+        if (stepDir > 0)
             IncreaseStat(rowIndex);
-        }
-        else if (gp.dpad.left.wasPressedThisFrame || gp.leftStick.ReadValue().x < -0.65f)
-        {
-            _nextHorizontalAdjustTime = Time.unscaledTime + HorizontalAdjustRepeatCooldown;
+        else if (stepDir < 0)
             DecreaseStat(rowIndex);
+    }
+
+    private int ReadHorizontalStepWithRepeat()
+    {
+        int rawDir = 0;
+
+        if (Gamepad.current != null)
+        {
+            Gamepad gp = Gamepad.current;
+            Vector2 dpadVal = MenuStickFilterProcessor.FilterControlValue(gp.dpad.ReadValue(), gp.dpad);
+            Vector2 stickVal = MenuStickFilterProcessor.FilterControlValue(gp.leftStick.ReadValue(), gp.leftStick);
+            float gx = Mathf.Abs(dpadVal.x) >= Mathf.Abs(stickVal.x) ? dpadVal.x : stickVal.x;
+
+            if (gx >= 0.45f) rawDir = 1;
+            else if (gx <= -0.45f) rawDir = -1;
         }
+
+        if (rawDir == 0 && Keyboard.current != null)
+        {
+            Keyboard kb = Keyboard.current;
+            bool right = kb.dKey.isPressed || kb.rightArrowKey.isPressed;
+            bool left = kb.aKey.isPressed || kb.leftArrowKey.isPressed;
+            if (right && !left) rawDir = 1;
+            else if (left && !right) rawDir = -1;
+        }
+
+        if (rawDir == 0)
+        {
+            _heldHorizontalDir = 0;
+            return 0;
+        }
+
+        float now = Time.unscaledTime;
+        if (rawDir != _heldHorizontalDir)
+        {
+            _heldHorizontalDir = rawDir;
+            _nextHorizontalAdjustTime = now + HorizontalInitialDelay;
+            return rawDir;
+        }
+
+        if (now >= _nextHorizontalAdjustTime)
+        {
+            _nextHorizontalAdjustTime = now + HorizontalRepeatRate;
+            return rawDir;
+        }
+
+        return 0;
     }
 
     private void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
@@ -204,9 +255,12 @@ public class StatsUI : MonoBehaviour, IPanel, IGothicRowHighlightProvider
     public void OpenPanel()
     {
         _lastOpenFrame = Time.frameCount;
+        _heldHorizontalDir = 0;
 
         if (_stats == null) _stats = FindAnyObjectByType<PlayerStats>();
         if (_health == null) _health = FindAnyObjectByType<PlayerHealth>();
+
+        GothicMenuSelectionFeedback.ResetUINavigationState();
 
         if (GothicMenuSelectionFeedback.Instance != null)
             GothicMenuSelectionFeedback.Instance.RegisterRowProvider(this);
@@ -228,6 +282,12 @@ public class StatsUI : MonoBehaviour, IPanel, IGothicRowHighlightProvider
 
     public void ClosePanel()
     {
+        _heldHorizontalDir = 0;
+        GothicMenuSelectionFeedback.ResetUINavigationState();
+
+        if (EventSystem.current != null)
+            EventSystem.current.SetSelectedGameObject(null);
+
         if (_statsContainer != null && _statsContainer != gameObject)
             _statsContainer.SetActive(false);
 
@@ -390,18 +450,128 @@ public class StatsUI : MonoBehaviour, IPanel, IGothicRowHighlightProvider
 
         for (int i = 0; i < 4; i++)
         {
-            if (_statsText.Length > i && _statsText[i] != null)
+            if (_statsText != null && _statsText.Length > i && _statsText[i] != null)
                 _statsText[i].text = _tempStats[i].ToString();
 
-            if (_increaseStatButton.Length > i && _increaseStatButton[i] != null)
-                _increaseStatButton[i].interactable = (_pendingStatPoints > 0 && _tempStats[i] < 10);
+            bool canIncrease = _pendingStatPoints > 0 && _tempStats[i] < 10;
+            bool canDecrease = _tempStats[i] > _baseStats[i];
 
-            if (_decreaseStatButton.Length > i && _decreaseStatButton[i] != null)
-                _decreaseStatButton[i].interactable = (_tempStats[i] > _baseStats[i]);
+            if (_increaseStatButton != null && _increaseStatButton.Length > i && _increaseStatButton[i] != null)
+            {
+                // Mantener interactable = true como ancla navegable de la fila para no saltar filas con mando
+                _increaseStatButton[i].interactable = true;
+                SetButtonVisualAvailability(_increaseStatButton[i], canIncrease);
+            }
+
+            if (_decreaseStatButton != null && _decreaseStatButton.Length > i && _decreaseStatButton[i] != null)
+            {
+                _decreaseStatButton[i].interactable = true;
+                SetButtonVisualAvailability(_decreaseStatButton[i], canDecrease);
+            }
         }
 
+        bool canConfirm = _pendingStatPoints == 0;
         if (_confirmButton != null)
-            _confirmButton.interactable = (_pendingStatPoints == 0);
+            _confirmButton.interactable = canConfirm;
+
+        ConfigureExplicitNavigation();
+
+        if (EventSystem.current != null &&
+            _confirmButton != null &&
+            !canConfirm &&
+            EventSystem.current.currentSelectedGameObject == _confirmButton.gameObject)
+        {
+            if (_closeButton != null && _closeButton.gameObject.activeInHierarchy && _closeButton.interactable)
+                EventSystem.current.SetSelectedGameObject(_closeButton.gameObject);
+            else
+                SelectInitialControl();
+        }
+    }
+
+    private void ConfigureExplicitNavigation()
+    {
+        Button row0 = GetRowAnchorButton(0);
+        Button row1 = GetRowAnchorButton(1);
+        Button row2 = GetRowAnchorButton(2);
+        Button row3 = GetRowAnchorButton(3);
+
+        Selectable bottomPrimary = (_confirmButton != null && _confirmButton.gameObject.activeInHierarchy && _confirmButton.interactable)
+            ? _confirmButton
+            : (_closeButton != null && _closeButton.gameObject.activeInHierarchy && _closeButton.interactable ? _closeButton : null);
+
+        SetRowNavigation(0, up: null, down: row1 != null ? row1 : bottomPrimary);
+        SetRowNavigation(1, up: row0, down: row2 != null ? row2 : bottomPrimary);
+        SetRowNavigation(2, up: row1, down: row3 != null ? row3 : bottomPrimary);
+        SetRowNavigation(3, up: row2, down: bottomPrimary);
+
+        bool confirmValid = _confirmButton != null && _confirmButton.gameObject.activeInHierarchy && _confirmButton.interactable;
+        bool closeValid = _closeButton != null && _closeButton != _confirmButton && _closeButton.gameObject.activeInHierarchy && _closeButton.interactable;
+
+        if (_confirmButton != null)
+        {
+            Navigation nav = _confirmButton.navigation;
+            nav.mode = Navigation.Mode.Explicit;
+            nav.selectOnUp = row3 != null ? row3 : row0;
+            nav.selectOnDown = null;
+            nav.selectOnLeft = closeValid ? _closeButton : null;
+            nav.selectOnRight = closeValid ? _closeButton : null;
+            _confirmButton.navigation = nav;
+        }
+
+        if (_closeButton != null && _closeButton != _confirmButton)
+        {
+            Navigation nav = _closeButton.navigation;
+            nav.mode = Navigation.Mode.Explicit;
+            nav.selectOnUp = row3 != null ? row3 : row0;
+            nav.selectOnDown = null;
+            nav.selectOnLeft = confirmValid ? _confirmButton : null;
+            nav.selectOnRight = confirmValid ? _confirmButton : null;
+            _closeButton.navigation = nav;
+        }
+    }
+
+    private Button GetRowAnchorButton(int rowIndex)
+    {
+        if (_increaseStatButton != null && _increaseStatButton.Length > rowIndex && _increaseStatButton[rowIndex] != null)
+            return _increaseStatButton[rowIndex];
+        if (_decreaseStatButton != null && _decreaseStatButton.Length > rowIndex && _decreaseStatButton[rowIndex] != null)
+            return _decreaseStatButton[rowIndex];
+        return null;
+    }
+
+    private void SetRowNavigation(int rowIndex, Selectable up, Selectable down)
+    {
+        if (_increaseStatButton != null && _increaseStatButton.Length > rowIndex && _increaseStatButton[rowIndex] != null)
+        {
+            Navigation nav = _increaseStatButton[rowIndex].navigation;
+            nav.mode = Navigation.Mode.Explicit;
+            nav.selectOnUp = up;
+            nav.selectOnDown = down;
+            nav.selectOnLeft = null;
+            nav.selectOnRight = null;
+            _increaseStatButton[rowIndex].navigation = nav;
+        }
+
+        if (_decreaseStatButton != null && _decreaseStatButton.Length > rowIndex && _decreaseStatButton[rowIndex] != null)
+        {
+            Navigation nav = _decreaseStatButton[rowIndex].navigation;
+            nav.mode = Navigation.Mode.Explicit;
+            nav.selectOnUp = up;
+            nav.selectOnDown = down;
+            nav.selectOnLeft = null;
+            nav.selectOnRight = null;
+            _decreaseStatButton[rowIndex].navigation = nav;
+        }
+    }
+
+    private static void SetButtonVisualAvailability(Button btn, bool available)
+    {
+        if (btn == null) return;
+
+        if (!btn.TryGetComponent<CanvasGroup>(out var cg))
+            cg = btn.gameObject.AddComponent<CanvasGroup>();
+
+        cg.alpha = available ? 1f : 0.32f;
     }
 
     public bool TryGetRowBoundsForSelectable(

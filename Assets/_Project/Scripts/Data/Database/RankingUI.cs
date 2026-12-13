@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 public class RankingUI : MonoBehaviour, IPanel
 {
@@ -58,6 +59,7 @@ public class RankingUI : MonoBehaviour, IPanel
         if (_normalTabButton != null) _normalTabButton.onClick.AddListener(SelectNormalTab);
         if (_testersTabButton != null) _testersTabButton.onClick.AddListener(SelectTestersTab);
 
+        ConfigureExplicitNavigation();
         SelectTab(_currentTab);
 
         if (_rankingPanelContainer != null)
@@ -82,22 +84,103 @@ public class RankingUI : MonoBehaviour, IPanel
     }
     public void OpenPanel()
     {
+        GothicMenuSelectionFeedback.ResetUINavigationState();
+
         if (_rankingPanelContainer != null && !_rankingPanelContainer.activeSelf)
             _rankingPanelContainer.SetActive(true);
+
+        SelectTab(_currentTab);
+        ConfigureExplicitNavigation();
+        FocusActiveTabOrClose();
 
         if (UIManager.Instance != null)
             UIManager.Instance.NotifyPanelOpened(this);
 
-        SelectTab(_currentTab);
         RefreshRanking();
     }
     public void ClosePanel()
     {
+        GothicMenuSelectionFeedback.ResetUINavigationState();
+
+        if (EventSystem.current != null)
+            EventSystem.current.SetSelectedGameObject(null);
+
         if (_rankingPanelContainer != null && _rankingPanelContainer.activeSelf)
             _rankingPanelContainer.SetActive(false);
 
         if (UIManager.Instance != null)
             UIManager.Instance.NotifyPanelClosed(this);
+    }
+
+    private void FocusActiveTabOrClose()
+    {
+        if (EventSystem.current == null) return;
+
+        Button preferredTab = _currentTab == RankingTab.Testers && _testersTabButton != null
+            ? _testersTabButton
+            : _normalTabButton;
+
+        Selectable target = null;
+        if (preferredTab != null && preferredTab.gameObject.activeInHierarchy && preferredTab.interactable)
+            target = preferredTab;
+        else if (_closeRankingButton != null && _closeRankingButton.gameObject.activeInHierarchy && _closeRankingButton.interactable)
+            target = _closeRankingButton;
+
+        if (target != null)
+        {
+            EventSystem.current.SetSelectedGameObject(null);
+            EventSystem.current.SetSelectedGameObject(target.gameObject);
+        }
+    }
+
+    private void ConfigureExplicitNavigation()
+    {
+        bool refreshAvailable = _refreshButton != null && _refreshButton.gameObject.activeSelf && _refreshButton.interactable;
+        Selectable bottomPrimary = refreshAvailable ? _refreshButton : _closeRankingButton;
+
+        if (_normalTabButton != null)
+        {
+            Navigation nav = _normalTabButton.navigation;
+            nav.mode = Navigation.Mode.Explicit;
+            nav.selectOnUp = null;
+            nav.selectOnDown = bottomPrimary;
+            nav.selectOnLeft = null;
+            nav.selectOnRight = _testersTabButton;
+            _normalTabButton.navigation = nav;
+        }
+
+        if (_testersTabButton != null)
+        {
+            Navigation nav = _testersTabButton.navigation;
+            nav.mode = Navigation.Mode.Explicit;
+            nav.selectOnUp = null;
+            nav.selectOnDown = _closeRankingButton != null ? _closeRankingButton : bottomPrimary;
+            nav.selectOnLeft = _normalTabButton;
+            nav.selectOnRight = null;
+            _testersTabButton.navigation = nav;
+        }
+
+        if (_refreshButton != null)
+        {
+            Navigation nav = _refreshButton.navigation;
+            nav.mode = Navigation.Mode.Explicit;
+            nav.selectOnUp = _normalTabButton != null ? _normalTabButton : _testersTabButton;
+            nav.selectOnDown = null;
+            nav.selectOnLeft = null;
+            nav.selectOnRight = _closeRankingButton;
+            _refreshButton.navigation = nav;
+        }
+
+        if (_closeRankingButton != null)
+        {
+            Navigation nav = _closeRankingButton.navigation;
+            nav.mode = Navigation.Mode.Explicit;
+            nav.selectOnUp = _testersTabButton != null ? _testersTabButton : _normalTabButton;
+            nav.selectOnDown = null;
+            nav.selectOnLeft = refreshAvailable ? _refreshButton : null;
+            nav.selectOnRight = null;
+            _closeRankingButton.navigation = nav;
+        }
     }
     public void OpenRanking()
     {
@@ -155,7 +238,15 @@ public class RankingUI : MonoBehaviour, IPanel
     private IEnumerator LoadRankingRoutine()
     {
         _isLoading = true;
+        bool wasRefreshSelected = EventSystem.current != null &&
+                                  _refreshButton != null &&
+                                  EventSystem.current.currentSelectedGameObject == _refreshButton.gameObject;
+
         if (_refreshButton != null) _refreshButton.interactable = false;
+        ConfigureExplicitNavigation();
+
+        if (wasRefreshSelected)
+            FocusActiveTabOrClose();
 
         ClearContainer(_conventionalContainer);
         ClearContainer(_testersContainer);
@@ -166,6 +257,7 @@ public class RankingUI : MonoBehaviour, IPanel
             SetStatus("Sin conexión con el gestor de base de datos.");
             _isLoading = false;
             if (_refreshButton != null) _refreshButton.interactable = true;
+            ConfigureExplicitNavigation();
             yield break;
         }
 
@@ -187,6 +279,7 @@ public class RankingUI : MonoBehaviour, IPanel
 
         if (_refreshButton != null) _refreshButton.interactable = true;
         _isLoading = false;
+        ConfigureExplicitNavigation();
     }
     private void PopulateList(RankingEntry[] entries, Transform container, string emptyMessage)
     {

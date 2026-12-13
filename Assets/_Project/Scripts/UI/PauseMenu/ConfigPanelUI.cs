@@ -77,6 +77,8 @@ public class ConfigPanelUI : MonoBehaviour
         HideAllSections();
         GameObject activeSection = ActivateSection(optionToOpen);
 
+        ConfigureSectionNavigation(activeSection);
+
         Selectable firstControl = activeSection != null ? FindFirstActiveControl(activeSection) : null;
         if (firstControl != null && UnityEngine.EventSystems.EventSystem.current != null)
         {
@@ -86,6 +88,51 @@ public class ConfigPanelUI : MonoBehaviour
         else
         {
             PauseMenuUI.SelectButton(_returnButton);
+        }
+    }
+
+    private void ConfigureSectionNavigation(GameObject activeSection)
+    {
+        if (activeSection == null) return;
+
+        Selectable[] raw = activeSection.GetComponentsInChildren<Selectable>(false);
+        System.Collections.Generic.List<Selectable> valid = new();
+
+        for (int i = 0; i < raw.Length; i++)
+        {
+            Selectable s = raw[i];
+            if (s == null || !s.gameObject.activeInHierarchy || !s.IsInteractable() || s.navigation.mode == Navigation.Mode.None)
+                continue;
+
+            Transform cur = s.transform;
+            bool inTemplate = false;
+            while (cur != null)
+            {
+                if (cur.name == "Template") { inTemplate = true; break; }
+                cur = cur.parent;
+            }
+            if (!inTemplate && s != _returnButton)
+                valid.Add(s);
+        }
+
+        if (_returnButton != null && _returnButton.gameObject.activeInHierarchy && _returnButton.IsInteractable())
+            valid.Add(_returnButton);
+
+        for (int i = 0; i < valid.Count; i++)
+        {
+            Selectable s = valid[i];
+            Navigation nav = s.navigation;
+            nav.mode = Navigation.Mode.Explicit;
+            nav.selectOnUp = i > 0 ? valid[i - 1] : null;
+            nav.selectOnDown = i < valid.Count - 1 ? valid[i + 1] : null;
+
+            if (s is not Slider)
+            {
+                nav.selectOnLeft = null;
+                nav.selectOnRight = null;
+            }
+
+            s.navigation = nav;
         }
     }
     public float SlideOut()

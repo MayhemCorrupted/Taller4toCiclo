@@ -73,8 +73,56 @@ public class PauseMenuUI : MonoBehaviour, IPanel
         if (_optionsButton != null) _optionsButton.onClick.AddListener(OpenOptions);
         if (_quitButton != null) _quitButton.onClick.AddListener(OpenExit);
 
+        ConfigureMainButtonsNavigation();
         EnforceLayerOrder();
         IsOpen?.Invoke(false);
+    }
+
+    private void ConfigureMainButtonsNavigation()
+    {
+        SetVerticalChainNavigation(new[] { _resumeButton, _optionsButton, _quitButton });
+    }
+
+    public static void SetVerticalChainNavigation(Button[] buttons)
+    {
+        if (buttons == null) return;
+
+        for (int i = 0; i < buttons.Length; i++)
+        {
+            Button current = buttons[i];
+            if (current == null) continue;
+
+            Button prev = null;
+            for (int p = i - 1; p >= 0; p--)
+            {
+                if (buttons[p] != null) { prev = buttons[p]; break; }
+            }
+
+            Button next = null;
+            for (int n = i + 1; n < buttons.Length; n++)
+            {
+                if (buttons[n] != null) { next = buttons[n]; break; }
+            }
+
+            Navigation nav = current.navigation;
+            nav.mode = Navigation.Mode.Explicit;
+            nav.selectOnUp = prev;
+            nav.selectOnDown = next;
+            nav.selectOnLeft = null;
+            nav.selectOnRight = null;
+            current.navigation = nav;
+        }
+    }
+
+    public Transform GetActiveSectionTransform()
+    {
+        return CurrentSection switch
+        {
+            SectionOpened.Configurations when _configPanelUI != null && _configPanelUI.PanelRect != null => _configPanelUI.PanelRect,
+            SectionOpened.Options when _optionsPanelUI != null && _optionsPanelUI.PanelRect != null => _optionsPanelUI.PanelRect,
+            SectionOpened.Exit when _exitPanelUI != null && _exitPanelUI.PanelRect != null => _exitPanelUI.PanelRect,
+            _ => _selectionContainer != null ? _selectionContainer.transform : (_mainContainer != null ? _mainContainer.transform : transform)
+        };
     }
     private void OnEnable()
     {

@@ -205,6 +205,12 @@ public class MainMenuSaveUI : MonoBehaviour
             _loadGameButton.gameObject.SetActive(hasAnyPlayableSave);
 
         UpdateSlotButtonsVisuals(slotsInteractable: true);
+
+        if (_playRootContainer != null && _playRootContainer.activeInHierarchy &&
+            (_nameInputSubContainer == null || !_nameInputSubContainer.activeInHierarchy))
+        {
+            EnsureValidSelectionInSlotsView();
+        }
     }
     private static SaveSlotSummary BuildSummaryFromCloud(int slotIndex, CloudCharacterData cloud)
     {
@@ -290,7 +296,165 @@ public class MainMenuSaveUI : MonoBehaviour
                 bool modeAllowsClick = (_currentMode == SlotMenuMode.NewGame) || isPlayable;
                 binding.slotButton.interactable = slotsInteractable && modeAllowsClick;
             }
+
+            if (binding.deleteButton != null && binding.deleteButton.gameObject.activeSelf)
+            {
+                binding.deleteButton.interactable = slotsInteractable;
+            }
         }
+
+        ConfigureExplicitSlotsNavigation();
+    }
+
+    private void ConfigureExplicitSlotsNavigation()
+    {
+        System.Collections.Generic.List<int> activeRows = new();
+        for (int i = 0; i < _slotBindings.Length; i++)
+        {
+            Button slotBtn = _slotBindings[i].slotButton;
+            Button delBtn = _slotBindings[i].deleteButton;
+            bool slotUsable = slotBtn != null && slotBtn.gameObject.activeSelf && slotBtn.interactable;
+            bool delUsable = delBtn != null && delBtn.gameObject.activeSelf && delBtn.interactable;
+            if (slotUsable || delUsable)
+                activeRows.Add(i);
+        }
+
+        bool closeUsable = _closeSlotsButton != null && _closeSlotsButton.gameObject.activeSelf && _closeSlotsButton.interactable;
+
+        for (int r = 0; r < activeRows.Count; r++)
+        {
+            int idx = activeRows[r];
+            Button slotBtn = _slotBindings[idx].slotButton;
+            Button delBtn = _slotBindings[idx].deleteButton;
+            bool slotUsable = slotBtn != null && slotBtn.gameObject.activeSelf && slotBtn.interactable;
+            bool delUsable = delBtn != null && delBtn.gameObject.activeSelf && delBtn.interactable;
+
+            Selectable prevRowMain = null;
+            Selectable prevRowDel = null;
+            if (r > 0)
+            {
+                int prevIdx = activeRows[r - 1];
+                Button pSlot = _slotBindings[prevIdx].slotButton;
+                Button pDel = _slotBindings[prevIdx].deleteButton;
+                bool pSlotOk = pSlot != null && pSlot.gameObject.activeSelf && pSlot.interactable;
+                bool pDelOk = pDel != null && pDel.gameObject.activeSelf && pDel.interactable;
+                prevRowMain = pSlotOk ? pSlot : (pDelOk ? pDel : null);
+                prevRowDel = pDelOk ? pDel : prevRowMain;
+            }
+
+            Selectable nextRowMain = closeUsable ? _closeSlotsButton : null;
+            Selectable nextRowDel = closeUsable ? _closeSlotsButton : null;
+            if (r < activeRows.Count - 1)
+            {
+                int nextIdx = activeRows[r + 1];
+                Button nSlot = _slotBindings[nextIdx].slotButton;
+                Button nDel = _slotBindings[nextIdx].deleteButton;
+                bool nSlotOk = nSlot != null && nSlot.gameObject.activeSelf && nSlot.interactable;
+                bool nDelOk = nDel != null && nDel.gameObject.activeSelf && nDel.interactable;
+                nextRowMain = nSlotOk ? nSlot : (nDelOk ? nDel : nextRowMain);
+                nextRowDel = nDelOk ? nDel : nextRowMain;
+            }
+
+            if (slotBtn != null)
+            {
+                Navigation nav = slotBtn.navigation;
+                nav.mode = Navigation.Mode.Explicit;
+                nav.selectOnUp = prevRowMain;
+                nav.selectOnDown = nextRowMain;
+                nav.selectOnLeft = null;
+                nav.selectOnRight = delUsable ? delBtn : null;
+                slotBtn.navigation = nav;
+            }
+
+            if (delBtn != null)
+            {
+                Navigation nav = delBtn.navigation;
+                nav.mode = Navigation.Mode.Explicit;
+                nav.selectOnUp = prevRowDel;
+                nav.selectOnDown = nextRowDel;
+                nav.selectOnLeft = slotUsable ? slotBtn : null;
+                nav.selectOnRight = null;
+                delBtn.navigation = nav;
+            }
+        }
+
+        if (_closeSlotsButton != null)
+        {
+            Selectable upTarget = null;
+            if (activeRows.Count > 0)
+            {
+                int lastIdx = activeRows[activeRows.Count - 1];
+                Button lSlot = _slotBindings[lastIdx].slotButton;
+                Button lDel = _slotBindings[lastIdx].deleteButton;
+                if (lSlot != null && lSlot.gameObject.activeSelf && lSlot.interactable)
+                    upTarget = lSlot;
+                else if (lDel != null && lDel.gameObject.activeSelf && lDel.interactable)
+                    upTarget = lDel;
+            }
+
+            Navigation nav = _closeSlotsButton.navigation;
+            nav.mode = Navigation.Mode.Explicit;
+            nav.selectOnUp = upTarget;
+            nav.selectOnDown = null;
+            nav.selectOnLeft = null;
+            nav.selectOnRight = null;
+            _closeSlotsButton.navigation = nav;
+        }
+
+        ConfigureNameInputNavigation();
+    }
+
+    private void ConfigureNameInputNavigation()
+    {
+        if (_nicknameInputField != null)
+        {
+            Navigation nav = _nicknameInputField.navigation;
+            nav.mode = Navigation.Mode.Explicit;
+            nav.selectOnUp = null;
+            nav.selectOnDown = _confirmNameButton != null ? _confirmNameButton : _cancelNameButton;
+            nav.selectOnLeft = null;
+            nav.selectOnRight = null;
+            _nicknameInputField.navigation = nav;
+        }
+
+        if (_confirmNameButton != null)
+        {
+            Navigation nav = _confirmNameButton.navigation;
+            nav.mode = Navigation.Mode.Explicit;
+            nav.selectOnUp = _nicknameInputField;
+            nav.selectOnDown = _cancelNameButton;
+            nav.selectOnLeft = _cancelNameButton;
+            nav.selectOnRight = _cancelNameButton;
+            _confirmNameButton.navigation = nav;
+        }
+
+        if (_cancelNameButton != null)
+        {
+            Navigation nav = _cancelNameButton.navigation;
+            nav.mode = Navigation.Mode.Explicit;
+            nav.selectOnUp = _nicknameInputField != null ? (Selectable)_nicknameInputField : _confirmNameButton;
+            nav.selectOnDown = null;
+            nav.selectOnLeft = _confirmNameButton;
+            nav.selectOnRight = _confirmNameButton;
+            _cancelNameButton.navigation = nav;
+        }
+    }
+
+    private void EnsureValidSelectionInSlotsView()
+    {
+        if (EventSystem.current == null || _playRootContainer == null) return;
+
+        GameObject current = EventSystem.current.currentSelectedGameObject;
+        if (current != null &&
+            current.activeInHierarchy &&
+            current.transform.IsChildOf(_playRootContainer.transform) &&
+            current.TryGetComponent<Selectable>(out var sel) &&
+            sel.IsInteractable())
+        {
+            return;
+        }
+
+        FocusFirstAvailableSlotOrReturn();
     }
     private void OnClickNewGameButton()
     {

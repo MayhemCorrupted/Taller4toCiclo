@@ -1,6 +1,7 @@
 using System.Collections;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 public class AuthUI : MonoBehaviour, IPanel
 {
@@ -39,6 +40,8 @@ public class AuthUI : MonoBehaviour, IPanel
         if (_offlineButton != null) _offlineButton.onClick.AddListener(BtnOffline);
         if (_switchAccountButton != null) _switchAccountButton.onClick.AddListener(BtnChangeUser);
 
+        ConfigureNavigation();
+
         if (DatabaseManager.Instance != null && DatabaseManager.Instance.IsOnline())
         {
             StartCoroutine(GoOnline());
@@ -64,19 +67,70 @@ public class AuthUI : MonoBehaviour, IPanel
     }
     public void OpenPanel()
     {
+        GothicMenuSelectionFeedback.ResetUINavigationState();
+
         if (_authPanelContainer != null && !_authPanelContainer.activeSelf)
             _authPanelContainer.SetActive(true);
+
+        ConfigureNavigation();
+        FocusInitialControl();
 
         if (UIManager.Instance != null)
             UIManager.Instance.NotifyPanelOpened(this);
     }
     public void ClosePanel()
     {
+        GothicMenuSelectionFeedback.ResetUINavigationState();
+
+        if (EventSystem.current != null)
+            EventSystem.current.SetSelectedGameObject(null);
+
         if (_authPanelContainer != null && _authPanelContainer.activeSelf)
             _authPanelContainer.SetActive(false);
 
         if (UIManager.Instance != null)
             UIManager.Instance.NotifyPanelClosed(this);
+    }
+
+    private void FocusInitialControl()
+    {
+        if (EventSystem.current == null) return;
+
+        Selectable target = null;
+        if (_usernameInput != null && _usernameInput.gameObject.activeInHierarchy && _usernameInput.IsInteractable())
+            target = _usernameInput;
+        else if (_loginButton != null && _loginButton.gameObject.activeInHierarchy && _loginButton.IsInteractable())
+            target = _loginButton;
+        else if (_offlineButton != null && _offlineButton.gameObject.activeInHierarchy && _offlineButton.IsInteractable())
+            target = _offlineButton;
+
+        if (target != null)
+        {
+            EventSystem.current.SetSelectedGameObject(null);
+            EventSystem.current.SetSelectedGameObject(target.gameObject);
+        }
+    }
+
+    private void ConfigureNavigation()
+    {
+        Selectable[] chain = { _usernameInput, _passwordInput, _loginButton, _registerButton, _offlineButton };
+        System.Collections.Generic.List<Selectable> active = new();
+        for (int i = 0; i < chain.Length; i++)
+        {
+            if (chain[i] != null && chain[i].gameObject.activeSelf)
+                active.Add(chain[i]);
+        }
+
+        for (int i = 0; i < active.Count; i++)
+        {
+            Navigation nav = active[i].navigation;
+            nav.mode = Navigation.Mode.Explicit;
+            nav.selectOnUp = i > 0 ? active[i - 1] : null;
+            nav.selectOnDown = i < active.Count - 1 ? active[i + 1] : null;
+            nav.selectOnLeft = null;
+            nav.selectOnRight = null;
+            active[i].navigation = nav;
+        }
     }
     private void ShowAccountPanel()
     {

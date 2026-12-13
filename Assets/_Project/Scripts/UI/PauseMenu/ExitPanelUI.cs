@@ -39,6 +39,54 @@ public class ExitPanelUI : MonoBehaviour
 
         if (_leaveGameButton != null) _leaveGameButton.onClick.AddListener(LeaveGame);
         if (_continueButton != null) _continueButton.onClick.AddListener(RequestReturnToMain);
+
+        ConfigureNavigation();
+    }
+
+    private void ConfigureNavigation()
+    {
+        if (_leaveGameButton == null || _continueButton == null) return;
+
+        RectTransform leaveRect = _leaveGameButton.GetComponent<RectTransform>();
+        RectTransform contRect = _continueButton.GetComponent<RectTransform>();
+        bool isHorizontal = leaveRect != null && contRect != null &&
+                            Mathf.Abs(leaveRect.anchoredPosition.x - contRect.anchoredPosition.x) >=
+                            Mathf.Abs(leaveRect.anchoredPosition.y - contRect.anchoredPosition.y);
+
+        Navigation leaveNav = _leaveGameButton.navigation;
+        Navigation contNav = _continueButton.navigation;
+        leaveNav.mode = Navigation.Mode.Explicit;
+        contNav.mode = Navigation.Mode.Explicit;
+
+        if (isHorizontal)
+        {
+            bool leaveIsLeft = leaveRect.anchoredPosition.x <= contRect.anchoredPosition.x;
+            leaveNav.selectOnUp = null;
+            leaveNav.selectOnDown = null;
+            leaveNav.selectOnLeft = leaveIsLeft ? null : _continueButton;
+            leaveNav.selectOnRight = leaveIsLeft ? _continueButton : null;
+
+            contNav.selectOnUp = null;
+            contNav.selectOnDown = null;
+            contNav.selectOnLeft = leaveIsLeft ? _leaveGameButton : null;
+            contNav.selectOnRight = leaveIsLeft ? null : _leaveGameButton;
+        }
+        else
+        {
+            bool leaveIsTop = leaveRect == null || contRect == null || leaveRect.anchoredPosition.y >= contRect.anchoredPosition.y;
+            leaveNav.selectOnLeft = null;
+            leaveNav.selectOnRight = null;
+            leaveNav.selectOnUp = leaveIsTop ? null : _continueButton;
+            leaveNav.selectOnDown = leaveIsTop ? _continueButton : null;
+
+            contNav.selectOnLeft = null;
+            contNav.selectOnRight = null;
+            contNav.selectOnUp = leaveIsTop ? _leaveGameButton : null;
+            contNav.selectOnDown = leaveIsTop ? null : _leaveGameButton;
+        }
+
+        _leaveGameButton.navigation = leaveNav;
+        _continueButton.navigation = contNav;
     }
     private void OnDestroy()
     {
