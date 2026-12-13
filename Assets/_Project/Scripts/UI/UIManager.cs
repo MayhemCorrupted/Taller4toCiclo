@@ -573,10 +573,10 @@ public class UIManager : MonoBehaviour
         {
             Gamepad gp = Gamepad.current;
             Vector2 filteredStick = MenuStickFilterProcessor.FilterControlValue(gp.leftStick.ReadValue(), gp.leftStick);
-            Vector2 filteredDpad = MenuStickFilterProcessor.FilterControlValue(gp.dpad.ReadValue(), gp.dpad);
+            Vector2 dpadVal = gp.dpad.ReadValue();
 
             usedGamepad = filteredStick.sqrMagnitude > 0.01f ||
-                          filteredDpad.sqrMagnitude > 0.01f ||
+                          dpadVal.sqrMagnitude > 0.01f ||
                           gp.buttonSouth.wasPressedThisFrame ||
                           gp.buttonEast.wasPressedThisFrame ||
                           gp.buttonWest.wasPressedThisFrame ||

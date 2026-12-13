@@ -179,7 +179,7 @@ public class IntroOnboardingUI : MonoBehaviour, IGothicRowHighlightProvider
         if (Gamepad.current != null)
         {
             Gamepad gp = Gamepad.current;
-            Vector2 dpadVal = MenuStickFilterProcessor.FilterControlValue(gp.dpad.ReadValue(), gp.dpad);
+            Vector2 dpadVal = gp.dpad.ReadValue();
             Vector2 stickVal = MenuStickFilterProcessor.FilterControlValue(gp.leftStick.ReadValue(), gp.leftStick);
             float gx = Mathf.Abs(dpadVal.x) >= Mathf.Abs(stickVal.x) ? dpadVal.x : stickVal.x;
 

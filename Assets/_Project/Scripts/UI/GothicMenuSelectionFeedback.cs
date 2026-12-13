@@ -27,6 +27,7 @@ public interface IGothicRowHighlightProvider
 #if UNITY_EDITOR
 [UnityEditor.InitializeOnLoad]
 #endif
+[UnityEngine.Scripting.Preserve]
 public sealed class MenuStickFilterProcessor : InputProcessor<Vector2>
 {
     private struct ControlBaseline
@@ -67,6 +68,10 @@ public sealed class MenuStickFilterProcessor : InputProcessor<Vector2>
 
     public static Vector2 FilterControlValue(Vector2 value, InputControl control, float minDz = 0.40f, float maxDz = 0.95f)
     {
+        // La cruceta digital (DpadControl) nunca debe pasar por calibración de stick analógico
+        if (control is UnityEngine.InputSystem.Controls.DpadControl)
+            return value;
+
         if (control != null && control.device != null)
         {
             long key = ((long)control.device.deviceId << 32) | (uint)control.name.GetHashCode();
@@ -119,6 +124,64 @@ public sealed class MenuStickFilterProcessor : InputProcessor<Vector2>
         }
 
         return filtered;
+    }
+}
+
+/// <summary>
+/// Composite para UI.Navigate que aplica MenuStickFilter antes de reportar EvaluateMagnitude(),
+/// evitando que un joystick con drift o offset residual bloquee la cruceta digital (D-Pad)
+/// durante la desambiguación de acciones tipo Value.
+/// </summary>
+#if UNITY_EDITOR
+[UnityEditor.InitializeOnLoad]
+#endif
+[UnityEngine.Scripting.Preserve]
+public sealed class MenuStickComposite : InputBindingComposite<Vector2>
+{
+    [UnityEngine.InputSystem.Layouts.InputControl(layout = "Vector2")]
+    public int stick;
+
+    public float minDeadzone = 0.40f;
+    public float maxDeadzone = 0.95f;
+
+#if UNITY_EDITOR
+    static MenuStickComposite()
+    {
+        RegisterComposite();
+    }
+#endif
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetAndRegisterComposite()
+    {
+        RegisterComposite();
+    }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+    private static void RegisterComposite()
+    {
+        InputSystem.RegisterBindingComposite<MenuStickComposite>("MenuStick");
+    }
+
+    public override Vector2 ReadValue(ref InputBindingCompositeContext context)
+    {
+        Vector2 raw = context.ReadValue<Vector2, UnityEngine.InputSystem.Utilities.Vector2MagnitudeComparer>(
+            stick,
+            out InputControl sourceControl);
+
+        return MenuStickFilterProcessor.FilterControlValue(raw, sourceControl, minDeadzone, maxDeadzone);
+    }
+
+    public override float EvaluateMagnitude(ref InputBindingCompositeContext context)
+    {
+        float filteredMag = ReadValue(ref context).magnitude;
+        if (filteredMag <= 0f)
+            return 0f;
+
+        // Mantener el stick analógico ligeramente por debajo de 1.0 en magnitud para que
+        // la cruceta digital (1.0) y el teclado (1.0) nunca queden bloqueados si el usuario
+        // presiona ambos o hay descalibración residual.
+        return Mathf.Min(0.95f, filteredMag);
     }
 }
 
