@@ -27,7 +27,8 @@ public enum GameState
     GameOver,
     MainMenu,
     Account,
-    Ranking
+    Ranking,
+    Credits
 }
 
 public class UIManager : MonoBehaviour
@@ -598,7 +599,10 @@ public class UIManager : MonoBehaviour
             UpdateCursorState();
         }
 
-        if (_standaloneMenuUsingGamepad && Gamepad.current != null && Gamepad.current.buttonEast.wasPressedThisFrame)
+        bool cancelPressed = (_standaloneMenuUsingGamepad && Gamepad.current != null && Gamepad.current.buttonEast.wasPressedThisFrame) ||
+                             (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame);
+
+        if (cancelPressed)
         {
             HandleStandaloneMenuCancel();
         }
@@ -622,6 +626,15 @@ public class UIManager : MonoBehaviour
                 rankingUI.CloseRanking();
             else
                 ClosePanel(GameState.Ranking);
+            return;
+        }
+
+        if (CurrentState == GameState.Credits)
+        {
+            if (_panelsByState.TryGetValue(GameState.Credits, out IPanel creditsPanel) && creditsPanel is CreditsUI creditsUI)
+                creditsUI.CloseCredits();
+            else
+                ClosePanel(GameState.Credits);
             return;
         }
 
@@ -961,6 +974,13 @@ public class UIManager : MonoBehaviour
         {
             CancelAndCloseStatsPanel();
         }
+        else if (CurrentState == GameState.Credits)
+        {
+            if (_panelsByState.TryGetValue(GameState.Credits, out IPanel creditsPanel) && creditsPanel is CreditsUI creditsUI)
+                creditsUI.CloseCredits();
+            else
+                ClosePanel(GameState.Credits);
+        }
     }
 
     private void HandleCancelUI()
@@ -986,6 +1006,13 @@ public class UIManager : MonoBehaviour
         else if (CurrentState == GameState.Stadistics)
         {
             CancelAndCloseStatsPanel();
+        }
+        else if (CurrentState == GameState.Credits)
+        {
+            if (_panelsByState.TryGetValue(GameState.Credits, out IPanel creditsPanel) && creditsPanel is CreditsUI creditsUI)
+                creditsUI.CloseCredits();
+            else
+                ClosePanel(GameState.Credits);
         }
     }
 

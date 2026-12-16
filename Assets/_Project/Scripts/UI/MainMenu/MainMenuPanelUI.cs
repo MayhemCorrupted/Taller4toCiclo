@@ -19,6 +19,9 @@ public class MainMenuPanelUI : MonoBehaviour, IPanel
     [Tooltip("True: Al entrar a Opciones abre Audio por defecto. False: Muestra primero el selector de categorías.")]
     [SerializeField] private bool _openAudioByDefault = true;
 
+    [Header("Sub-panel de Créditos (Opcional)")]
+    [SerializeField] private CreditsUI _creditsUI;
+
     public GameState PanelState => GameState.MainMenu;
     public bool RestrictPlayerActions => true;
     public bool HideHUDWhenOpen => true;
@@ -33,6 +36,9 @@ public class MainMenuPanelUI : MonoBehaviour, IPanel
 
     private void Awake()
     {
+        if (_creditsUI == null)
+            _creditsUI = GetComponentInChildren<CreditsUI>(true);
+
         if (UIManager.Instance != null)
             UIManager.Instance.RegisterPanel(this);
     }
@@ -195,6 +201,38 @@ public class MainMenuPanelUI : MonoBehaviour, IPanel
 
         ShowMainMenu();
     }
+    /// <summary>
+    /// Vincula este método al botón 'Créditos' del menú principal.
+    /// </summary>
+    public void OpenCredits()
+    {
+        if (_creditsUI == null)
+            _creditsUI = FindAnyObjectByType<CreditsUI>(FindObjectsInactive.Include);
+
+        if (_creditsUI != null)
+        {
+            _creditsUI.OpenCredits();
+        }
+        else if (UIManager.Instance != null)
+        {
+            UIManager.Instance.OpenPanel(GameState.Credits, ignoreCooldown: true);
+        }
+    }
+
+    /// <summary>
+    /// Cierra el panel de Créditos y regresa al menú principal.
+    /// </summary>
+    public void CloseCreditsToMainMenu()
+    {
+        if (_creditsUI != null && _creditsUI.IsOpen)
+        {
+            _creditsUI.CloseCredits();
+            return;
+        }
+
+        ShowMainMenu();
+    }
+
     private void HideAllContainers()
     {
         SetActiveSafe(_mainMenuContainer, false);
