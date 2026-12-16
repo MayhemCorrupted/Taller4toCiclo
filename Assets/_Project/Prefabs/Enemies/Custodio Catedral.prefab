@@ -348,6 +348,10 @@ MonoBehaviour:
   _orbitDirectionChangeInterval: 3.5
   _retreatSpeedMultiplier: 1.15
   _combatRotationSpeed: 14
+  _repathInterval: 0.12
+  _obstacleLookahead: 1.25
+  _evasionStepDistance: 2.4
+  _stuckDetectionTime: 0.35
   _stunDuration: 0.5
   _knockbackForce: 9.5
   _knockbackFriction: 8
@@ -536,7 +540,7 @@ MonoBehaviour:
   _healthPercentageText: {fileID: 0}
   _anchorTarget: {fileID: 4688053271998096335}
   _verticalOffset: {x: 0, y: 2.2, z: 0}
-  _onlyShowWhenDamagedOrAlerted: 0
+  _onlyShowWhenLockedOn: 0
   _faceCamera: 1
 --- !u!1 &9018341001527919224
 GameObject:

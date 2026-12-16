@@ -549,7 +549,7 @@ public class InventoryManager : MonoBehaviour
         for (int i = 0; i < durationInSeconds; i++)
         {
             yield return new WaitForSeconds(second);
-            _playerHealth.TakeDirectDamage(2f);
+            _playerHealth.TakeDirectDamage(1f);
         }
 
         _playerStats.ApplyTemporaryDamageBoost(0f);

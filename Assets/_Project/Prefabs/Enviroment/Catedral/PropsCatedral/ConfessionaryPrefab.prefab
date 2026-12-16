@@ -823,6 +823,7 @@ GameObject:
   - component: {fileID: 1054750261783824709}
   - component: {fileID: 6601778123502419308}
   - component: {fileID: 2838996055726384660}
+  - component: {fileID: 9215182309591645885}
   m_Layer: 9
   m_Name: ConfessionaryPrefab
   m_TagString: PropRompible
@@ -974,6 +975,22 @@ Rigidbody:
   m_Interpolate: 0
   m_Constraints: 0
   m_CollisionDetection: 0
+--- !u!208 &9215182309591645885
+NavMeshObstacle:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6254829965049504142}
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Shape: 1
+  m_Extents: {x: 0.84, y: 0.5, z: 0.5}
+  m_MoveThreshold: 0.1
+  m_Carve: 1
+  m_CarveOnlyStationary: 1
+  m_Center: {x: 0, y: -0.7, z: 0}
+  m_TimeToStationary: 0.5
 --- !u!1 &6498784345380272631
 GameObject:
   m_ObjectHideFlags: 0

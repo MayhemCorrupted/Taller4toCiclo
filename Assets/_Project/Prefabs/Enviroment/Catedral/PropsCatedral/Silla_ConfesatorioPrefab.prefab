@@ -284,6 +284,7 @@ GameObject:
   - component: {fileID: 196014107427837169}
   - component: {fileID: 8974816751298841637}
   - component: {fileID: 2347246162971953933}
+  - component: {fileID: 7011102329460155081}
   m_Layer: 9
   m_Name: Silla_ConfesatorioPrefab
   m_TagString: PropRompible
@@ -375,7 +376,7 @@ MonoBehaviour:
   _pieceCollisionMode: 2
   _piecesExcludeLayers:
     serializedVersion: 2
-    m_Bits: 0
+    m_Bits: 14920
   _smokeVfxPrefab: {fileID: 0}
   _vfxSpawnOffset: {x: 0, y: 0, z: 0}
   _syncFadeWithVfxDuration: 1
@@ -413,7 +414,7 @@ MonoBehaviour:
   _pieceCollisionMode: 2
   _piecesExcludeLayers:
     serializedVersion: 2
-    m_Bits: 0
+    m_Bits: 6720
   _smokeVfxPrefab: {fileID: 0}
   _vfxSpawnOffset: {x: 0, y: 0, z: 0}
   _syncFadeWithVfxDuration: 1
@@ -447,3 +448,19 @@ Rigidbody:
   m_Interpolate: 0
   m_Constraints: 0
   m_CollisionDetection: 2
+--- !u!208 &7011102329460155081
+NavMeshObstacle:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7781771235487362377}
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Shape: 1
+  m_Extents: {x: 0.25, y: 0.5, z: 0.15}
+  m_MoveThreshold: 0.1
+  m_Carve: 1
+  m_CarveOnlyStationary: 1
+  m_Center: {x: 0, y: 0, z: 0}
+  m_TimeToStationary: 0.5

@@ -553,6 +553,7 @@ GameObject:
   - component: {fileID: 3351123236372747314}
   - component: {fileID: 4018748565334852153}
   - component: {fileID: 351303954676166207}
+  - component: {fileID: 2825352195877728351}
   m_Layer: 9
   m_Name: Estante
   m_TagString: PropRompible
@@ -568,7 +569,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 8589253404460043504}
   serializedVersion: 2
-  m_LocalRotation: {x: 1, y: -0, z: -0, w: 0.0000000754979}
+  m_LocalRotation: {x: -1, y: 0, z: 0, w: 0}
   m_LocalPosition: {x: 162.44156, y: 5.324, z: -70.2}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
@@ -581,7 +582,7 @@ Transform:
   - {fileID: 8269327200428328149}
   - {fileID: 8287889009570482813}
   m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_LocalEulerAnglesHint: {x: -180, y: 0, z: 0}
 --- !u!54 &7690312453706345349
 Rigidbody:
   m_ObjectHideFlags: 0
@@ -658,7 +659,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BreakableObject
   _isBreakable: 1
   _canBeBrokenByAttack: 1
-  _canBeBrokenByDash: 0
+  _canBeBrokenByDash: 1
   _dashDamageAmount: 999
   _dashContactMargin: 0.12
   _objectEvents: []
@@ -686,6 +687,22 @@ MonoBehaviour:
   _delayBeforeFade: 2
   _fadeDuration: 0.45
   _fadeEaseType: 3
+--- !u!208 &2825352195877728351
+NavMeshObstacle:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8589253404460043504}
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Shape: 1
+  m_Extents: {x: 0.25, y: 0.5, z: 0.25}
+  m_MoveThreshold: 0.1
+  m_Carve: 1
+  m_CarveOnlyStationary: 1
+  m_Center: {x: 0, y: 0, z: 0}
+  m_TimeToStationary: 0.5
 --- !u!1 &9134581679472389256
 GameObject:
   m_ObjectHideFlags: 0

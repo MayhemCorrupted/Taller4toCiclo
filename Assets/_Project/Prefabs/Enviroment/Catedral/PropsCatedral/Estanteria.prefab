@@ -13,6 +13,7 @@ GameObject:
   - component: {fileID: 7555558458695382415}
   - component: {fileID: 1975526942125919479}
   - component: {fileID: 3852422141683266185}
+  - component: {fileID: 9164538333269282410}
   m_Layer: 9
   m_Name: Estanteria
   m_TagString: Untagged
@@ -109,7 +110,7 @@ MonoBehaviour:
   _pieceCollisionMode: 2
   _piecesExcludeLayers:
     serializedVersion: 2
-    m_Bits: 0
+    m_Bits: 14408
   _smokeVfxPrefab: {fileID: 0}
   _vfxSpawnOffset: {x: 0, y: 0, z: 0}
   _syncFadeWithVfxDuration: 1
@@ -162,8 +163,24 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 4.1134644, y: 0.92915314, z: 5.0144467}
-  m_Center: {x: -0.010925293, y: -0.47167316, z: 2.3765178}
+  m_Size: {x: 4.1134644, y: 0.92915314, z: 4.84894}
+  m_Center: {x: -0.010925293, y: -0.47167316, z: 2.4592714}
+--- !u!208 &9164538333269282410
+NavMeshObstacle:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 92589530341404537}
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Shape: 1
+  m_Extents: {x: 2, y: 0.3, z: 0.5}
+  m_MoveThreshold: 0.1
+  m_Carve: 1
+  m_CarveOnlyStationary: 1
+  m_Center: {x: 0, y: -0.5, z: 0}
+  m_TimeToStationary: 0.5
 --- !u!1 &696055706520831197
 GameObject:
   m_ObjectHideFlags: 0

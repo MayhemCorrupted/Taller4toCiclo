@@ -44,6 +44,7 @@ GameObject:
   - component: {fileID: 2815732697305055135}
   - component: {fileID: 1138986108850722618}
   - component: {fileID: 473040208664165336}
+  - component: {fileID: 8011003116256955186}
   m_Layer: 0
   m_Name: SarcophagusV2
   m_TagString: Untagged
@@ -144,3 +145,19 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 33.68508, y: 27.442421, z: 26.446095}
   m_Center: {x: 0.000002861023, y: 0.0000014305115, z: -0.00009012222}
+--- !u!208 &8011003116256955186
+NavMeshObstacle:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6211852463295016627}
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Shape: 1
+  m_Extents: {x: 15.67, y: 13.721001, z: 10.65}
+  m_MoveThreshold: 0.1
+  m_Carve: 1
+  m_CarveOnlyStationary: 1
+  m_Center: {x: 0, y: 0, z: 0}
+  m_TimeToStationary: 0.5

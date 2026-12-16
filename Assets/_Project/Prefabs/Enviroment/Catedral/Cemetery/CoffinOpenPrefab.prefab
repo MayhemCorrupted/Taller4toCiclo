@@ -12,6 +12,7 @@ GameObject:
   - component: {fileID: 796068445112724626}
   - component: {fileID: 7448587824860599287}
   - component: {fileID: 8744681957476276653}
+  - component: {fileID: 8706727038271803466}
   m_Layer: 0
   m_Name: CoffinOpen
   m_TagString: Untagged
@@ -110,8 +111,24 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 25.360107, y: 6.9587526, z: 14.004639}
-  m_Center: {x: 0.00000667572, y: -0.0000034570694, z: 0.000015974045}
+  m_Size: {x: 25.360111, y: 6.9587526, z: 14.004641}
+  m_Center: {x: -0.000023841858, y: -0.0000034570694, z: 0.000015974047}
+--- !u!208 &8706727038271803466
+NavMeshObstacle:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3413998853023843989}
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Shape: 1
+  m_Extents: {x: 9.78, y: 3.4, z: 4.6}
+  m_MoveThreshold: 0.1
+  m_Carve: 1
+  m_CarveOnlyStationary: 1
+  m_Center: {x: 0, y: 0, z: 0}
+  m_TimeToStationary: 0.5
 --- !u!1 &9007070240747253935
 GameObject:
   m_ObjectHideFlags: 0

@@ -12,6 +12,7 @@ GameObject:
   - component: {fileID: 1958368818855659110}
   - component: {fileID: 7496008852933024722}
   - component: {fileID: 2156040515838970329}
+  - component: {fileID: 3704184826815441538}
   m_Layer: 0
   m_Name: CoffinSemiOpen
   m_TagString: Untagged
@@ -113,6 +114,22 @@ MeshCollider:
   m_Convex: 0
   m_CookingOptions: 30
   m_Mesh: {fileID: -3207580782270481503, guid: ba1aeb61f72628d4099e44cc1effc89b, type: 3}
+--- !u!208 &3704184826815441538
+NavMeshObstacle:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6888563100563388794}
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Shape: 1
+  m_Extents: {x: 11.75, y: 5.492, z: 6.93}
+  m_MoveThreshold: 0.1
+  m_Carve: 1
+  m_CarveOnlyStationary: 1
+  m_Center: {x: 0, y: 0, z: 0}
+  m_TimeToStationary: 0.5
 --- !u!1 &8915746316102377378
 GameObject:
   m_ObjectHideFlags: 0

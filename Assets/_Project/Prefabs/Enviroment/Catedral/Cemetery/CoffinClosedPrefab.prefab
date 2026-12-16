@@ -12,12 +12,13 @@ GameObject:
   - component: {fileID: 1720930365846533663}
   - component: {fileID: 7691400130957252974}
   - component: {fileID: 2426822094750570629}
+  - component: {fileID: 5508498973470221812}
   m_Layer: 0
   m_Name: CoffinClosed
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
+  m_StaticEditorFlags: 2147483647
   m_IsActive: 1
 --- !u!4 &123033977145350792
 Transform:
@@ -64,7 +65,7 @@ MeshRenderer:
   m_SmallMeshCulling: 1
   m_ForceMeshLod: -1
   m_MeshLodSelectionBias: 0
-  m_RenderingLayerMask: 1
+  m_RenderingLayerMask: 3
   m_RendererPriority: 0
   m_Materials:
   - {fileID: 2100000, guid: 70692e0e8bca2194984b632097300009, type: 2}
@@ -110,8 +111,24 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 27.766613, y: 10.983343, z: 15.333399}
-  m_Center: {x: 0.0000014305115, y: 0.00000166893, z: -0.000017642975}
+  m_Size: {x: 27.766613, y: 10.983343, z: 15.333397}
+  m_Center: {x: 0.0000014305115, y: 0.00000166893, z: -0.000017642973}
+--- !u!208 &5508498973470221812
+NavMeshObstacle:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 865128359216914416}
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Shape: 1
+  m_Extents: {x: 12, y: 5.492, z: 5.15}
+  m_MoveThreshold: 0.1
+  m_Carve: 1
+  m_CarveOnlyStationary: 1
+  m_Center: {x: 0, y: 0, z: 0}
+  m_TimeToStationary: 0.5
 --- !u!1 &2332083861390267347
 GameObject:
   m_ObjectHideFlags: 0
@@ -126,7 +143,7 @@ GameObject:
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
+  m_StaticEditorFlags: 2147483647
   m_IsActive: 1
 --- !u!4 &5849335428533612176
 Transform:
