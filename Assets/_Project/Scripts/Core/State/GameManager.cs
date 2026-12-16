@@ -426,7 +426,7 @@ public class GameManager : MonoBehaviour
 
         if (_playerHealth != null)
         {
-            _playerHealth.Heal(_playerHealth.MaxHealth);
+            _playerHealth.ResetHealth();
         }
 
         PlayerAnimator playerAnimator = _player.GetComponentInChildren<PlayerAnimator>();
