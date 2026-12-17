@@ -389,6 +389,8 @@ public class PlayerCombat : MonoBehaviour
                 Health enemyHealth = _hitEnemiesBuffer[i].GetComponentInParent<Health>();
                 if (enemyHealth != null && enemyHealth.TakeDamage(damage))
                 {
+                    AudioManager.Instance.PlayEnemyGrunt();
+
                     hitAnyEnemy = true;
                     OnAreaSkillHitEnemy?.Invoke(enemyHealth);
                 }

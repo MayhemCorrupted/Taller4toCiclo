@@ -21,6 +21,8 @@ public class Health : MonoBehaviour
     {
         if (_currentHealth <= 0) return false;
 
+        // AudioManager.Instance.PlayEnemyGrunt();
+
         float damage = (amount * 100) / (100 + _defense);
 
         damage *= _currentDamageMultiplier;

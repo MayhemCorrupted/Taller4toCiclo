@@ -40,7 +40,9 @@ public class PlayerProjectile : MonoBehaviour
             Health enemyHealth = other.GetComponentInParent<Health>();
             if (enemyHealth != null && !_hitEnemies.Contains(enemyHealth))
             {
+                AudioManager.Instance.PlayEnemyGrunt();
                 enemyHealth.TakeDamage(_damage);
+
                 _hitEnemies.Add(enemyHealth);
                 OnAnyProjectileHitEnemy?.Invoke(enemyHealth);
             }

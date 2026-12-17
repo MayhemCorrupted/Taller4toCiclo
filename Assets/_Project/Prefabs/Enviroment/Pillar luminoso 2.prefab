@@ -759,6 +759,7 @@ MonoBehaviour:
   _canBeBrokenByDash: 0
   _dashDamageAmount: 999
   _dashContactMargin: 0.12
+  _ES_MADERA: 0
   _objectEvents: []
   _intactVisual: {fileID: 0}
   _fracturedContainer: {fileID: 0}
@@ -780,7 +781,7 @@ MonoBehaviour:
   _pieceCollisionMode: 2
   _piecesExcludeLayers:
     serializedVersion: 2
-    m_Bits: 0
+    m_Bits: 14920
   _smokeVfxPrefab: {fileID: 2778666185788684185, guid: 62d2f934291e21841a0d3827e4548728, type: 3}
   _vfxSpawnOffset: {x: 0, y: 0.5, z: 0}
   _syncFadeWithVfxDuration: 1

@@ -30,6 +30,7 @@ public class BreakableObject : MonoBehaviour
     [SerializeField] private float _dashDamageAmount = 999f;
     [Tooltip("Margen extra de contacto (en metros) para detectar al CharacterController pegado a un collider sólido al hacer Dash.")]
     [SerializeField] private float _dashContactMargin = 0.12f;
+    [SerializeField] private bool _ES_MADERA = true;
 
     [Header("Eventos por Umbral de Vida")]
     [SerializeField] private EntityHealthEvent[] _objectEvents;
@@ -416,6 +417,11 @@ public class BreakableObject : MonoBehaviour
         if (_isBroken || !_isBreakable) return;
         _isBroken = true;
         _overlappingPlayer = null;
+
+        if (_ES_MADERA)
+            AudioManager.Instance.PlayWoodenPropNoisy();
+        else
+            AudioManager.Instance.PlayStoneBreak();
 
         for (int i = 0; i < _intactColliders.Count; i++)
         {

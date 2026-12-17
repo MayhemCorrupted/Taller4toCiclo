@@ -139,6 +139,8 @@ public class GameManager : MonoBehaviour
         SyncFromSaveManager();
 
         EvaluateVesaniaState(forceNotify: true);
+
+        AudioManager.Instance.PlayForestAmbientLoop();
     }
     private void SyncFromSaveManager()
     {
