@@ -46,6 +46,7 @@ public class AudioManager : MonoBehaviour
 	[SerializeField] private AudioClip _playerAtkSwordSlash;
 	[SerializeField] private AudioClip _playerAtkSwordSlice;
 	[SerializeField] private AudioClip _playerAtkSwordUnsheath;
+	[SerializeField] private AudioClip _playerHurt;
 
 	[Header("Attacks - Enemies")]
 	[SerializeField] private AudioClip _bossAtkWave1;
@@ -398,5 +399,17 @@ public class AudioManager : MonoBehaviour
 	public void PlayStoneBreak()
 	{
 		_globalSfxSource.PlayOneShot(_stoneBreak);
+	}
+
+	public void PlayPlayerHurt()
+	{
+		_globalSfxSource.PlayOneShot(_playerHurt);
+	}
+
+	public void StopForestAmbient()
+	{
+		_environmentSource.Stop();
+
+        _environmentSource.clip = null;
 	}
 }

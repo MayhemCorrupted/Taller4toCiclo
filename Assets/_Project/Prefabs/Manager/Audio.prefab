@@ -53,10 +53,10 @@ AudioSource:
   SpatializePostEffects: 0
   Priority: 128
   DopplerLevel: 1
-  MinDistance: 1
+  MinDistance: 495.0495
   MaxDistance: 500
   Pan2D: 0
-  rolloffMode: 0
+  rolloffMode: 1
   BypassEffects: 0
   BypassListenerEffects: 0
   BypassReverbZones: 0
@@ -182,7 +182,7 @@ AudioSource:
   SpatializePostEffects: 0
   Priority: 128
   DopplerLevel: 0
-  MinDistance: 1
+  MinDistance: 495.0495
   MaxDistance: 500
   Pan2D: 0
   rolloffMode: 1
@@ -311,10 +311,10 @@ AudioSource:
   SpatializePostEffects: 0
   Priority: 128
   DopplerLevel: 1
-  MinDistance: 1
+  MinDistance: 495.0495
   MaxDistance: 500
   Pan2D: 0
-  rolloffMode: 0
+  rolloffMode: 1
   BypassEffects: 0
   BypassListenerEffects: 0
   BypassReverbZones: 0
@@ -440,10 +440,10 @@ AudioSource:
   SpatializePostEffects: 0
   Priority: 128
   DopplerLevel: 1
-  MinDistance: 1
+  MinDistance: 495.0495
   MaxDistance: 500
   Pan2D: 0
-  rolloffMode: 0
+  rolloffMode: 1
   BypassEffects: 0
   BypassListenerEffects: 0
   BypassReverbZones: 0
@@ -569,10 +569,10 @@ AudioSource:
   SpatializePostEffects: 0
   Priority: 128
   DopplerLevel: 1
-  MinDistance: 1
+  MinDistance: 495.0495
   MaxDistance: 500
   Pan2D: 0
-  rolloffMode: 0
+  rolloffMode: 1
   BypassEffects: 0
   BypassListenerEffects: 0
   BypassReverbZones: 0
@@ -713,6 +713,7 @@ MonoBehaviour:
   _playerAtkSwordSlash: {fileID: 8300000, guid: c501cdc5a8dce444e8d0e4f105ddca70, type: 3}
   _playerAtkSwordSlice: {fileID: 8300000, guid: bbaf3598a6833864599de252fec2abf6, type: 3}
   _playerAtkSwordUnsheath: {fileID: 8300000, guid: 03ff1f3344bd7254c8dcc0d6975e93f3, type: 3}
+  _playerHurt: {fileID: 8300000, guid: 8890f5a959a73a7409990b63054ea121, type: 3}
   _bossAtkWave1: {fileID: 8300000, guid: 6ad1547b4711d3e4a81324b19861db94, type: 3}
   _bossAtkWave2: {fileID: 8300000, guid: cf40b14919b2f2748bd59203fe465550, type: 3}
   _enemyGrunt1: {fileID: 8300000, guid: 5ce1ccccdffed1a4fa3e86ec1b982cca, type: 3}
@@ -786,7 +787,7 @@ AudioSource:
   SpatializePostEffects: 0
   Priority: 128
   DopplerLevel: 0
-  MinDistance: 1
+  MinDistance: 495.0495
   MaxDistance: 500
   Pan2D: 0
   rolloffMode: 1

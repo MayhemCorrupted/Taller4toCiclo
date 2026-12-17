@@ -230,6 +230,7 @@ public class EntityBrain : MonoBehaviour
 
         if (canStun && !hasArmor)
         {
+            AudioManager.Instance.PlayPlayerAttackConnectFlesh();
             TriggerHurt();
         }
     }
@@ -260,6 +261,8 @@ public class EntityBrain : MonoBehaviour
         if (_currentState != EnemyState.Hurt)
             ChangeState(EnemyState.Hurt);
 
+        // TODO: ?
+        AudioManager.Instance.PlayEnemyGrunt();
         OnHurtTriggered?.Invoke();
     }
     public void NotifyHurtAnimationStarted()

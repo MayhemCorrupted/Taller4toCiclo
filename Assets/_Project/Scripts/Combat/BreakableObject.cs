@@ -586,6 +586,8 @@ public class BreakableObject : MonoBehaviour
         _isBroken = true;
         _overlappingPlayer = null;
 
+        AudioManager.Instance.PlayPlayerAttackConnect();
+
         if (_ES_MADERA)
             AudioManager.Instance.PlayWoodenPropNoisy();
         else

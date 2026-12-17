@@ -123,6 +123,11 @@ public class PlayerCombat : MonoBehaviour
     public event Action<bool> OnAttackSwing;
     public event Action<int> OnSkillExecuted;
     public event Action OnRangedProjectileFired;
+
+
+    private float attackSFXInterval = 1.0f;
+    private float attackTimer;
+
     private void Awake()
     {
         _playerInputs = GetComponent<PlayerInputs>();
@@ -389,8 +394,6 @@ public class PlayerCombat : MonoBehaviour
                 Health enemyHealth = _hitEnemiesBuffer[i].GetComponentInParent<Health>();
                 if (enemyHealth != null && enemyHealth.TakeDamage(damage))
                 {
-                    AudioManager.Instance.PlayEnemyGrunt();
-
                     hitAnyEnemy = true;
                     OnAreaSkillHitEnemy?.Invoke(enemyHealth);
                 }
@@ -431,13 +434,29 @@ public class PlayerCombat : MonoBehaviour
     public bool TryLightAttack()
     {
         if (!_playerInputs.AreGameplayInputsEnabled || IsBlockedByLayingOrStandUp() || IsPlayerDead()) return false;
-        if (!_isWeaponActive) return false;
+        if (!_isWeaponActive)
+        {
+            attackTimer = 0.0f;
+            return false;
+        }
 
         if (_playerFSM.CurrentState != PlayerState.Idle &&
             _playerFSM.CurrentState != PlayerState.Walking &&
-            _playerFSM.CurrentState != PlayerState.Running) return false;
+            _playerFSM.CurrentState != PlayerState.Running)
+        {
+            attackTimer = 0.0f;
+            return false;
+        }
 
         FaceAttackDirectionOnce();
+
+        attackTimer -= Time.deltaTime;
+
+        if (attackTimer <= 0.0f)
+        {
+            AudioManager.Instance.PlayPlayerAttackSwing();
+            attackTimer = attackSFXInterval;
+        }
 
         _playerFSM.ChangeState(PlayerState.Attacking);
         return true;
@@ -445,13 +464,29 @@ public class PlayerCombat : MonoBehaviour
     public bool TryHeavyAttack()
     {
         if (!_playerInputs.AreGameplayInputsEnabled || IsBlockedByLayingOrStandUp() || IsPlayerDead()) return false;
-        if (!_isWeaponActive) return false;
+        if (!_isWeaponActive)
+        {
+            attackTimer = 0.0f;
+            return false;
+        }
 
         if (_playerFSM.CurrentState != PlayerState.Idle &&
             _playerFSM.CurrentState != PlayerState.Walking &&
-            _playerFSM.CurrentState != PlayerState.Running) return false;
+            _playerFSM.CurrentState != PlayerState.Running)
+        {
+            attackTimer = 0.0f;
+            return false;
+        }
 
         FaceAttackDirectionOnce();
+
+        attackTimer -= Time.deltaTime;
+
+        if (attackTimer <= 0.0f)
+        {
+            AudioManager.Instance.PlayPlayerAttackSwing();
+            attackTimer = attackSFXInterval;
+        }
 
         _playerFSM.ChangeState(PlayerState.Attacking);
         return true;

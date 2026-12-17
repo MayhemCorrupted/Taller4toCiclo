@@ -94,6 +94,8 @@ public class PlayerHealth : Health
         if (_currentHealth <= 0 || _invulnerabilityTimer > 0 || IsDodgeInvulnerable)
             return false;
 
+        AudioManager.Instance.PlayPlayerHurt();
+
         float unmitigatedDamage = (incomingDamage * 100f) / (100f + _defense);
         float finalDamage = unmitigatedDamage;
 

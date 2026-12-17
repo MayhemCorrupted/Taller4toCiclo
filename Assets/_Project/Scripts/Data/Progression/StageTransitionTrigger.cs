@@ -18,6 +18,7 @@ public class StageTransitionTrigger : MonoBehaviour
 
         if (SaveManager.Instance != null)
         {
+            AudioManager.Instance.StopForestAmbient();
             await SaveManager.Instance.TransitionToNextStageAsync(_nextSceneName, _stateOnEnterNextStage);
         }
     }
