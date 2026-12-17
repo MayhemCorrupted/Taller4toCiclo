@@ -43,6 +43,13 @@ public class PlayerMovement : MonoBehaviour
     private PlayerAnimator _playerAnimator;
     private Transform _mainCameraTransform;
     public Vector3 CurrentVelocity => _characterController.velocity;
+
+    private float walkStepSFXInterval = 0.75f;
+    private float runStepSFXInterval = 0.4f;
+    private float stepTimer;
+    private float rollSFXInterval = 1.25f;
+    private float rollTimer;
+
     private void Awake()
     {
         _characterController = GetComponent<CharacterController>();
@@ -102,7 +109,17 @@ public class PlayerMovement : MonoBehaviour
                 float intendedSpeed = baseTargetSpeed * _playerStats.SpeedMultiplier;
 
                 currentDashSpeed = Mathf.Max(currentDashSpeed, intendedSpeed);
+
+                rollTimer -= Time.deltaTime;
+
+                if (rollTimer <= 0)
+                {
+                    AudioManager.Instance.PlayPlayerRoll();
+                    rollTimer = rollSFXInterval;
+                }
             }
+            else
+                rollTimer = 0.0f;
 
             _characterController.Move(currentDashSpeed * Time.deltaTime * _dashDirection);
             Gravity();
@@ -165,8 +182,19 @@ public class PlayerMovement : MonoBehaviour
 
         if (_currentVelocity.magnitude > 0.01f)
         {
+            // TODO: ¿Cómo diferenciar piso de tierra y piedra?
+            stepTimer -= Time.deltaTime;
+
+            if (stepTimer <= 0.0f)
+            {
+                AudioManager.Instance.PlayFootstepStone(_playerFSM.CurrentState == PlayerState.Running);
+                stepTimer = _playerFSM.CurrentState == PlayerState.Running ? runStepSFXInterval : walkStepSFXInterval;
+            }
+
             _characterController.Move(_currentVelocity * Time.deltaTime);
         }
+        else
+            stepTimer = 0.0f;
 
         Gravity();
     }
