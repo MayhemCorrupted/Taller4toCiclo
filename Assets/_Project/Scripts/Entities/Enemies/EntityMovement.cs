@@ -109,6 +109,63 @@ public class EntityMovement : MonoBehaviour
         _entityData = data;
     }
     public void SetSpeed(float speed) => _baseSpeed = speed;
+
+    public void ResetForRevive(Vector3 spawnPosition, Quaternion spawnRotation)
+    {
+        if (_stunCoroutine != null)
+        {
+            StopCoroutine(_stunCoroutine);
+            _stunCoroutine = null;
+        }
+
+        _isEvadingObstacle = false;
+        _stuckTimer = 0f;
+        _hasActiveDestination = false;
+        _hasPendingPatrolDestination = false;
+        _isWaiting = false;
+
+        if (_rb != null)
+        {
+            if (!_rb.isKinematic)
+            {
+                _rb.linearVelocity = Vector3.zero;
+                _rb.angularVelocity = Vector3.zero;
+            }
+            _rb.isKinematic = true;
+            _rb.useGravity = false;
+        }
+
+        Collider[] colliders = GetComponentsInChildren<Collider>(true);
+        for (int i = 0; i < colliders.Length; i++)
+        {
+            if (colliders[i] != null && !colliders[i].isTrigger)
+                colliders[i].enabled = true;
+        }
+
+        if (_navAgent != null)
+        {
+            _navAgent.enabled = false;
+            transform.SetPositionAndRotation(spawnPosition, spawnRotation);
+            FlattenRotation();
+
+            Vector3 safePos = NavMesh.SamplePosition(spawnPosition, out NavMeshHit hit, 2.5f, NavMesh.AllAreas)
+                ? hit.position
+                : spawnPosition;
+
+            transform.position = safePos;
+            _navAgent.enabled = true;
+            _navAgent.Warp(safePos);
+            StopAgentCompletely();
+            SetRandomPatrolPoint();
+        }
+        else
+        {
+            transform.SetPositionAndRotation(spawnPosition, spawnRotation);
+            FlattenRotation();
+        }
+
+        _lastFramePosition = transform.position;
+    }
     private void Update()
     {
         if (!_navAgent.enabled || _brain == null) return;
@@ -677,6 +734,46 @@ public class EntityMovement : MonoBehaviour
         if (_brain != null && _brain.CurrentState == EnemyState.Hurt && !_brain.IsHurtAnimationActive)
         {
             _brain.EndHurt();
+        }
+    }
+
+    /// <summary>
+    /// Ensures the NavMeshAgent and rigidbody are back in a valid state after player death/respawn
+    /// without resetting the enemy's world position.
+    /// </summary>
+    public void EnsureReadyAfterRespawn()
+    {
+        if (_brain != null && _brain.CurrentState == EnemyState.Death)
+            return;
+
+        if (_stunCoroutine != null)
+        {
+            StopCoroutine(_stunCoroutine);
+            _stunCoroutine = null;
+        }
+
+        if (_rb != null)
+        {
+            if (!_rb.isKinematic)
+            {
+                _rb.linearVelocity = Vector3.zero;
+                _rb.angularVelocity = Vector3.zero;
+            }
+            _rb.isKinematic = true;
+            _rb.useGravity = false;
+        }
+
+        FlattenRotation();
+
+        if (_navAgent != null)
+        {
+            if (!_navAgent.enabled)
+            {
+                if (NavMesh.SamplePosition(transform.position, out NavMeshHit hit, 2f, NavMesh.AllAreas))
+                    transform.position = hit.position;
+                _navAgent.enabled = true;
+            }
+            StopAgentCompletely();
         }
     }
 }

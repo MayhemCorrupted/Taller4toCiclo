@@ -749,6 +749,7 @@ public class PlayerAnimator : MonoBehaviour
     }
     public void RespawnPlayer()
     {
+        CancelIframes();
         FinishBlockHit();
         FinishHurt();
         IsLaying = false;
@@ -765,6 +766,10 @@ public class PlayerAnimator : MonoBehaviour
             _animator.ResetTrigger(_itemHash);
             _animator.ResetTrigger(_blockHitHash);
             _animator.ResetTrigger(_standUpHash);
+            _animator.ResetTrigger(_lightAttackHash);
+            _animator.ResetTrigger(_heavyAttackHash);
+            _animator.ResetTrigger(_dodgeHash);
+            _animator.ResetTrigger(_skillTriggerHash);
         }
 
         if (_playerFSM != null && (_playerFSM.CurrentState == PlayerState.Knockout || _playerFSM.CurrentState == PlayerState.Death))
