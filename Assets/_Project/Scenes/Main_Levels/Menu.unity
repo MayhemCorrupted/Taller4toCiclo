@@ -1452,6 +1452,38 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 125459856}
   m_CullTransparentMesh: 1
+--- !u!1 &144559849
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 144559850}
+  m_Layer: 0
+  m_Name: ESCONDER
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 0
+--- !u!4 &144559850
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 144559849}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: -7.2364745, y: -424.85, z: 1126.9843}
+  m_LocalScale: {x: 3.9272726, y: 3.9272726, z: 3.9272726}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 851829513}
+  m_Father: {fileID: 870956603}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &149123343
 GameObject:
   m_ObjectHideFlags: 0
@@ -4789,7 +4821,7 @@ RectTransform:
   - {fileID: 717922695}
   - {fileID: 989705414}
   - {fileID: 571539440}
-  - {fileID: 1169666017}
+  - {fileID: 1678490970}
   m_Father: {fileID: 2030410840}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
@@ -9297,16 +9329,16 @@ RectTransform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 851829512}
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: -0.000034020224}
-  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_LocalPosition: {x: 0, y: 0, z: -286.9636}
+  m_LocalScale: {x: 0.25462964, y: 0.25462964, z: 0.25462964}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 1716430872}
-  m_Father: {fileID: 870956603}
+  m_Father: {fileID: 144559850}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 50, y: -302.9372}
+  m_AnchoredPosition: {x: 1.8426208, y: 43.77411}
   m_SizeDelta: {x: 320.214, y: 53.2343}
   m_Pivot: {x: 0.5, y: 0}
 --- !u!114 &851829515
@@ -9423,7 +9455,7 @@ RectTransform:
   - {fileID: 241506826}
   - {fileID: 840050475}
   - {fileID: 1020216806}
-  - {fileID: 851829513}
+  - {fileID: 144559850}
   - {fileID: 624182920}
   m_Father: {fileID: 1140983754}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
@@ -18277,16 +18309,16 @@ RectTransform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1169666016}
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: -0.000031798983}
-  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_LocalPosition: {x: 0, y: 0, z: -114.134155}
+  m_LocalScale: {x: 0.25462964, y: 0.25462964, z: 0.25462964}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 25277551}
-  m_Father: {fileID: 448427581}
+  m_Father: {fileID: 1678490970}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: 35, y: 40.69995}
+  m_AnchoredPosition: {x: -80.13095, y: 10.363419}
   m_SizeDelta: {x: 250, y: 50}
   m_Pivot: {x: 0, y: 0}
 --- !u!114 &1169666019
@@ -25859,6 +25891,38 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1669723850}
   m_CullTransparentMesh: 1
+--- !u!1 &1678490969
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1678490970}
+  m_Layer: 0
+  m_Name: ESCONDER
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 0
+--- !u!4 &1678490970
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1678490969}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: -608.5585, y: -540, z: 448.2359}
+  m_LocalScale: {x: 3.9272726, y: 3.9272726, z: 3.9272726}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 1169666017}
+  m_Father: {fileID: 448427581}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1685342317
 GameObject:
   m_ObjectHideFlags: 0
