@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 34c2c791b144d564899d395130d0640c, type: 3}
   m_Name: NormalCustodioRange
   m_EditorClassIdentifier: Assembly-CSharp::EnemyRangedAtk
-  damage: 7.5
+  damage: 14
   knockback: 1
   indicatorPrefab: {fileID: 6503214459216356991, guid: a6ce3e4c25cea134a804eb8301915356, type: 3}
   telegraphDuration: 2
@@ -29,6 +29,9 @@ MonoBehaviour:
   vfxLifetime: 2
   alignVfxWithAttacker: 1
   animationTrigger: Fire
+  animationSpeedMultiplier: 1
+  startAnimationDuringTelegraph: 0
+  animationTriggerTelegraphPercent: 0
   damageImpactPercent: 0.45
   fallbackAnimationDuration: 1
   activeMotionDuration: 0.4
@@ -41,4 +44,6 @@ MonoBehaviour:
   lifetime: 10
   verticalOffset: 0.75
   forwardSpawnOffset: 0.6
+  targetIndicatorScale: {x: 1.5, y: 0.1, z: 1.5}
   trackTargetDuringTelegraph: 1
+  trackUntilProjectileSpawn: 1
