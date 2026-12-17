@@ -153,9 +153,7 @@ public class EntityMultiAreaAttack : EntityAttack
         {
             if (w > 0)
             {
-                Prepare(root, target);
-                yield return new WaitForSeconds(telegraphDuration);
-                SetIndicatorsImminentFor(root);
+                yield return PrepareAndTriggerRepeatWave(origin, root, target, runner);
             }
 
             _centersByInstance.TryGetValue(root.GetInstanceID(), out List<Vector3> centers);

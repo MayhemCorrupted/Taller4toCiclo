@@ -29,7 +29,10 @@ MonoBehaviour:
   vfxLifetime: 2
   alignVfxWithAttacker: 1
   animationTrigger: 
-  damageImpactPercent: 0.45
+  animationSpeedMultiplier: 1
+  startAnimationDuringTelegraph: 0
+  animationTriggerTelegraphPercent: 0
+  damageImpactPercent: 0
   fallbackAnimationDuration: 1
   activeMotionDuration: 0.4
   overrideBaseArmor: 1
@@ -40,3 +43,4 @@ MonoBehaviour:
   chargeSpeed: 10
   hitboxRadius: 3
   trackTarget: 0
+  chargeAnimationSpeedMultiplier: 2.6

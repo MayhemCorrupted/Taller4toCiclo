@@ -28,9 +28,12 @@ MonoBehaviour:
   vfxScale: {x: 1, y: 1, z: 1}
   vfxLifetime: 2
   alignVfxWithAttacker: 1
-  animationTrigger: 
-  damageImpactPercent: 0.45
-  fallbackAnimationDuration: 1
+  animationTrigger: Attack
+  animationSpeedMultiplier: 3.2
+  startAnimationDuringTelegraph: 1
+  animationTriggerTelegraphPercent: 0
+  damageImpactPercent: 0.68
+  fallbackAnimationDuration: 7.29
   activeMotionDuration: 0.4
   overrideBaseArmor: 1
   armorState: 2

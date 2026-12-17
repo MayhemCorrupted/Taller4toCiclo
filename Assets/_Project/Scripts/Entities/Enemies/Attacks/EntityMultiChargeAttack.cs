@@ -17,6 +17,9 @@ public class EntityMultiChargeAttack : EntityAttack
     [Min(1)] public int waveCount = 1;
     [Min(0f)] public float delayBetweenWaves = 0.5f;
 
+    [Header("Animación de Embestida")]
+    [Min(0.1f)] public float chargeAnimationSpeedMultiplier = 3.0f;
+
     private readonly Collider[] _hitBuffer = new Collider[20];
     private readonly HashSet<PlayerHealth> _damagedPlayers = new();
     public override void Prepare(Transform origin, Transform target)
@@ -62,6 +65,9 @@ public class EntityMultiChargeAttack : EntityAttack
         Transform root = GetRootTransform(origin);
         if (root == null) yield break;
 
+        EntityCombat combat = runner as EntityCombat;
+        if (combat == null) combat = root.GetComponent<EntityCombat>();
+
         for (int w = 0; w < waveCount; w++)
         {
             if (w > 0)
@@ -69,12 +75,12 @@ public class EntityMultiChargeAttack : EntityAttack
                 yield return TelegraphRoutine(root, target);
             }
 
-            yield return ConsecutiveDashesRoutine(root, target);
+            yield return ConsecutiveDashesRoutine(root, target, combat);
 
             if (w < waveCount - 1 && delayBetweenWaves > 0) yield return new WaitForSeconds(delayBetweenWaves);
         }
     }
-    private IEnumerator ConsecutiveDashesRoutine(Transform root, Transform target)
+    private IEnumerator ConsecutiveDashesRoutine(Transform root, Transform target, EntityCombat combat)
     {
         float fallbackDashDuration = activeMotionDuration > 0f ? (activeMotionDuration / numberOfCharges) : 0.15f;
         float agentRadius = root.TryGetComponent(out NavMeshAgent agent) ? agent.radius : 0.5f;
@@ -105,6 +111,7 @@ public class EntityMultiChargeAttack : EntityAttack
 
             _damagedPlayers.Clear();
             float timer = 0f;
+            combat?.SetChargingAnimation(true, chargeAnimationSpeedMultiplier);
 
             while (timer < dashDuration)
             {
@@ -125,6 +132,7 @@ public class EntityMultiChargeAttack : EntityAttack
                 yield return null;
             }
 
+            combat?.SetChargingAnimation(false);
             root.position = targetPos;
         }
     }

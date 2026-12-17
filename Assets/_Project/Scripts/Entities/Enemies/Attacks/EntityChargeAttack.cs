@@ -11,6 +11,9 @@ public class EntityChargeAttack : EntityAttack
     [Min(0.1f)] public float hitboxRadius = 1.5f;
     public bool trackTarget = true;
 
+    [Header("Animación de Embestida")]
+    [Min(0.1f)] public float chargeAnimationSpeedMultiplier = 2.5f;
+
     private readonly Dictionary<int, Vector3> _chargeDestByInstance = new();
     private readonly Collider[] _hitBuffer = new Collider[12];
     public override void Prepare(Transform origin, Transform target)
@@ -81,6 +84,10 @@ public class EntityChargeAttack : EntityAttack
 
         float timer = 0f;
         HashSet<PlayerHealth> damagedPlayers = new();
+        EntityCombat combat = runner as EntityCombat;
+        if (combat == null) combat = root.GetComponent<EntityCombat>();
+
+        combat?.SetChargingAnimation(true, chargeAnimationSpeedMultiplier);
 
         while (timer < duration)
         {
@@ -100,6 +107,7 @@ public class EntityChargeAttack : EntityAttack
             }
             yield return null;
         }
+        combat?.SetChargingAnimation(false);
         root.position = destination;
     }
 }

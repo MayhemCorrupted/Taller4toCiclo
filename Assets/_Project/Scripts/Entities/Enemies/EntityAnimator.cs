@@ -18,6 +18,7 @@ public class EntityAnimator : MonoBehaviour
     private static readonly int SpeedHash = Animator.StringToHash("Speed");
     private static readonly int InputXHash = Animator.StringToHash("InputX");
     private static readonly int InputYHash = Animator.StringToHash("InputY");
+    private static readonly int MoveSpeedHash = Animator.StringToHash("MoveSpeed");
     private static readonly int IsLockedOnHash = Animator.StringToHash("IsLockedOn");
     private static readonly int HurtHash = Animator.StringToHash("Hurt");
     private static readonly int AgonizeHash = Animator.StringToHash("Agonize");
@@ -30,6 +31,7 @@ public class EntityAnimator : MonoBehaviour
     private Quaternion _initialModelLocalRot;
     private float _currentInputX;
     private float _currentInputY;
+    private bool _hasMoveSpeedParam;
     private void Awake()
     {
         if (_animator == null) _animator = GetComponentInChildren<Animator>();
@@ -43,6 +45,7 @@ public class EntityAnimator : MonoBehaviour
         {
             _animator.applyRootMotion = false;
             _modelTransform = _animator.transform;
+            _hasMoveSpeedParam = HasAnimatorParameter(MoveSpeedHash);
 
             if (_modelTransform != _entityRoot)
             {
@@ -50,6 +53,17 @@ public class EntityAnimator : MonoBehaviour
                 _initialModelLocalRot = _modelTransform.localRotation;
             }
         }
+    }
+
+    private bool HasAnimatorParameter(int paramHash)
+    {
+        if (_animator == null) return false;
+        AnimatorControllerParameter[] parameters = _animator.parameters;
+        for (int i = 0; i < parameters.Length; i++)
+        {
+            if (parameters[i].nameHash == paramHash) return true;
+        }
+        return false;
     }
     private void OnEnable()
     {
@@ -79,6 +93,7 @@ public class EntityAnimator : MonoBehaviour
             _animator.SetFloat(SpeedHash, 0f);
             _animator.SetFloat(InputXHash, 0f);
             _animator.SetFloat(InputYHash, 0f);
+            if (_hasMoveSpeedParam) _animator.SetFloat(MoveSpeedHash, 0f);
             _currentInputX = 0f;
             _currentInputY = 0f;
 
@@ -141,6 +156,8 @@ public class EntityAnimator : MonoBehaviour
 
         _animator.SetFloat(InputXHash, _currentInputX);
         _animator.SetFloat(InputYHash, _currentInputY);
+        if (_hasMoveSpeedParam)
+            _animator.SetFloat(MoveSpeedHash, normalizedSpeed, _speedDampTime, Time.deltaTime);
     }
     private void HandleHurtTriggered()
     {

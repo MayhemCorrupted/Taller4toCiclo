@@ -67655,6 +67655,18 @@ PrefabInstance:
       propertyPath: m_Name
       value: IdleAnimationVileutch
       objectReference: {fileID: 0}
+    - target: {fileID: 5866666021909216657, guid: 10c515629c41e47409a3c598e7207cbf, type: 3}
+      propertyPath: m_Avatar
+      value: 
+      objectReference: {fileID: 9000000, guid: 10c515629c41e47409a3c598e7207cbf, type: 3}
+    - target: {fileID: 5866666021909216657, guid: 10c515629c41e47409a3c598e7207cbf, type: 3}
+      propertyPath: m_Controller
+      value: 
+      objectReference: {fileID: 9100000, guid: 5c67dccc364b41a280505da847410826, type: 2}
+    - target: {fileID: 5866666021909216657, guid: 10c515629c41e47409a3c598e7207cbf, type: 3}
+      propertyPath: m_ApplyRootMotion
+      value: 0
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects:
     - {fileID: 5054284439902478628, guid: 10c515629c41e47409a3c598e7207cbf, type: 3}
@@ -67668,6 +67680,11 @@ PrefabInstance:
 --- !u!4 &1487676019 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 10c515629c41e47409a3c598e7207cbf, type: 3}
+  m_PrefabInstance: {fileID: 1487676018}
+  m_PrefabAsset: {fileID: 0}
+--- !u!95 &1487676020 stripped
+Animator:
+  m_CorrespondingSourceObject: {fileID: 5866666021909216657, guid: 10c515629c41e47409a3c598e7207cbf, type: 3}
   m_PrefabInstance: {fileID: 1487676018}
   m_PrefabAsset: {fileID: 0}
 --- !u!1 &1487788976
@@ -88682,6 +88699,8 @@ GameObject:
   - component: {fileID: 2054606644}
   - component: {fileID: 2054606637}
   - component: {fileID: 2054606636}
+  - component: {fileID: 2054606645}
+  - component: {fileID: 2054606646}
   m_Layer: 3
   m_Name: Vileutch
   m_TagString: Boss
@@ -88807,7 +88826,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 09c47e7f32d469f41ac438d5e7375cd3, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EntityCombat
-  _animator: {fileID: 0}
+  _animator: {fileID: 1487676020}
   _targetLayer:
     serializedVersion: 2
     m_Bits: 64
@@ -88904,6 +88923,51 @@ MonoBehaviour:
   OnEntityHurt:
     m_PersistentCalls:
       m_Calls: []
+--- !u!114 &2054606645
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2054606635}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f01fc54227537c142b24a84a389e4d0d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::EntityAnimator
+  _animator: {fileID: 1487676020}
+  _brain: {fileID: 2054606641}
+  _combat: {fileID: 2054606640}
+  _navAgent: {fileID: 2054606638}
+  _speedDampTime: 0.08
+  _directionalLerpSpeed: 12
+  _lockChildModelToRoot: 1
+--- !u!114 &2054606646
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2054606635}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fed9581dfc1a77b4d8641f765cdd0cf6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DamageHitFeedback
+  _health: {fileID: 2054606642}
+  _targetRenderers: []
+  _hitEmissionColor: {r: 2.5, g: 0.25, b: 0.25, a: 1}
+  _flashDuration: 0.16
+  _enableBlink: 0
+  _blinkEmissionColor: {r: 1.6, g: 1.35, b: 0.45, a: 1}
+  _blinkDuration: 0.45
+  _timeBetweenBlinks: 2
+  _randomizeInitialBlinkDelay: 1
+  _hitParticlePrefab: {fileID: 0}
+  _particleSpawnPoint: {fileID: 0}
+  _particleOffset: {x: 0, y: 2.2, z: 0}
+  _randomYRotation: 1
+  _particleLifetime: 2.5
 --- !u!1001 &2057901710
 PrefabInstance:
   m_ObjectHideFlags: 0

@@ -126,9 +126,7 @@ public class EntityMultiWaveAttack : EntityAttack
         {
             if (w > 0)
             {
-                Prepare(root, target);
-                yield return new WaitForSeconds(telegraphDuration);
-                SetIndicatorsImminentFor(root);
+                yield return PrepareAndTriggerRepeatWave(origin, root, target, runner);
             }
 
             if (!_directionsByInstance.TryGetValue(root.GetInstanceID(), out List<Vector3> dirs)) yield break;

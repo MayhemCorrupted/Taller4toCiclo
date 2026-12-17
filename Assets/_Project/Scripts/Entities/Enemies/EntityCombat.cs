@@ -46,6 +46,16 @@ public class EntityCombat : MonoBehaviour
     private int _activeAttackAnimationCount = 0;
     private bool _attackAnimationStateEntered = false;
     private Vector3 _previousTargetPos;
+    private bool _animatorParamsChecked = false;
+    private bool _hasAttackSpeedParam = false;
+    private bool _hasIsChargingParam = false;
+    private bool _hasChargeSpeedParam = false;
+
+    private static readonly int AttackSpeedHash = Animator.StringToHash("AttackSpeed");
+    private static readonly int IsChargingHash = Animator.StringToHash("IsCharging");
+    private static readonly int ChargeSpeedHash = Animator.StringToHash("ChargeSpeed");
+
+    public bool AttackAnimationEnteredThisCycle => _attackAnimationStateEntered;
 
     public Vector3 TargetVelocity { get; private set; }
     public EntityData Data => _entityData;
@@ -121,6 +131,46 @@ public class EntityCombat : MonoBehaviour
         if (_brain == null) _brain = GetComponent<EntityBrain>();
         if (_health == null) _health = GetComponent<Health>();
         if (_animator == null) _animator = GetComponentInChildren<Animator>();
+        CacheOptionalAnimatorParams();
+    }
+
+    private void CacheOptionalAnimatorParams()
+    {
+        if (_animatorParamsChecked || _animator == null) return;
+        _animatorParamsChecked = true;
+        AnimatorControllerParameter[] parameters = _animator.parameters;
+        for (int i = 0; i < parameters.Length; i++)
+        {
+            int hash = parameters[i].nameHash;
+            if (hash == AttackSpeedHash) _hasAttackSpeedParam = true;
+            else if (hash == IsChargingHash) _hasIsChargingParam = true;
+            else if (hash == ChargeSpeedHash) _hasChargeSpeedParam = true;
+        }
+    }
+
+    public void TriggerAttackAnimation(string triggerName, float speedMultiplier = 1f)
+    {
+        EnsureComponentsInitialized();
+        if (_animator == null || string.IsNullOrEmpty(triggerName)) return;
+
+        if (_hasAttackSpeedParam)
+            _animator.SetFloat(AttackSpeedHash, Mathf.Max(0.1f, speedMultiplier));
+
+        _attackAnimationStateEntered = false;
+        _animator.ResetTrigger(triggerName);
+        _animator.SetTrigger(triggerName);
+    }
+
+    public void SetChargingAnimation(bool isCharging, float speedMultiplier = 1f)
+    {
+        EnsureComponentsInitialized();
+        if (_animator == null) return;
+
+        if (_hasChargeSpeedParam && isCharging)
+            _animator.SetFloat(ChargeSpeedHash, Mathf.Max(0.1f, speedMultiplier));
+
+        if (_hasIsChargingParam)
+            _animator.SetBool(IsChargingHash, isCharging);
     }
     private void OnEnable()
     {
@@ -445,6 +495,9 @@ public class EntityCombat : MonoBehaviour
             _currentAttackLogic = null;
         }
 
+        SetChargingAnimation(false);
+        if (_animator != null && _hasAttackSpeedParam) _animator.SetFloat(AttackSpeedHash, 1f);
+
         _activeAttackAnimationCount = 0;
         _attackAnimationStateEntered = false;
         _currentTelegraphProgress = 0f;
@@ -572,6 +625,9 @@ public class EntityCombat : MonoBehaviour
             yield break;
         }
 
+        bool hasAnimationTrigger = _animator != null && !string.IsNullOrEmpty(_currentAttackLogic.animationTrigger);
+        bool animationTriggered = false;
+
         if (_currentAttackLogic.telegraphDuration <= 0f)
             _currentTelegraphProgress = 1f;
 
@@ -593,6 +649,14 @@ public class EntityCombat : MonoBehaviour
             _currentTelegraphProgress = normalizedTime;
             ApplyDynamicAttackArmorState();
             _currentAttackLogic.UpdatePreparation(transform, _target, normalizedTime);
+
+            if (hasAnimationTrigger && _currentAttackLogic.startAnimationDuringTelegraph && !animationTriggered
+                && normalizedTime >= _currentAttackLogic.animationTriggerTelegraphPercent)
+            {
+                TriggerAttackAnimation(_currentAttackLogic.animationTrigger, _currentAttackLogic.animationSpeedMultiplier);
+                animationTriggered = true;
+            }
+
             yield return null;
         }
 
@@ -607,11 +671,9 @@ public class EntityCombat : MonoBehaviour
             yield break;
         }
 
-        bool hasAnimationTrigger = _animator != null && !string.IsNullOrEmpty(_currentAttackLogic.animationTrigger);
-        if (hasAnimationTrigger)
+        if (hasAnimationTrigger && !animationTriggered)
         {
-            _animator.ResetTrigger(_currentAttackLogic.animationTrigger);
-            _animator.SetTrigger(_currentAttackLogic.animationTrigger);
+            TriggerAttackAnimation(_currentAttackLogic.animationTrigger, _currentAttackLogic.animationSpeedMultiplier);
         }
 
         IEnumerator attackExecution = _currentAttackLogic.Execute(transform, _target, this);
@@ -619,6 +681,8 @@ public class EntityCombat : MonoBehaviour
         {
             yield return StartCoroutine(attackExecution);
         }
+
+        SetChargingAnimation(false);
 
         if (hasAnimationTrigger)
         {
@@ -638,6 +702,8 @@ public class EntityCombat : MonoBehaviour
                 }
                 yield return null;
             }
+
+            if (_animator != null && _hasAttackSpeedParam) _animator.SetFloat(AttackSpeedHash, 1f);
         }
 
         _currentTelegraphProgress = 0f;

@@ -25,6 +25,10 @@ public abstract class EntityAttack : ScriptableObject
 
     [Header("Sincronización con Animación")]
     public string animationTrigger;
+    [Min(0.1f)] public float animationSpeedMultiplier = 1f;
+    [Tooltip("Dispara la animación durante el telegrafiado (porcentaje animationTriggerTelegraphPercent) para cuadrar windups largos.")]
+    public bool startAnimationDuringTelegraph = false;
+    [Range(0f, 1f)] public float animationTriggerTelegraphPercent = 0f;
     [Range(0f, 1f)] public float damageImpactPercent = 0.45f;
     [Min(0.05f)] public float fallbackAnimationDuration = 1.0f;
     [Min(0.0f)] public float activeMotionDuration = 0.4f;
@@ -191,6 +195,38 @@ public abstract class EntityAttack : ScriptableObject
 
         return rawEnd;
     }
+    protected IEnumerator PrepareAndTriggerRepeatWave(Transform origin, Transform root, Transform target, MonoBehaviour runner)
+    {
+        Prepare(root, target);
+
+        EntityCombat combat = runner as EntityCombat;
+        if (combat == null && origin != null) combat = origin.GetComponentInParent<EntityCombat>();
+
+        bool hasTrigger = combat != null && !string.IsNullOrEmpty(animationTrigger);
+        bool triggered = false;
+        float timer = 0f;
+
+        while (timer < telegraphDuration)
+        {
+            timer += Time.deltaTime;
+            float normalizedTime = telegraphDuration > 0f ? Mathf.Clamp01(timer / telegraphDuration) : 1f;
+            if (hasTrigger && startAnimationDuringTelegraph && !triggered && normalizedTime >= animationTriggerTelegraphPercent)
+            {
+                combat.TriggerAttackAnimation(animationTrigger, animationSpeedMultiplier);
+                triggered = true;
+            }
+            yield return null;
+        }
+
+        if (hasTrigger && !triggered)
+        {
+            combat.TriggerAttackAnimation(animationTrigger, animationSpeedMultiplier);
+        }
+
+        SetIndicatorsImminentFor(root);
+        yield return WaitForImpactTiming(origin);
+    }
+
     protected IEnumerator WaitForImpactTiming(Transform origin)
     {
         if (damageImpactPercent <= 0f) yield break;
@@ -201,9 +237,12 @@ public abstract class EntityAttack : ScriptableObject
 
         if (animator == null || string.IsNullOrEmpty(animationTrigger) || combat == null)
         {
-            yield return new WaitForSeconds(fallbackAnimationDuration * damageImpactPercent);
+            yield return new WaitForSeconds((fallbackAnimationDuration / Mathf.Max(animationSpeedMultiplier, 0.1f)) * damageImpactPercent);
             yield break;
         }
+
+        if (!combat.IsAttackAnimationPlaying && combat.AttackAnimationEnteredThisCycle)
+            yield break;
 
         float enterTimeout = 0.35f;
         float enterTimer = 0f;
@@ -215,14 +254,15 @@ public abstract class EntityAttack : ScriptableObject
 
         if (!combat.IsAttackAnimationPlaying)
         {
-            yield return new WaitForSeconds(fallbackAnimationDuration * damageImpactPercent);
+            if (combat.AttackAnimationEnteredThisCycle) yield break;
+            yield return new WaitForSeconds((fallbackAnimationDuration / Mathf.Max(animationSpeedMultiplier, 0.1f)) * damageImpactPercent);
             yield break;
         }
 
         yield return null;
 
         float safetyTimer = 0f;
-        float maxSafetyTime = Mathf.Max(fallbackAnimationDuration * 2.5f, 3f);
+        float maxSafetyTime = Mathf.Max((fallbackAnimationDuration / Mathf.Max(animationSpeedMultiplier, 0.1f)) * 2.5f, 3f);
 
         while (combat.IsAttackAnimationPlaying && safetyTimer < maxSafetyTime)
         {
@@ -230,6 +270,11 @@ public abstract class EntityAttack : ScriptableObject
             AnimatorStateInfo stateInfo = animator.IsInTransition(0)
                 ? animator.GetNextAnimatorStateInfo(0)
                 : animator.GetCurrentAnimatorStateInfo(0);
+
+            if (stateInfo.IsTag("Attack"))
+            {
+                maxSafetyTime = Mathf.Max(maxSafetyTime, stateInfo.length * 1.5f);
+            }
 
             if (stateInfo.IsTag("Attack") || safetyTimer >= 0.05f)
             {
