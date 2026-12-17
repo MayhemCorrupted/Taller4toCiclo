@@ -17,6 +17,7 @@ public class PlayerHealth : Health
     private PlayerFSM _playerFSM;
     private Transform _recentAttacker;
     private int _recentAttackerFrame = -1;
+    private bool _hasInitializedHealth = false;
     public bool IsDodgeInvulnerable { get; set; } = false;
     protected override void Awake()
     {
@@ -37,21 +38,32 @@ public class PlayerHealth : Health
             _invulnerabilityTimer -= Time.deltaTime;
         }
     }
-    public void ResetHealth()
+    public override void ResetHealth()
     {
-        _currentHealth = _maxHealth;
+        base.ResetHealth();
+        _hasInitializedHealth = true;
+        _invulnerabilityTimer = 0f;
+        IsDodgeInvulnerable = false;
         _recentAttacker = null;
         _recentAttackerFrame = -1;
-        NotifyHealthChanged();
     }
     public void SetHealth()
     {
         _maxHealth = _statsSystem.MaxHealth;
         _defense = _statsSystem.Defense;
-        if (_currentHealth <= 0)
+
+        bool isDeadState = _playerFSM != null &&
+                           (_playerFSM.CurrentState == PlayerState.Knockout || _playerFSM.CurrentState == PlayerState.Death);
+
+        if (!_hasInitializedHealth && !isDeadState && _currentHealth <= 0)
         {
             _currentHealth = _maxHealth;
+            _hasInitializedHealth = true;
             NotifyHealthChanged();
+        }
+        else if (_currentHealth > 0)
+        {
+            _hasInitializedHealth = true;
         }
     }
     public void RegisterAttacker(Transform attacker)

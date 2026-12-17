@@ -51,6 +51,12 @@ public class Health : MonoBehaviour
     {
         _currentDamageMultiplier = Mathf.Clamp01(multiplier);
     }
+    public virtual void ResetHealth()
+    {
+        _currentHealth = _maxHealth;
+        _currentDamageMultiplier = 1.0f;
+        NotifyHealthChanged();
+    }
     protected void OnTakingDamage(float damage)
     {
         OnTakeDamage?.Invoke(damage);

@@ -40,6 +40,12 @@ public class EntityBrain : MonoBehaviour
     private float _passiveAgonizeTimer = 0f;
     private bool _deathAnimationNotified = false;
     private int _activeHurtAnimationCount = 0;
+    private Vector3 _initialPosition;
+    private Quaternion _initialRotation;
+    private bool _initiallyActive;
+    private bool _hasCapturedInitialTransform;
+
+    public bool IsBoss => (_data != null && _data.rank == EnemyRank.Boss) || CompareTag("Boss");
     public EnemyState CurrentState => _currentState;
     public EntityData Data => _data;
     public float AggroRadius => _aggroRadius;
@@ -70,6 +76,14 @@ public class EntityBrain : MonoBehaviour
         if (_health == null) TryGetComponent(out _health);
         if (_combat == null) TryGetComponent(out _combat);
         if (_movement == null) TryGetComponent(out _movement);
+
+        if (!_hasCapturedInitialTransform)
+        {
+            _initialPosition = transform.position;
+            _initialRotation = transform.rotation;
+            _initiallyActive = gameObject.activeSelf;
+            _hasCapturedInitialTransform = true;
+        }
 
         if (_data != null)
         {
@@ -314,6 +328,128 @@ public class EntityBrain : MonoBehaviour
 
         _currentState = state;
         OnStateChanged?.Invoke(state);
+    }
+
+    public static void ReviveAllNonBossEnemies()
+    {
+        EntityBrain[] allBrains = FindObjectsByType<EntityBrain>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        for (int i = 0; i < allBrains.Length; i++)
+        {
+            EntityBrain brain = allBrains[i];
+            if (brain == null || brain.IsBoss) continue;
+            brain.Revive();
+        }
+    }
+
+    /// <summary>
+    /// Heals any living boss back to full HP and resets its combat phase when purifying at the statue.
+    /// Dead bosses stay dead.
+    /// </summary>
+    public static void HealAliveBossesOnPurify()
+    {
+        EntityBrain[] allBrains = FindObjectsByType<EntityBrain>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        for (int i = 0; i < allBrains.Length; i++)
+        {
+            EntityBrain brain = allBrains[i];
+            if (brain == null || !brain.IsBoss) continue;
+            brain.RestoreBossOnPurify();
+        }
+    }
+
+    /// <summary>
+    /// Clears stale target/attack/stun locks on all living enemies when the player respawns,
+    /// without healing or repositioning any enemy or boss.
+    /// </summary>
+    public static void ResetAllLivingEnemiesForPlayerRespawn()
+    {
+        if (EntityDirector.Instance != null)
+            EntityDirector.Instance.ResetCombatDirector();
+
+        EntityBrain[] allBrains = FindObjectsByType<EntityBrain>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        for (int i = 0; i < allBrains.Length; i++)
+        {
+            EntityBrain brain = allBrains[i];
+            if (brain == null) continue;
+            brain.ResetCombatStateForPlayerRespawn();
+        }
+    }
+
+    public void Revive()
+    {
+        if (IsBoss) return;
+
+        if (!_hasCapturedInitialTransform)
+        {
+            _initialPosition = transform.position;
+            _initialRotation = transform.rotation;
+            _initiallyActive = gameObject.activeSelf;
+            _hasCapturedInitialTransform = true;
+        }
+
+        if (_initiallyActive && !gameObject.activeSelf)
+            gameObject.SetActive(true);
+
+        ResetEnemyStateAndHealth();
+    }
+
+    public void RestoreBossOnPurify()
+    {
+        if (!IsBoss || !gameObject.activeInHierarchy) return;
+        if (_currentState == EnemyState.Death) return;
+        if (_health != null && _health.CurrentHealth <= 0f) return;
+
+        ResetEnemyStateAndHealth();
+    }
+
+    private void ResetCombatStateForPlayerRespawn()
+    {
+        if (!gameObject.activeInHierarchy || _currentState == EnemyState.Death) return;
+        if (_health != null && _health.CurrentHealth <= 0f) return;
+
+        _activeHurtAnimationCount = 0;
+        _agonizeCooldownTimer = 0f;
+        _passiveAgonizeTimer = 0f;
+
+        if (_combat != null)
+            _combat.ResetAfterTargetDeath();
+
+        if (_movement != null)
+            _movement.EnsureReadyAfterRespawn();
+
+        _currentState = EnemyState.Patroling;
+        OnStateChanged?.Invoke(EnemyState.Patroling);
+    }
+
+    private void ResetEnemyStateAndHealth()
+    {
+        _deathAnimationNotified = false;
+        _activeHurtAnimationCount = 0;
+        _agonizeCooldownTimer = 0f;
+        _passiveAgonizeTimer = 0f;
+
+        if (_combat != null)
+            _combat.ResetForRevive();
+
+        if (_health != null)
+        {
+            if (_data != null)
+                _health.SetHealthValues(_data.health, _data.defense);
+            else
+                _health.ResetHealth();
+        }
+
+        if (_movement != null)
+            _movement.ResetForRevive(_initialPosition, _initialRotation);
+
+        if (TryGetComponent(out EntityAnimator entityAnimator) || (entityAnimator = GetComponentInChildren<EntityAnimator>()) != null)
+            entityAnimator.ResetForRevive();
+
+        EnemyWorldHealthHUD worldHealthHUD = GetComponentInChildren<EnemyWorldHealthHUD>(true);
+        if (worldHealthHUD != null)
+            worldHealthHUD.ResetForRevive();
+
+        _currentState = EnemyState.Patroling;
+        OnStateChanged?.Invoke(EnemyState.Patroling);
     }
 #if UNITY_EDITOR
     private void OnDrawGizmos()

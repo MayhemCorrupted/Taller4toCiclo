@@ -67,6 +67,25 @@ public class BreakableObject : MonoBehaviour
     [Tooltip("Duración en segundos del desvanecimiento de Alpha hasta desaparecer.")]
     [SerializeField] private float _fadeDuration = 0.45f;
     [SerializeField] private LeanTweenType _fadeEaseType = LeanTweenType.easeInQuad;
+    [Header("Reaparición al Purificar")]
+    [Tooltip("Si está activo, el objeto se rearmará al purificarse (los cofres nunca se rearman).")]
+    [SerializeField] private bool _resetOnPurify = true;
+
+    private struct PieceInitialState
+    {
+        public Renderer renderer;
+        public GameObject gameObject;
+        public Transform transform;
+        public Vector3 localPosition;
+        public Quaternion localRotation;
+        public Vector3 localScale;
+        public bool initialActive;
+        public Material[] initialSharedMaterials;
+        public bool hadInitialCollider;
+        public bool initialColliderEnabled;
+        public bool hadInitialRigidbody;
+    }
+
     private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
     private static readonly int ColorId = Shader.PropertyToID("_Color");
     private static readonly int MainColorId = Shader.PropertyToID("_MainColor");
@@ -90,6 +109,12 @@ public class BreakableObject : MonoBehaviour
     private readonly List<int> _activeTweenIds = new();
     private readonly List<Material> _instancedMaterials = new();
     private readonly List<ParticleSystem> _activeVfxInstances = new();
+    private PieceInitialState[] _pieceInitialStates;
+    private bool[] _intactColliderInitialEnabled;
+    private bool _initialIntactVisualActive;
+    private bool _initialFracturedContainerActive;
+    private bool _initialRootActive;
+    private bool _hasCapturedInitialState;
 
     public bool IsBreakable
     {
@@ -122,6 +147,7 @@ public class BreakableObject : MonoBehaviour
         }
 
         CacheIntactColliders();
+        CaptureInitialState();
     }
     private void Start()
     {
@@ -153,6 +179,60 @@ public class BreakableObject : MonoBehaviour
         }
         _activeTweenIds.Clear();
 
+        CleanupActiveBreakEffects(destroyVfxImmediately: true);
+    }
+
+    private void CaptureInitialState()
+    {
+        if (_hasCapturedInitialState) return;
+        _hasCapturedInitialState = true;
+
+        _initialRootActive = gameObject.activeSelf;
+        _initialIntactVisualActive = _intactVisual == null || _intactVisual.activeSelf;
+        _initialFracturedContainerActive = _fracturedContainer != null && _fracturedContainer.activeSelf;
+
+        _intactColliderInitialEnabled = new bool[_intactColliders.Count];
+        for (int i = 0; i < _intactColliders.Count; i++)
+        {
+            _intactColliderInitialEnabled[i] = _intactColliders[i] == null || _intactColliders[i].enabled;
+        }
+
+        if (_meshPieces != null && _meshPieces.Length > 0)
+        {
+            _pieceInitialStates = new PieceInitialState[_meshPieces.Length];
+            for (int i = 0; i < _meshPieces.Length; i++)
+            {
+                Renderer r = _meshPieces[i];
+                if (r == null) continue;
+
+                Transform t = r.transform;
+                Collider existingCol = r.GetComponent<Collider>();
+                _pieceInitialStates[i] = new PieceInitialState
+                {
+                    renderer = r,
+                    gameObject = r.gameObject,
+                    transform = t,
+                    localPosition = t.localPosition,
+                    localRotation = t.localRotation,
+                    localScale = t.localScale,
+                    initialActive = r.gameObject.activeSelf,
+                    initialSharedMaterials = r.sharedMaterials,
+                    hadInitialCollider = existingCol != null,
+                    initialColliderEnabled = existingCol != null && existingCol.enabled,
+                    hadInitialRigidbody = r.GetComponent<Rigidbody>() != null
+                };
+            }
+        }
+    }
+
+    private void CleanupActiveBreakEffects(bool destroyVfxImmediately)
+    {
+        for (int i = 0; i < _activeTweenIds.Count; i++)
+        {
+            LeanTween.cancel(_activeTweenIds[i]);
+        }
+        _activeTweenIds.Clear();
+
         for (int i = 0; i < _instancedMaterials.Count; i++)
         {
             if (_instancedMaterials[i] != null)
@@ -160,12 +240,100 @@ public class BreakableObject : MonoBehaviour
         }
         _instancedMaterials.Clear();
 
-        for (int i = 0; i < _activeVfxInstances.Count; i++)
+        if (destroyVfxImmediately)
         {
-            if (_activeVfxInstances[i] != null)
-                Destroy(_activeVfxInstances[i].gameObject);
+            for (int i = 0; i < _activeVfxInstances.Count; i++)
+            {
+                if (_activeVfxInstances[i] != null)
+                    Destroy(_activeVfxInstances[i].gameObject);
+            }
+            _activeVfxInstances.Clear();
         }
-        _activeVfxInstances.Clear();
+    }
+
+    public static void ResetAllBreakablesForPurify()
+    {
+        BreakableObject[] breakables = FindObjectsByType<BreakableObject>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        for (int i = 0; i < breakables.Length; i++)
+        {
+            if (breakables[i] != null)
+                breakables[i].ResetBreakable();
+        }
+    }
+
+    public void ResetBreakable()
+    {
+        if (!_resetOnPurify || GetComponent<ChestController>() != null)
+            return;
+
+        if (!_hasCapturedInitialState)
+        {
+            CacheIntactColliders();
+            CaptureInitialState();
+        }
+
+        if (!_isBroken && _health != null && _health.CurrentHealth >= _health.MaxHealth)
+            return;
+
+        CleanupActiveBreakEffects(destroyVfxImmediately: true);
+
+        _isBroken = false;
+        _overlappingPlayer = null;
+        _spawnedPieceColliders.Clear();
+
+        if (_eventTriggeredState != null)
+        {
+            for (int i = 0; i < _eventTriggeredState.Length; i++)
+                _eventTriggeredState[i] = false;
+        }
+
+        if (_pieceInitialStates != null)
+        {
+            for (int i = 0; i < _pieceInitialStates.Length; i++)
+            {
+                PieceInitialState state = _pieceInitialStates[i];
+                if (state.gameObject == null) continue;
+
+                if (!state.hadInitialRigidbody && state.gameObject.TryGetComponent(out Rigidbody addedRb))
+                    Destroy(addedRb);
+
+                if (!state.hadInitialCollider && state.gameObject.TryGetComponent(out Collider addedCol))
+                    Destroy(addedCol);
+                else if (state.hadInitialCollider && state.gameObject.TryGetComponent(out Collider origCol))
+                    origCol.enabled = state.initialColliderEnabled;
+
+                state.transform.SetLocalPositionAndRotation(state.localPosition, state.localRotation);
+                state.transform.localScale = state.localScale;
+
+                if (state.renderer != null && state.initialSharedMaterials != null)
+                    state.renderer.sharedMaterials = state.initialSharedMaterials;
+
+                state.gameObject.SetActive(state.initialActive);
+            }
+        }
+
+        if (_fracturedContainer != null)
+            _fracturedContainer.SetActive(_initialFracturedContainerActive);
+
+        if (_intactVisual != null)
+            _intactVisual.SetActive(_initialIntactVisualActive);
+
+        for (int i = 0; i < _intactColliders.Count; i++)
+        {
+            if (_intactColliders[i] != null)
+            {
+                bool enabledState = _intactColliderInitialEnabled != null && i < _intactColliderInitialEnabled.Length
+                    ? _intactColliderInitialEnabled[i]
+                    : true;
+                _intactColliders[i].enabled = enabledState;
+            }
+        }
+
+        if (_initialRootActive && !gameObject.activeSelf)
+            gameObject.SetActive(true);
+
+        if (_health != null)
+            _health.ResetHealth();
     }
     private void CacheIntactColliders()
     {
@@ -541,7 +709,7 @@ public class BreakableObject : MonoBehaviour
                     }
 
                     if (pieceObj != null)
-                        Destroy(pieceObj);
+                        pieceObj.SetActive(false);
 
                     remainingPieces--;
                     if (remainingPieces <= 0 && this != null)

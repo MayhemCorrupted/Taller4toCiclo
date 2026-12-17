@@ -229,4 +229,21 @@ public class EntityAnimator : MonoBehaviour
         if (_animator != null && !string.IsNullOrEmpty(triggerName))
             _animator.SetTrigger(triggerName);
     }
+
+    public void ResetForRevive()
+    {
+        _currentInputX = 0f;
+        _currentInputY = 0f;
+
+        if (_animator == null) return;
+
+        _animator.applyRootMotion = false;
+        _animator.Rebind();
+        _animator.Update(0f);
+
+        if (_lockChildModelToRoot && _modelTransform != null && _modelTransform != _entityRoot)
+        {
+            _modelTransform.SetLocalPositionAndRotation(_initialModelLocalPos, _initialModelLocalRot);
+        }
+    }
 }

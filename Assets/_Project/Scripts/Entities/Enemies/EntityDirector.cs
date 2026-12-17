@@ -239,9 +239,24 @@ public class EntityDirector : MonoBehaviour
         }
         return separation;
     }
+    private static bool IsAttackerValid(EntityCombat attacker)
+    {
+        return attacker != null && attacker.isActiveAndEnabled && attacker.HasTarget && attacker.IsPerformingAttack;
+    }
+
     public bool RequestAttackPermission(EntityCombat enemy)
     {
         if (enemy == null) return false;
+
+        if (_currentBossAttacker != null && !IsAttackerValid(_currentBossAttacker))
+        {
+            _currentBossAttacker = null;
+        }
+
+        if (_currentAttacker != null && !IsAttackerValid(_currentAttacker))
+        {
+            _currentAttacker = null;
+        }
 
         if (enemy.Rank == EnemyRank.Boss)
         {
@@ -324,5 +339,19 @@ public class EntityDirector : MonoBehaviour
     {
         _isBossCommandActive = false;
         _bossHoldsStandoff = false;
+    }
+
+    /// <summary>
+    /// Clears stale attack turns and boss command locks (e.g. after player death/respawn or purification).
+    /// </summary>
+    public void ResetCombatDirector()
+    {
+        _currentAttacker = null;
+        _currentBossAttacker = null;
+        _attackWaitList.Clear();
+        _nextGlobalAttackTime = 0f;
+        _nextBossAttackTime = 0f;
+        CancelInvoke(nameof(ResetBossCommand));
+        ResetBossCommand();
     }
 }

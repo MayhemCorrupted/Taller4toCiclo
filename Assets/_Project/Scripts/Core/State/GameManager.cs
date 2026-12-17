@@ -82,6 +82,7 @@ public class GameManager : MonoBehaviour
 
     private readonly Dictionary<GameObject, bool> _resolvedObjectStates = new();
     private readonly List<VesaniaSpawnGroup> _sortedGroups = new();
+    private readonly HashSet<GameObject> _permanentlyDeactivatedObjects = new();
 
     public bool IsCheckpointActivated => _isCheckpointActivated;
     public int CurrentLives => _currentLives;
@@ -281,6 +282,14 @@ public class GameManager : MonoBehaviour
             _playerHealth.Heal(_playerHealth.MaxHealth);
         }
 
+        EntityBrain.ReviveAllNonBossEnemies();
+        EntityBrain.HealAliveBossesOnPurify();
+        BreakableObject.ResetAllBreakablesForPurify();
+        if (EntityDirector.Instance != null)
+        {
+            EntityDirector.Instance.ResetCombatDirector();
+        }
+
         if (SaveManager.Instance != null)
         {
             _ = SaveManager.Instance.AutoSaveRunAsync();
@@ -437,6 +446,8 @@ public class GameManager : MonoBehaviour
             playerAnimator.RespawnPlayer();
         }
 
+        EntityBrain.ResetAllLivingEnemiesForPlayerRespawn();
+
         EvaluateVesaniaState();
 
         OnPlayerRespawned?.Invoke();
@@ -459,6 +470,7 @@ public class GameManager : MonoBehaviour
         _isCheckpointActivated = false;
         _currentLives = 0;
         _baseVesania = 0;
+        _permanentlyDeactivatedObjects.Clear();
 
         EvaluateVesaniaState(forceNotify: true);
     }
@@ -522,16 +534,22 @@ public class GameManager : MonoBehaviour
                 {
                     GameObject obj = group.objectsToDeactivate[j];
                     if (obj != null)
+                    {
                         _resolvedObjectStates[obj] = false;
+                        _permanentlyDeactivatedObjects.Add(obj);
+                    }
                 }
             }
         }
 
         foreach (var kvp in _resolvedObjectStates)
         {
-            if (kvp.Key != null && kvp.Key.activeSelf != kvp.Value)
+            if (kvp.Key == null) continue;
+
+            bool targetActive = _permanentlyDeactivatedObjects.Contains(kvp.Key) ? false : kvp.Value;
+            if (kvp.Key.activeSelf != targetActive)
             {
-                kvp.Key.SetActive(kvp.Value);
+                kvp.Key.SetActive(targetActive);
             }
         }
     }

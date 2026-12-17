@@ -198,4 +198,22 @@ public class EnemyWorldHealthHUD : MonoBehaviour
             _healthPercentageText.text = $"{percentage}%";
         }
     }
+
+    public void ResetForRevive()
+    {
+        if (!_isInitialized)
+        {
+            InitializeFromEntityData();
+            return;
+        }
+
+        if (!_isEnabledForThisEnemy)
+        {
+            if (_worldHudContainer != null) _worldHudContainer.SetActive(false);
+            return;
+        }
+
+        UpdateVisuals(instant: true);
+        RefreshVisibility();
+    }
 }

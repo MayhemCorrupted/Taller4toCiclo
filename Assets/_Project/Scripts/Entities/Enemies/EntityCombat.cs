@@ -39,6 +39,7 @@ public class EntityCombat : MonoBehaviour
     private WaitForSeconds _rangeEvalInterval;
     private Coroutine _detectionCoroutine;
     private Coroutine _attackCoroutine;
+    private Coroutine _attackExecutionCoroutine;
     private bool _isPerformingAttack = false;
     private float _currentTelegraphProgress = 0f;
     private EntityAttack _currentAttackLogic;
@@ -486,6 +487,12 @@ public class EntityCombat : MonoBehaviour
             _attackCoroutine = null;
         }
 
+        if (_attackExecutionCoroutine != null)
+        {
+            StopCoroutine(_attackExecutionCoroutine);
+            _attackExecutionCoroutine = null;
+        }
+
         if (_currentAttackLogic != null)
         {
             if (_animator != null && !string.IsNullOrEmpty(_currentAttackLogic.animationTrigger))
@@ -519,6 +526,66 @@ public class EntityCombat : MonoBehaviour
             _detectionCoroutine = null;
         }
         if (EntityDirector.Instance != null) EntityDirector.Instance.UnregisterEnemy(this);
+    }
+
+    /// <summary>
+    /// Aborts any active attack and clears the current target without resetting health or phase,
+    /// allowing the enemy to resume detecting and attacking after player respawn.
+    /// </summary>
+    public void ResetAfterTargetDeath()
+    {
+        EnsureComponentsInitialized();
+        AbortCurrentAttack();
+        ClearTarget();
+        _lossTimer = 0f;
+
+        if (_entityData != null && gameObject.activeInHierarchy)
+        {
+            _rangeEvalInterval ??= new WaitForSeconds(_checkInterval);
+            if (_detectionCoroutine == null)
+            {
+                _detectionCoroutine = StartCoroutine(DetectionRoutine());
+            }
+            if (EntityDirector.Instance != null)
+            {
+                EntityDirector.Instance.RegisterEnemy(this);
+            }
+        }
+    }
+
+    public void ResetForRevive()
+    {
+        EnsureComponentsInitialized();
+        AbortCurrentAttack();
+        ClearTarget();
+
+        _closeCooldownTimer = 0f;
+        _mediumCooldownTimer = 0f;
+        _farCooldownTimer = 0f;
+        _closeAttackIndex = 0;
+        _mediumAttackIndex = 0;
+        _farAttackIndex = 0;
+        _lossTimer = 0f;
+        _currentPhaseIndex = -1;
+        _currentPhase = null;
+
+        if (_entityData != null)
+        {
+            if (_entityData.phases != null && _entityData.phases.Count > 0)
+            {
+                _currentPhaseIndex = 0;
+                _currentPhase = _entityData.phases[0];
+            }
+            ApplyCurrentArmorState();
+            _rangeEvalInterval ??= new WaitForSeconds(_checkInterval);
+
+            if (gameObject.activeInHierarchy && _detectionCoroutine == null)
+            {
+                _detectionCoroutine = StartCoroutine(DetectionRoutine());
+            }
+        }
+
+        if (EntityDirector.Instance != null) EntityDirector.Instance.RegisterEnemy(this);
     }
     private void Update()
     {
@@ -679,25 +746,41 @@ public class EntityCombat : MonoBehaviour
         IEnumerator attackExecution = _currentAttackLogic.Execute(transform, _target, this);
         if (attackExecution != null)
         {
-            yield return StartCoroutine(attackExecution);
+            _attackExecutionCoroutine = StartCoroutine(attackExecution);
+            yield return _attackExecutionCoroutine;
+            _attackExecutionCoroutine = null;
         }
 
         SetChargingAnimation(false);
+
+        if (!IsTargetAlive() || (_brain != null && (_brain.CurrentState == EnemyState.Agonizing || _brain.CurrentState == EnemyState.Death)))
+        {
+            AbortCurrentAttack();
+            if (!IsTargetAlive()) ClearTarget();
+            yield break;
+        }
 
         if (hasAnimationTrigger)
         {
             float waitEnterTimer = 0f;
             while (!_attackAnimationStateEntered && waitEnterTimer < 0.35f)
             {
+                if (!IsTargetAlive() || (_brain != null && (_brain.CurrentState == EnemyState.Agonizing || _brain.CurrentState == EnemyState.Death)))
+                {
+                    AbortCurrentAttack();
+                    if (!IsTargetAlive()) ClearTarget();
+                    yield break;
+                }
                 waitEnterTimer += Time.deltaTime;
                 yield return null;
             }
 
             while (_activeAttackAnimationCount > 0)
             {
-                if (_brain != null && (_brain.CurrentState == EnemyState.Agonizing || _brain.CurrentState == EnemyState.Death))
+                if (!IsTargetAlive() || (_brain != null && (_brain.CurrentState == EnemyState.Agonizing || _brain.CurrentState == EnemyState.Death)))
                 {
                     AbortCurrentAttack();
+                    if (!IsTargetAlive()) ClearTarget();
                     yield break;
                 }
                 yield return null;
@@ -769,6 +852,7 @@ public class EntityCombat : MonoBehaviour
             {
                 if (!IsTargetAlive())
                 {
+                    AbortCurrentAttack();
                     ClearTarget();
                     continue;
                 }
