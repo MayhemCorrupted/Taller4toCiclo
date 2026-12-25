@@ -78,7 +78,7 @@ public class EntityChargeAttack : EntityAttack
 
         if (duration <= 0f || distance <= 0.001f)
         {
-            root.position = destination;
+            SyncChargePosition(root, agent, destination);
             yield break;
         }
 
@@ -93,7 +93,7 @@ public class EntityChargeAttack : EntityAttack
         {
             timer += Time.deltaTime;
             float t = Mathf.Clamp01(timer / duration);
-            root.position = Vector3.Lerp(startPos, destination, t);
+            SyncChargePosition(root, agent, Vector3.Lerp(startPos, destination, t));
 
             int hitCount = Physics.OverlapSphereNonAlloc(root.position, hitboxRadius, _hitBuffer, ~0, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < hitCount; i++)
@@ -108,6 +108,6 @@ public class EntityChargeAttack : EntityAttack
             yield return null;
         }
         combat?.SetChargingAnimation(false);
-        root.position = destination;
+        SyncChargePosition(root, agent, destination);
     }
 }

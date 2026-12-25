@@ -105,7 +105,7 @@ public class EntityMultiChargeAttack : EntityAttack
 
             if (dashDuration <= 0f || distance <= 0.001f)
             {
-                root.position = targetPos;
+                SyncChargePosition(root, agent, targetPos);
                 continue;
             }
 
@@ -117,7 +117,7 @@ public class EntityMultiChargeAttack : EntityAttack
             {
                 timer += Time.deltaTime;
                 float t = Mathf.Clamp01(timer / dashDuration);
-                root.position = Vector3.Lerp(startPos, targetPos, t);
+                SyncChargePosition(root, agent, Vector3.Lerp(startPos, targetPos, t));
 
                 int hitCount = Physics.OverlapSphereNonAlloc(root.position, hitboxRadius, _hitBuffer, ~0, QueryTriggerInteraction.Ignore);
                 for (int h = 0; h < hitCount; h++)
@@ -133,7 +133,7 @@ public class EntityMultiChargeAttack : EntityAttack
             }
 
             combat?.SetChargingAnimation(false);
-            root.position = targetPos;
+            SyncChargePosition(root, agent, targetPos);
         }
     }
     private IEnumerator TelegraphRoutine(Transform root, Transform target)

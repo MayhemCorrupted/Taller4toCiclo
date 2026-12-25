@@ -195,6 +195,17 @@ public abstract class EntityAttack : ScriptableObject
 
         return rawEnd;
     }
+
+    /// <summary>
+    /// Moves the attacker cleanly during a dash/charge while keeping an active NavMeshAgent synchronized.
+    /// </summary>
+    protected static void SyncChargePosition(Transform root, NavMeshAgent agent, Vector3 position)
+    {
+        if (agent != null && agent.enabled && agent.isOnNavMesh)
+            agent.Warp(position);
+        else if (root != null)
+            root.position = position;
+    }
     protected IEnumerator PrepareAndTriggerRepeatWave(Transform origin, Transform root, Transform target, MonoBehaviour runner)
     {
         Prepare(root, target);
