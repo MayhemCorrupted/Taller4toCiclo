@@ -244,6 +244,7 @@ GameObject:
   - component: {fileID: 4811145660229041952}
   - component: {fileID: 7696727333302387597}
   - component: {fileID: 5046540410514241041}
+  - component: {fileID: 5400000000000000001}
   m_Layer: 0
   m_Name: PlayerSlash
   m_TagString: Untagged
@@ -267,8 +268,8 @@ Transform:
   - {fileID: 5687350615626347109}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!135 &7696727333302387597
-SphereCollider:
+--- !u!65 &7696727333302387597
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -286,7 +287,7 @@ SphereCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Radius: 1.2
+  m_Size: {x: 1.8, y: 0.4, z: 0.8}
   m_Center: {x: 0, y: 0, z: 0}
 --- !u!114 &5046540410514241041
 MonoBehaviour:
@@ -308,3 +309,30 @@ MonoBehaviour:
   _wallLayer:
     serializedVersion: 2
     m_Bits: 128
+--- !u!54 &5400000000000000001
+Rigidbody:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8842223974744976116}
+  serializedVersion: 5
+  m_Mass: 1
+  m_LinearDamping: 0
+  m_AngularDamping: 0.05
+  m_CenterOfMass: {x: 0, y: 0, z: 0}
+  m_InertiaTensor: {x: 1, y: 1, z: 1}
+  m_InertiaRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ImplicitCom: 1
+  m_ImplicitTensor: 1
+  m_UseGravity: 0
+  m_IsKinematic: 1
+  m_Interpolate: 0
+  m_Constraints: 0
+  m_CollisionDetection: 3

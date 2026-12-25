@@ -129,6 +129,28 @@ public class BreakableObject : MonoBehaviour
         }
     }
     public bool IsBroken => _isBroken;
+
+    public static bool TryBreakFromProjectile(Collider hit, float projectileDamage)
+    {
+        if (hit == null) return false;
+        BreakableObject breakable = hit.GetComponentInParent<BreakableObject>();
+        return breakable != null && breakable.BreakByProjectile(projectileDamage);
+    }
+
+    public bool BreakByProjectile(float projectileDamage = 0f)
+    {
+        if (!_isBreakable || !_canBeBrokenByAttack || _isBroken)
+            return false;
+
+        if (_health != null)
+        {
+            float lethalDamage = Mathf.Max(projectileDamage, (_health.CurrentHealth * (1f + (_health.Defense / 100f))) + 1f);
+            return _health.TakeDamage(lethalDamage);
+        }
+
+        ShatterObject();
+        return true;
+    }
     private void Awake()
     {
         _health = GetComponent<Health>();
