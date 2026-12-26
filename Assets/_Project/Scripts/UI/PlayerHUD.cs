@@ -51,6 +51,9 @@ public class PlayerHUD : MonoBehaviour
             _originalSkillIconY = _skillIconImage.rectTransform.anchoredPosition.y;
             _hasCapturedOriginalY = true;
         }
+
+        Transform notificationParent = _hudCanvasGroup != null ? _hudCanvasGroup.transform : transform;
+        ItemPickupNotificationUI.EnsureAttached(notificationParent, _consumableIconImage);
     }
     private void OnEnable()
     {

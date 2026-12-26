@@ -48,14 +48,21 @@ public class BreakableObject : MonoBehaviour
     [SerializeField] private float _explosionRadius = 1.5f;
     [SerializeField] private float _upwardModifier = 0.45f;
     [SerializeField] private float _pieceMass = 0.4f;
-    [Tooltip("Modo de detección de colisión de las piezas rotas. ContinuousDynamic evita que traspasen suelos delgados en Build.")]
-    [SerializeField] private CollisionDetectionMode _pieceCollisionMode = CollisionDetectionMode.ContinuousDynamic;
+    [Tooltip("Modo de detección de colisión de las piezas rotas. ContinuousSpeculative es más barato que ContinuousDynamic y evita traspasar suelos.")]
+    [SerializeField] private CollisionDetectionMode _pieceCollisionMode = CollisionDetectionMode.ContinuousSpeculative;
+    [Tooltip("Desactiva las sombras de las piezas fracturadas al romperse para ahorrar draw calls durante la explosión.")]
+    [SerializeField] private bool _disablePieceShadowsOnBreak = true;
+    [Tooltip("Ignora colisiones entre piezas hermanas. Se omite automáticamente en objetos con demasiadas piezas para evitar picos O(N²).")]
+    [SerializeField] private bool _ignoreSiblingCollisions = true;
+    [Min(0)][SerializeField] private int _maxSiblingIgnoreCount = 48;
     [Tooltip("Capas que las piezas rotas ignorarán (ej: Player, Ignore) para no bloquear el paso.")]
     [SerializeField] private LayerMask _piecesExcludeLayers;
 
     [Header("Efectos Visuales (VFX Humo/Polvo por Pieza)")]
     [Tooltip("Prefab del ParticleSystem (ej: VFX_SmokeDust). El script leerá su 'Duration' configurada en el Inspector.")]
     [SerializeField] private ParticleSystem _smokeVfxPrefab;
+    [Tooltip("Cantidad máxima de sistemas de partículas de humo creados al romper un objeto (evita spikes en objetos con decenas/cientos de piezas).")]
+    [Min(1)][SerializeField] private int _maxSmokeVfxPerShatter = 3;
     [Tooltip("Desplazamiento respecto al centro (bounds.center) de cada pieza mesh.")]
     [SerializeField] private Vector3 _vfxSpawnOffset = Vector3.zero;
     [Tooltip("Si está activo, ajusta automáticamente el retraso de desaparición de los meshes para que acaben al mismo tiempo que la Duration del ParticleSystem.")]
@@ -81,6 +88,7 @@ public class BreakableObject : MonoBehaviour
         public Vector3 localScale;
         public bool initialActive;
         public Material[] initialSharedMaterials;
+        public ShadowCastingMode initialShadowCastingMode;
         public bool hadInitialCollider;
         public bool initialColliderEnabled;
         public bool hadInitialRigidbody;
@@ -239,6 +247,7 @@ public class BreakableObject : MonoBehaviour
                     localScale = t.localScale,
                     initialActive = r.gameObject.activeSelf,
                     initialSharedMaterials = r.sharedMaterials,
+                    initialShadowCastingMode = r.shadowCastingMode,
                     hadInitialCollider = existingCol != null,
                     initialColliderEnabled = existingCol != null && existingCol.enabled,
                     hadInitialRigidbody = r.GetComponent<Rigidbody>() != null
@@ -328,7 +337,10 @@ public class BreakableObject : MonoBehaviour
                 state.transform.localScale = state.localScale;
 
                 if (state.renderer != null && state.initialSharedMaterials != null)
+                {
                     state.renderer.sharedMaterials = state.initialSharedMaterials;
+                    state.renderer.shadowCastingMode = state.initialShadowCastingMode;
+                }
 
                 state.gameObject.SetActive(state.initialActive);
             }
@@ -651,11 +663,34 @@ public class BreakableObject : MonoBehaviour
         _spawnedPieceColliders.Clear();
 
         CollisionDetectionMode effectiveCollisionMode = _pieceCollisionMode == CollisionDetectionMode.Discrete
-            ? CollisionDetectionMode.ContinuousDynamic
+            ? CollisionDetectionMode.ContinuousSpeculative
             : _pieceCollisionMode;
 
         Vector3 explosionOrigin = transform.position;
-        int remainingPieces = 0;
+        int validPieceCount = 0;
+        for (int i = 0; i < _meshPieces.Length; i++)
+        {
+            if (_meshPieces[i] != null)
+                validPieceCount++;
+        }
+
+        if (validPieceCount == 0)
+        {
+            SpawnBreakVfxAt(explosionOrigin + _vfxSpawnOffset, null);
+            gameObject.SetActive(false);
+            return;
+        }
+
+        int vfxBudget = _smokeVfxPrefab != null ? Mathf.Min(_maxSmokeVfxPerShatter, validPieceCount) : 0;
+        int vfxStride = vfxBudget > 0 ? Mathf.Max(1, validPieceCount / vfxBudget) : int.MaxValue;
+        int spawnedVfxCount = 0;
+        int processedValidIndex = 0;
+
+        // Reutiliza 1 clon de material por cada sharedMaterial único en lugar de clonar 1 por pieza.
+        Dictionary<Material, Material> sharedFadeMap = new();
+        List<Material> fadeMaterialsList = new();
+        List<GameObject> activePieceObjects = new(validPieceCount);
+        List<ParticleSystem> spawnedVfxList = vfxBudget > 0 ? new(vfxBudget) : null;
 
         for (int i = 0; i < _meshPieces.Length; i++)
         {
@@ -664,13 +699,23 @@ public class BreakableObject : MonoBehaviour
 
             GameObject pieceObj = pieceRenderer.gameObject;
             pieceObj.SetActive(true);
-            remainingPieces++;
+            activePieceObjects.Add(pieceObj);
 
-            Vector3 pieceCenter = pieceRenderer.bounds.extents != Vector3.zero
-                ? pieceRenderer.bounds.center
-                : pieceObj.transform.position;
+            if (_disablePieceShadowsOnBreak)
+                pieceRenderer.shadowCastingMode = ShadowCastingMode.Off;
 
-            ParticleSystem pieceVfx = SpawnBreakVfxAt(pieceCenter + _vfxSpawnOffset, pieceObj.transform);
+            if (spawnedVfxCount < vfxBudget && (processedValidIndex % vfxStride == 0))
+            {
+                Vector3 pieceCenter = pieceRenderer.bounds.extents != Vector3.zero
+                    ? pieceRenderer.bounds.center
+                    : pieceObj.transform.position;
+
+                ParticleSystem pieceVfx = SpawnBreakVfxAt(pieceCenter + _vfxSpawnOffset, pieceObj.transform);
+                if (pieceVfx != null)
+                    spawnedVfxList.Add(pieceVfx);
+                spawnedVfxCount++;
+            }
+            processedValidIndex++;
 
             if (!pieceObj.TryGetComponent(out Rigidbody rb))
                 rb = pieceObj.AddComponent<Rigidbody>();
@@ -678,7 +723,7 @@ public class BreakableObject : MonoBehaviour
             rb.mass = Mathf.Max(0.05f, _pieceMass);
             rb.isKinematic = false;
             rb.useGravity = true;
-            rb.interpolation = RigidbodyInterpolation.Interpolate;
+            rb.interpolation = RigidbodyInterpolation.None;
             rb.collisionDetectionMode = effectiveCollisionMode;
             rb.excludeLayers |= _piecesExcludeLayers;
 
@@ -694,65 +739,90 @@ public class BreakableObject : MonoBehaviour
             rb.AddExplosionForce(_explosionForce, explosionOrigin, _explosionRadius, _upwardModifier, ForceMode.Impulse);
             rb.AddTorque(UnityEngine.Random.insideUnitSphere * (_explosionForce * 0.5f), ForceMode.Impulse);
 
-            Material[] pieceMaterials = pieceRenderer.materials;
-            for (int m = 0; m < pieceMaterials.Length; m++)
+            Material[] sharedMats = pieceRenderer.sharedMaterials;
+            if (sharedMats != null && sharedMats.Length > 0)
             {
-                if (pieceMaterials[m] != null)
-                    _instancedMaterials.Add(pieceMaterials[m]);
+                Material[] mappedMats = new Material[sharedMats.Length];
+                for (int m = 0; m < sharedMats.Length; m++)
+                {
+                    Material original = sharedMats[m];
+                    if (original == null) continue;
+
+                    if (!sharedFadeMap.TryGetValue(original, out Material fadeClone))
+                    {
+                        fadeClone = new Material(original);
+                        sharedFadeMap.Add(original, fadeClone);
+                        fadeMaterialsList.Add(fadeClone);
+                        _instancedMaterials.Add(fadeClone);
+                    }
+                    mappedMats[m] = fadeClone;
+                }
+                pieceRenderer.sharedMaterials = mappedMats;
             }
-
-            bool transparencyPrepared = false;
-
-            int tweenId = LeanTween.value(pieceObj, 1f, 0f, _fadeDuration)
-                .setDelay(effectiveDelayBeforeFade)
-                .setEase(_fadeEaseType)
-                .setOnUpdate(alpha =>
-                {
-                    if (!transparencyPrepared)
-                    {
-                        PrepareMaterialsForFade(pieceMaterials);
-                        transparencyPrepared = true;
-                    }
-
-                    SetMaterialsAlpha(pieceMaterials, alpha);
-                })
-                .setOnComplete(() =>
-                {
-                    if (pieceVfx != null)
-                    {
-                        pieceVfx.transform.SetParent(null, true);
-                    }
-
-                    for (int m = 0; m < pieceMaterials.Length; m++)
-                    {
-                        if (pieceMaterials[m] != null)
-                        {
-                            _instancedMaterials.Remove(pieceMaterials[m]);
-                            Destroy(pieceMaterials[m]);
-                        }
-                    }
-
-                    if (pieceObj != null)
-                        pieceObj.SetActive(false);
-
-                    remainingPieces--;
-                    if (remainingPieces <= 0 && this != null)
-                    {
-                        gameObject.SetActive(false);
-                    }
-                })
-                .id;
-
-            _activeTweenIds.Add(tweenId);
         }
 
-        IgnoreSiblingPieceCollisions();
+        if (_ignoreSiblingCollisions && _spawnedPieceColliders.Count <= _maxSiblingIgnoreCount)
+        {
+            IgnoreSiblingPieceCollisions();
+        }
         _spawnedPieceColliders.Clear();
 
-        if (remainingPieces == 0)
+        if (activePieceObjects.Count == 0)
         {
             gameObject.SetActive(false);
+            return;
         }
+
+        Material[] fadeMaterialsArray = fadeMaterialsList.ToArray();
+        bool transparencyPrepared = false;
+
+        // 1 solo LeanTween para todas las piezas del objeto roto (en vez de N tweens).
+        int tweenId = LeanTween.value(gameObject, 1f, 0f, _fadeDuration)
+            .setDelay(effectiveDelayBeforeFade)
+            .setEase(_fadeEaseType)
+            .setOnUpdate(alpha =>
+            {
+                if (!transparencyPrepared)
+                {
+                    PrepareMaterialsForFade(fadeMaterialsArray);
+                    transparencyPrepared = true;
+                }
+
+                SetMaterialsAlpha(fadeMaterialsArray, alpha);
+            })
+            .setOnComplete(() =>
+            {
+                if (spawnedVfxList != null)
+                {
+                    for (int v = 0; v < spawnedVfxList.Count; v++)
+                    {
+                        if (spawnedVfxList[v] != null)
+                            spawnedVfxList[v].transform.SetParent(null, true);
+                    }
+                }
+
+                for (int m = 0; m < fadeMaterialsArray.Length; m++)
+                {
+                    Material mat = fadeMaterialsArray[m];
+                    if (mat != null)
+                    {
+                        _instancedMaterials.Remove(mat);
+                        Destroy(mat);
+                    }
+                }
+
+                for (int p = 0; p < activePieceObjects.Count; p++)
+                {
+                    if (activePieceObjects[p] != null)
+                        activePieceObjects[p].SetActive(false);
+                }
+
+                if (this != null)
+                    gameObject.SetActive(false);
+            })
+            .id;
+
+        _activeTweenIds.Add(tweenId);
     }
     private ParticleSystem SpawnBreakVfxAt(Vector3 spawnPosition, Transform followTarget)
     {

@@ -86,6 +86,15 @@ public class IsometricCameraManager : MonoBehaviour
     [Tooltip("Si el jugador se mueve más de esta distancia en un frame, la cámara hace warp instantáneo.")]
     [SerializeField] private float _warpDistanceThreshold = 6f;
 
+    [Header("Optimización de Clip Planes y Forward+ (Ortográfica)")]
+    [Tooltip("Corrige NearClipPlane negativo/cero y distancia de cámara en modo ortográfico para evitar cortes de luces Forward+, depth y SSAO.")]
+    [SerializeField] private bool _enforceForwardPlusSafeClipPlanes = true;
+    [Min(10f)][SerializeField] private float _minOrthoCameraDistance = 45f;
+    [Min(0.1f)][SerializeField] private float _minPositiveNearClipPlane = 0.3f;
+    [Min(60f)][SerializeField] private float _minFarClipPlane = 180f;
+    [Tooltip("Agrega y ejecuta culling de luces locales por frustum en la cámara principal.")]
+    [SerializeField] private bool _enableDynamicLightCulling = true;
+
     public IsometricCameraState CurrentState { get; private set; } = IsometricCameraState.Exploration;
     public float CurrentYaw => _currentYaw;
     public float TargetYaw => _targetYaw;
@@ -248,6 +257,24 @@ public class IsometricCameraManager : MonoBehaviour
         else if (_followComponent != null)
         {
             _defaultDamping = _followComponent.TrackerSettings.PositionDamping;
+        }
+
+        if (_enforceForwardPlusSafeClipPlanes || _enableDynamicLightCulling)
+        {
+            if (_enforceForwardPlusSafeClipPlanes)
+            {
+                DynamicLightOptimizer.ApplyToActiveOrthographicCamera(
+                    _cinemachineCamera,
+                    _minOrthoCameraDistance,
+                    _minPositiveNearClipPlane,
+                    _minFarClipPlane,
+                    _enableDynamicLightCulling
+                );
+            }
+            else if (Camera.main != null && Camera.main.GetComponent<DynamicLightOptimizer>() == null)
+            {
+                Camera.main.gameObject.AddComponent<DynamicLightOptimizer>();
+            }
         }
     }
     private void LateUpdate()

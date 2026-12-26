@@ -84,6 +84,7 @@ public class PlayerCombat : MonoBehaviour
     private Vector3 _currentGamepadAimOffset = Vector3.forward;
 
     private Transform _lockOnTarget;
+    private Collider _lockOnTargetCollider;
     private GameObject _footIndicatorInstance;
     private Vector3 _baseIndicatorScale = Vector3.one;
     private int _indicatorTweenId = -1;
@@ -268,12 +269,9 @@ public class PlayerCombat : MonoBehaviour
             _footIndicatorInstance.SetActive(true);
 
         float footY = _lockOnTarget.position.y;
-        if (!_lockOnTarget.TryGetComponent<Collider>(out var targetCollider))
-            targetCollider = _lockOnTarget.GetComponentInChildren<Collider>();
-
-        if (targetCollider != null)
+        if (_lockOnTargetCollider != null)
         {
-            footY = targetCollider.bounds.min.y;
+            footY = _lockOnTargetCollider.bounds.min.y;
         }
 
         _footIndicatorInstance.transform.position = new Vector3(
@@ -531,9 +529,13 @@ public class PlayerCombat : MonoBehaviour
         if (_lockOnTarget == newTarget) return;
 
         _lockOnTarget = newTarget;
+        _lockOnTargetCollider = null;
 
         if (_lockOnTarget != null)
         {
+            if (!_lockOnTarget.TryGetComponent(out _lockOnTargetCollider))
+                _lockOnTargetCollider = _lockOnTarget.GetComponentInChildren<Collider>();
+
             UpdateFootIndicatorPosition();
             PlayFootIndicatorScaleTween();
         }

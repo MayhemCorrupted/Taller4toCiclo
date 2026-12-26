@@ -49,7 +49,7 @@ MonoBehaviour:
     zFailOperation: 0
   m_ShadowTransparentReceive: 1
   m_RenderingMode: 2
-  m_DepthPrimingMode: 0
+  m_DepthPrimingMode: 1
   m_CopyDepthMode: 0
   m_DepthAttachmentFormat: 0
   m_DepthTextureFormat: 0
@@ -70,13 +70,13 @@ MonoBehaviour:
   m_Active: 1
   m_Settings:
     AOMethod: 1
-    Downsample: 0
+    Downsample: 1
     AfterOpaque: 1
     Source: 0
     NormalSamples: 1
-    Intensity: 1.5
-    DirectLightingStrength: 1
-    Radius: 1.5
+    Intensity: 0.9
+    DirectLightingStrength: 0.25
+    Radius: 1
     Samples: 0
     BlurQuality: 0
     Falloff: 500

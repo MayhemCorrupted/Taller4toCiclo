@@ -39,6 +39,10 @@ public class GraphicsManager : MonoBehaviour
 
         BuildFilteredResolutions();
         LoadAndApplyAllSettings();
+        if (IsometricCameraManager.Instance == null)
+        {
+            DynamicLightOptimizer.ApplyToActiveOrthographicCamera();
+        }
     }
 
     private void OnEnable()
@@ -52,6 +56,10 @@ public class GraphicsManager : MonoBehaviour
     private void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
     {
         ApplySceneLightsShadowMode(ShadowIndex);
+        if (IsometricCameraManager.Instance == null)
+        {
+            DynamicLightOptimizer.ApplyToActiveOrthographicCamera();
+        }
     }
     private void BuildFilteredResolutions()
     {
@@ -181,8 +189,8 @@ public class GraphicsManager : MonoBehaviour
 
         switch (QualityIndex)
         {
-            case 0: // Baja (Máxima reducción de polígonos, texturas y carga de renderizado)
-                QualitySettings.lodBias = isMobile ? 0.35f : 0.40f;
+            case 0: // Baja (Reducción de polígonos y texturas sin apagar luces visibles)
+                QualitySettings.lodBias = isMobile ? 0.60f : 0.75f;
                 QualitySettings.maximumLODLevel = 1; // Omite LOD 0 en objetos con LODGroup
                 QualitySettings.skinWeights = SkinWeights.TwoBones;
                 QualitySettings.globalTextureMipmapLimit = 2; // 1/4 de resolución de texturas
@@ -190,12 +198,12 @@ public class GraphicsManager : MonoBehaviour
                 if (urpAsset != null)
                 {
                     urpAsset.renderScale = isMobile ? 0.65f : 0.75f;
-                    urpAsset.maxAdditionalLightsCount = isMobile ? 1 : 2;
+                    urpAsset.maxAdditionalLightsCount = isMobile ? 4 : 6;
                 }
                 break;
 
             case 1: // Media (Reducción moderada de polígonos y texturas)
-                QualitySettings.lodBias = isMobile ? 0.60f : 0.70f;
+                QualitySettings.lodBias = isMobile ? 0.85f : 1.00f;
                 QualitySettings.maximumLODLevel = 0;
                 QualitySettings.skinWeights = SkinWeights.FourBones;
                 QualitySettings.globalTextureMipmapLimit = 1; // 1/2 de resolución de texturas
@@ -203,12 +211,12 @@ public class GraphicsManager : MonoBehaviour
                 if (urpAsset != null)
                 {
                     urpAsset.renderScale = isMobile ? 0.80f : 0.90f;
-                    urpAsset.maxAdditionalLightsCount = isMobile ? 2 : 4;
+                    urpAsset.maxAdditionalLightsCount = isMobile ? 4 : 8;
                 }
                 break;
 
             case 2: // Alta (Geometría y texturas estándar sin recortes)
-                QualitySettings.lodBias = isMobile ? 0.85f : 1.00f;
+                QualitySettings.lodBias = isMobile ? 1.00f : 1.25f;
                 QualitySettings.maximumLODLevel = 0;
                 QualitySettings.skinWeights = SkinWeights.FourBones;
                 QualitySettings.globalTextureMipmapLimit = 0; // Resolución completa
@@ -216,12 +224,12 @@ public class GraphicsManager : MonoBehaviour
                 if (urpAsset != null)
                 {
                     urpAsset.renderScale = isMobile ? 0.90f : 1.00f;
-                    urpAsset.maxAdditionalLightsCount = isMobile ? 4 : 6;
+                    urpAsset.maxAdditionalLightsCount = isMobile ? 6 : 8;
                 }
                 break;
 
             case 3: // Ultra (Conserva mallas de máximos polígonos a mayor distancia)
-                QualitySettings.lodBias = isMobile ? 1.15f : 1.50f;
+                QualitySettings.lodBias = isMobile ? 1.25f : 1.75f;
                 QualitySettings.maximumLODLevel = 0;
                 QualitySettings.skinWeights = SkinWeights.FourBones;
                 QualitySettings.globalTextureMipmapLimit = 0; // Resolución completa
@@ -229,7 +237,7 @@ public class GraphicsManager : MonoBehaviour
                 if (urpAsset != null)
                 {
                     urpAsset.renderScale = 1.00f;
-                    urpAsset.maxAdditionalLightsCount = isMobile ? 4 : 8;
+                    urpAsset.maxAdditionalLightsCount = 8;
                 }
                 break;
         }
@@ -254,12 +262,12 @@ public class GraphicsManager : MonoBehaviour
                 }
                 break;
 
-            case 1: // Bajas (Sombras duras, menor resolución y 1 cascada)
+            case 1: // Bajas (Sombras duras, menor resolución y 1 cascada; cubre CameraDistance ortográfica)
                 QualitySettings.shadows = ShadowQuality.HardOnly;
                 QualitySettings.shadowResolution = ShadowResolution.Low;
                 if (urpAsset != null)
                 {
-                    urpAsset.shadowDistance = isMobile ? 18f : 25f;
+                    urpAsset.shadowDistance = isMobile ? 75f : 90f;
                     urpAsset.mainLightShadowmapResolution = isMobile ? 256 : 512;
                     urpAsset.additionalLightsShadowmapResolution = 256;
                     urpAsset.shadowCascadeCount = 1;
@@ -271,22 +279,22 @@ public class GraphicsManager : MonoBehaviour
                 QualitySettings.shadowResolution = ShadowResolution.Medium;
                 if (urpAsset != null)
                 {
-                    urpAsset.shadowDistance = isMobile ? 35f : 50f;
+                    urpAsset.shadowDistance = isMobile ? 95f : 120f;
                     urpAsset.mainLightShadowmapResolution = isMobile ? 512 : 1024;
                     urpAsset.additionalLightsShadowmapResolution = 512;
                     urpAsset.shadowCascadeCount = 2;
                 }
                 break;
 
-            case 3: // Altas (Sombras suaves de alta definición y 4 cascadas en PC)
+            case 3: // Altas (Sombras suaves de alta definición; 2 cascadas óptimas para cámara ortográfica)
                 QualitySettings.shadows = ShadowQuality.All;
                 QualitySettings.shadowResolution = ShadowResolution.High;
                 if (urpAsset != null)
                 {
-                    urpAsset.shadowDistance = isMobile ? 55f : 90f;
+                    urpAsset.shadowDistance = isMobile ? 120f : 150f;
                     urpAsset.mainLightShadowmapResolution = isMobile ? 1024 : 2048;
                     urpAsset.additionalLightsShadowmapResolution = isMobile ? 512 : 1024;
-                    urpAsset.shadowCascadeCount = isMobile ? 2 : 4;
+                    urpAsset.shadowCascadeCount = 2;
                 }
                 break;
         }
