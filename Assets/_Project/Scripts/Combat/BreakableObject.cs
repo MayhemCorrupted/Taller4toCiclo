@@ -48,6 +48,17 @@ public class BreakableObject : MonoBehaviour
     [SerializeField] private float _explosionRadius = 1.5f;
     [SerializeField] private float _upwardModifier = 0.45f;
     [SerializeField] private float _pieceMass = 0.4f;
+    [Header("Físicas Pesadas (Anti-Cartoon)")]
+    [Tooltip("Usa velocidades controladas, fricción alta, rebote mínimo, rotación limitada y gravedad extra para dar peso real.")]
+    [SerializeField] private bool _useHeavyGroundedPhysics = true;
+    [Range(1f, 3.5f)][SerializeField] private float _woodGravityMultiplier = 1.55f;
+    [Range(1f, 3.5f)][SerializeField] private float _stoneGravityMultiplier = 2.15f;
+    [SerializeField] private float _woodMaxHorizontalSpeed = 2.1f;
+    [SerializeField] private float _woodMaxUpwardSpeed = 0.95f;
+    [SerializeField] private float _stoneMaxHorizontalSpeed = 1.15f;
+    [SerializeField] private float _stoneMaxUpwardSpeed = 0.45f;
+    [SerializeField] private float _woodMaxAngularSpeed = 2.8f;
+    [SerializeField] private float _stoneMaxAngularSpeed = 1.35f;
     [Tooltip("Modo de detección de colisión de las piezas rotas. ContinuousSpeculative es más barato que ContinuousDynamic y evita traspasar suelos.")]
     [SerializeField] private CollisionDetectionMode _pieceCollisionMode = CollisionDetectionMode.ContinuousSpeculative;
     [Tooltip("Desactiva las sombras de las piezas fracturadas al romperse para ahorrar draw calls durante la explosión.")]
@@ -108,6 +119,76 @@ public class BreakableObject : MonoBehaviour
     private static readonly int ZWriteId = Shader.PropertyToID("_ZWrite");
     private static readonly List<PlayerDashTracker> _cachedPlayers = new();
     private static int _lastPlayerCacheFrame = -1;
+    private static PhysicsMaterial s_WoodDebrisMaterial;
+    private static PhysicsMaterial s_StoneDebrisMaterial;
+
+    private sealed class HeavyDebrisGravityDriver : MonoBehaviour
+    {
+        private Rigidbody[] _bodies;
+        private Vector3 _extraGravity;
+
+        public void Initialize(Rigidbody[] bodies, float gravityMultiplier)
+        {
+            _bodies = bodies;
+            _extraGravity = Physics.gravity * Mathf.Max(0f, gravityMultiplier - 1f);
+            enabled = _bodies != null && _bodies.Length > 0 && _extraGravity.sqrMagnitude > 0.001f;
+        }
+
+        private void FixedUpdate()
+        {
+            if (_bodies == null)
+            {
+                enabled = false;
+                return;
+            }
+
+            bool anyAwake = false;
+            for (int i = 0; i < _bodies.Length; i++)
+            {
+                Rigidbody rb = _bodies[i];
+                if (rb == null || rb.isKinematic || !rb.gameObject.activeInHierarchy) continue;
+                if (rb.IsSleeping()) continue;
+
+                rb.AddForce(_extraGravity, ForceMode.Acceleration);
+                anyAwake = true;
+            }
+
+            if (!anyAwake)
+                enabled = false;
+        }
+    }
+
+    private static PhysicsMaterial GetDebrisPhysicsMaterial(bool isWood)
+    {
+        if (isWood)
+        {
+            if (s_WoodDebrisMaterial == null)
+            {
+                s_WoodDebrisMaterial = new PhysicsMaterial("Debris_Wood")
+                {
+                    bounciness = 0.04f,
+                    dynamicFriction = 0.82f,
+                    staticFriction = 0.9f,
+                    bounceCombine = PhysicsMaterialCombine.Minimum,
+                    frictionCombine = PhysicsMaterialCombine.Maximum
+                };
+            }
+            return s_WoodDebrisMaterial;
+        }
+
+        if (s_StoneDebrisMaterial == null)
+        {
+            s_StoneDebrisMaterial = new PhysicsMaterial("Debris_Stone")
+            {
+                bounciness = 0.015f,
+                dynamicFriction = 0.92f,
+                staticFriction = 0.96f,
+                bounceCombine = PhysicsMaterialCombine.Minimum,
+                frictionCombine = PhysicsMaterialCombine.Maximum
+            };
+        }
+        return s_StoneDebrisMaterial;
+    }
     private Health _health;
     private bool[] _eventTriggeredState;
     private bool _isBroken;
@@ -317,6 +398,9 @@ public class BreakableObject : MonoBehaviour
             for (int i = 0; i < _eventTriggeredState.Length; i++)
                 _eventTriggeredState[i] = false;
         }
+
+        if (TryGetComponent(out HeavyDebrisGravityDriver oldDriver))
+            Destroy(oldDriver);
 
         if (_pieceInitialStates != null)
         {
@@ -690,7 +774,9 @@ public class BreakableObject : MonoBehaviour
         Dictionary<Material, Material> sharedFadeMap = new();
         List<Material> fadeMaterialsList = new();
         List<GameObject> activePieceObjects = new(validPieceCount);
+        List<Rigidbody> spawnedBodies = _useHeavyGroundedPhysics ? new(validPieceCount) : null;
         List<ParticleSystem> spawnedVfxList = vfxBudget > 0 ? new(vfxBudget) : null;
+        PhysicsMaterial debrisMaterial = _useHeavyGroundedPhysics ? GetDebrisPhysicsMaterial(_ES_MADERA) : null;
 
         for (int i = 0; i < _meshPieces.Length; i++)
         {
@@ -720,24 +806,46 @@ public class BreakableObject : MonoBehaviour
             if (!pieceObj.TryGetComponent(out Rigidbody rb))
                 rb = pieceObj.AddComponent<Rigidbody>();
 
-            rb.mass = Mathf.Max(0.05f, _pieceMass);
             rb.isKinematic = false;
             rb.useGravity = true;
             rb.interpolation = RigidbodyInterpolation.None;
             rb.collisionDetectionMode = effectiveCollisionMode;
             rb.excludeLayers |= _piecesExcludeLayers;
 
+            if (_useHeavyGroundedPhysics)
+            {
+                rb.mass = _ES_MADERA ? Mathf.Max(_pieceMass, 2.2f) : Mathf.Max(_pieceMass, 6.0f);
+                rb.linearDamping = _ES_MADERA ? 0.65f : 1.15f;
+                rb.angularDamping = _ES_MADERA ? 3.4f : 5.0f;
+                rb.maxAngularVelocity = _ES_MADERA ? 4.2f : 2.2f;
+                rb.sleepThreshold = 0.08f;
+                spawnedBodies.Add(rb);
+            }
+            else
+            {
+                rb.mass = Mathf.Max(0.05f, _pieceMass);
+            }
+
             Collider pieceCollider = SetupPieceCollider(pieceObj, pieceRenderer);
             if (pieceCollider != null)
             {
                 pieceCollider.enabled = true;
                 pieceCollider.excludeLayers |= _piecesExcludeLayers;
+                if (debrisMaterial != null)
+                    pieceCollider.sharedMaterial = debrisMaterial;
                 ApplyExcludedCharacterControllerIgnores(pieceCollider);
                 _spawnedPieceColliders.Add(pieceCollider);
             }
 
-            rb.AddExplosionForce(_explosionForce, explosionOrigin, _explosionRadius, _upwardModifier, ForceMode.Impulse);
-            rb.AddTorque(UnityEngine.Random.insideUnitSphere * (_explosionForce * 0.5f), ForceMode.Impulse);
+            if (_useHeavyGroundedPhysics)
+            {
+                ApplyHeavyCollapseVelocity(rb, pieceRenderer, explosionOrigin);
+            }
+            else
+            {
+                rb.AddExplosionForce(_explosionForce, explosionOrigin, _explosionRadius, _upwardModifier, ForceMode.Impulse);
+                rb.AddTorque(UnityEngine.Random.insideUnitSphere * (_explosionForce * 0.5f), ForceMode.Impulse);
+            }
 
             Material[] sharedMats = pieceRenderer.sharedMaterials;
             if (sharedMats != null && sharedMats.Length > 0)
@@ -759,6 +867,16 @@ public class BreakableObject : MonoBehaviour
                 }
                 pieceRenderer.sharedMaterials = mappedMats;
             }
+        }
+
+        if (_useHeavyGroundedPhysics && spawnedBodies != null && spawnedBodies.Count > 0)
+        {
+            HeavyDebrisGravityDriver driver = GetComponent<HeavyDebrisGravityDriver>();
+            if (driver == null)
+                driver = gameObject.AddComponent<HeavyDebrisGravityDriver>();
+
+            float gravityMult = _ES_MADERA ? _woodGravityMultiplier : _stoneGravityMultiplier;
+            driver.Initialize(spawnedBodies.ToArray(), gravityMult);
         }
 
         if (_ignoreSiblingCollisions && _spawnedPieceColliders.Count <= _maxSiblingIgnoreCount)
@@ -899,6 +1017,22 @@ public class BreakableObject : MonoBehaviour
             mat.SetShaderPassEnabled("ShadowCaster", false);
         }
     }
+    private static bool HasPropertyOfType(Material mat, int propertyId, ShaderPropertyType expectedType)
+    {
+        if (mat == null || mat.shader == null) return false;
+        int index = mat.shader.FindPropertyIndex(GetPropertyName(propertyId));
+        return index >= 0 && mat.shader.GetPropertyType(index) == expectedType;
+    }
+
+    private static string GetPropertyName(int propertyId)
+    {
+        if (propertyId == BaseColorId) return "_BaseColor";
+        if (propertyId == ColorId) return "_Color";
+        if (propertyId == MainColorId) return "_MainColor";
+        if (propertyId == AlphaFloatId) return "_Alpha";
+        return string.Empty;
+    }
+
     private void SetMaterialsAlpha(Material[] materials, float alpha)
     {
         for (int i = 0; i < materials.Length; i++)
@@ -906,30 +1040,67 @@ public class BreakableObject : MonoBehaviour
             Material mat = materials[i];
             if (mat == null) continue;
 
-            if (mat.HasProperty(BaseColorId))
+            if (HasPropertyOfType(mat, BaseColorId, ShaderPropertyType.Color))
             {
                 Color color = mat.GetColor(BaseColorId);
                 color.a = alpha;
                 mat.SetColor(BaseColorId, color);
             }
-            else if (mat.HasProperty(ColorId))
+            else if (HasPropertyOfType(mat, ColorId, ShaderPropertyType.Color))
             {
                 Color color = mat.GetColor(ColorId);
                 color.a = alpha;
                 mat.SetColor(ColorId, color);
             }
-            else if (mat.HasProperty(MainColorId))
+            else if (HasPropertyOfType(mat, MainColorId, ShaderPropertyType.Color))
             {
                 Color color = mat.GetColor(MainColorId);
                 color.a = alpha;
                 mat.SetColor(MainColorId, color);
             }
-            else if (mat.HasProperty(AlphaFloatId))
+            else if (HasPropertyOfType(mat, AlphaFloatId, ShaderPropertyType.Float) ||
+                     HasPropertyOfType(mat, AlphaFloatId, ShaderPropertyType.Range))
             {
                 mat.SetFloat(AlphaFloatId, alpha);
             }
         }
     }
+    private void ApplyHeavyCollapseVelocity(Rigidbody rb, Renderer pieceRenderer, Vector3 explosionOrigin)
+    {
+        Vector3 pieceCenter = pieceRenderer.bounds.extents != Vector3.zero
+            ? pieceRenderer.bounds.center
+            : rb.position;
+
+        Vector3 horizontal = pieceCenter - explosionOrigin;
+        horizontal.y = 0f;
+
+        if (horizontal.sqrMagnitude < 0.0004f)
+        {
+            Vector2 randomDir = UnityEngine.Random.insideUnitCircle;
+            horizontal = randomDir.sqrMagnitude > 0.0001f
+                ? new Vector3(randomDir.x, 0f, randomDir.y)
+                : Vector3.forward;
+        }
+        horizontal.Normalize();
+
+        float maxHoriz = _ES_MADERA ? _woodMaxHorizontalSpeed : _stoneMaxHorizontalSpeed;
+        float maxUp = _ES_MADERA ? _woodMaxUpwardSpeed : _stoneMaxUpwardSpeed;
+        float maxSpin = _ES_MADERA ? _woodMaxAngularSpeed : _stoneMaxAngularSpeed;
+
+        // Variación natural entre piezas pesadas (algunas apenas se abren, otras caen con más inercia).
+        float horizSpeed = Mathf.Lerp(maxHoriz * 0.35f, maxHoriz, UnityEngine.Random.value);
+        float upSpeed = Mathf.Lerp(maxUp * 0.25f, maxUp, UnityEngine.Random.value);
+
+        Vector2 scatterXZ = UnityEngine.Random.insideUnitCircle * (maxHoriz * 0.22f);
+        rb.linearVelocity = new Vector3(
+            horizontal.x * horizSpeed + scatterXZ.x,
+            upSpeed,
+            horizontal.z * horizSpeed + scatterXZ.y
+        );
+
+        rb.angularVelocity = UnityEngine.Random.onUnitSphere * UnityEngine.Random.Range(maxSpin * 0.25f, maxSpin);
+    }
+
     private void ApplyExcludedCharacterControllerIgnores(Collider pieceCollider)
     {
         if (pieceCollider == null || _piecesExcludeLayers.value == 0) return;

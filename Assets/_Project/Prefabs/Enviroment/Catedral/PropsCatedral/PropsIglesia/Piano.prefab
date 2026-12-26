@@ -390,10 +390,16 @@ MonoBehaviour:
   _canBeBrokenByDash: 0
   _dashDamageAmount: 999
   _dashContactMargin: 0.12
+  _ES_MADERA: 1
   _objectEvents: []
   _intactVisual: {fileID: 0}
   _fracturedContainer: {fileID: 0}
-  _meshPieces: []
+  _meshPieces:
+  - {fileID: 8489903623460153317}
+  - {fileID: 5452529678467805511}
+  - {fileID: 6445017197683788482}
+  - {fileID: 1568835212414630984}
+  - {fileID: 8082964502139425223}
   _explosionForce: 3.5
   _explosionRadius: 1.5
   _upwardModifier: 0.45

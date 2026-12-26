@@ -7,9 +7,33 @@ public class BreakableStairs : MonoBehaviour
 {
     [SerializeField] private Rigidbody[] _brokenPieces;
     [Min(0f)][SerializeField] private float _fallDelay = 0.15f;
-    [SerializeField] private float _force = 1.5f;
+    [SerializeField] private float _force = 0.85f;
+    [Range(1f, 3.5f)][SerializeField] private float _gravityMultiplier = 2.0f;
+    [SerializeField] private float _maxAngularSpeed = 1.6f;
 
+    private static PhysicsMaterial s_StairDebrisMaterial;
     private bool _triggered;
+    private bool _applyExtraGravity;
+
+    private void FixedUpdate()
+    {
+        if (!_applyExtraGravity || _brokenPieces == null) return;
+
+        Vector3 extraGravity = Physics.gravity * Mathf.Max(0f, _gravityMultiplier - 1f);
+        bool anyAwake = false;
+
+        for (int i = 0; i < _brokenPieces.Length; i++)
+        {
+            Rigidbody rb = _brokenPieces[i];
+            if (rb == null || rb.isKinematic || rb.IsSleeping()) continue;
+
+            rb.AddForce(extraGravity, ForceMode.Acceleration);
+            anyAwake = true;
+        }
+
+        if (!anyAwake)
+            _applyExtraGravity = false;
+    }
 
     private void Reset()
     {
@@ -52,6 +76,18 @@ public class BreakableStairs : MonoBehaviour
 
         List<Collider> activePieceColliders = new List<Collider>();
 
+        if (s_StairDebrisMaterial == null)
+        {
+            s_StairDebrisMaterial = new PhysicsMaterial("Debris_Stairs")
+            {
+                bounciness = 0.02f,
+                dynamicFriction = 0.9f,
+                staticFriction = 0.95f,
+                bounceCombine = PhysicsMaterialCombine.Minimum,
+                frictionCombine = PhysicsMaterialCombine.Maximum
+            };
+        }
+
         foreach (Rigidbody rb in _brokenPieces)
         {
             if (rb == null) continue;
@@ -60,24 +96,31 @@ public class BreakableStairs : MonoBehaviour
             {
                 mc.convex = true;
                 mc.enabled = true;
+                mc.sharedMaterial = s_StairDebrisMaterial;
                 activePieceColliders.Add(mc);
             }
 
-            rb.collisionDetectionMode = CollisionDetectionMode.Continuous;
+            rb.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
             rb.isKinematic = false;
             rb.useGravity = true;
+            rb.mass = Mathf.Max(rb.mass, 6f);
+            rb.linearDamping = 0.9f;
+            rb.angularDamping = 4.5f;
+            rb.maxAngularVelocity = Mathf.Max(0.5f, _maxAngularSpeed);
 
             if (_force > 0f)
             {
-                Vector3 randomPush = new Vector3(
-                    Random.Range(-_force, _force),
-                    -Random.Range(0.5f, _force),
-                    Random.Range(-_force, _force)
+                float clampedHoriz = Mathf.Min(_force, 1.0f);
+                rb.linearVelocity = new Vector3(
+                    Random.Range(-clampedHoriz, clampedHoriz),
+                    -Random.Range(0.2f, 0.8f),
+                    Random.Range(-clampedHoriz, clampedHoriz)
                 );
-                rb.AddForce(randomPush, ForceMode.Impulse);
-                rb.AddTorque(Random.insideUnitSphere * _force, ForceMode.Impulse);
+                rb.angularVelocity = Random.onUnitSphere * Random.Range(0.2f, _maxAngularSpeed);
             }
         }
+
+        _applyExtraGravity = true;
 
         for (int i = 0; i < activePieceColliders.Count; i++)
         {
