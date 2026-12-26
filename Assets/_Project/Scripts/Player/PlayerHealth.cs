@@ -121,6 +121,9 @@ public class PlayerHealth : Health
             return false;
 
         float unmitigatedDamage = (incomingDamage * 100f) / (100f + _defense);
+        if (_statsSystem != null)
+            unmitigatedDamage *= _statsSystem.VesaniaIncomingDamageMultiplier;
+
         float finalDamage = unmitigatedDamage;
 
         if (_playerFSM.CurrentState == PlayerState.Blocking)

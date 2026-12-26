@@ -59,6 +59,11 @@ public class GameOverUI : MonoBehaviour, IPanel
     private void OpenOutcomePanel(bool isVictory)
     {
         if (_isOpen) return;
+
+        // Asegura que el objeto y sus padres estén activos ANTES de tocar sub-paneles o iniciar corrutinas
+        // (si estaba inactivo, SetActive(true) dispara Awake/ResetPanelVisuals aquí mismo).
+        ActivateHierarchy();
+
         _isOpen = true;
 
         if (_victoryPanel != null) _victoryPanel.SetActive(isVictory);
@@ -74,6 +79,17 @@ public class GameOverUI : MonoBehaviour, IPanel
             StopCoroutine(_fadeInCoroutine);
 
         _fadeInCoroutine = StartCoroutine(FadeInRoutine());
+    }
+
+    private void ActivateHierarchy()
+    {
+        Transform current = transform;
+        while (current != null && !current.gameObject.activeInHierarchy)
+        {
+            if (!current.gameObject.activeSelf)
+                current.gameObject.SetActive(true);
+            current = current.parent;
+        }
     }
     public void ClosePanel()
     {

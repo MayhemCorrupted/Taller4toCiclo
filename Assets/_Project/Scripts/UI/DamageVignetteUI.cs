@@ -43,6 +43,8 @@ public class DamageVignetteUI : MonoBehaviour
             _vignetteCanvasGroup.interactable = false;
             _vignetteCanvasGroup.gameObject.SetActive(false);
         }
+
+        VesaniaAtmosphereController.EnsureAttached(gameObject);
     }
     private void Start()
     {

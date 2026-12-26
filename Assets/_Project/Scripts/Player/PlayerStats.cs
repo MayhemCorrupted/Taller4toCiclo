@@ -10,6 +10,15 @@ public class PlayerStats : MonoBehaviour
     [Range(1, 10)] public int _agilityLevel = 1;
     [SerializeField] private int _invulnerableFrames = 12;
     public float _armorDefense = 0;
+
+    [Header("Pacto Riesgo–Recompensa de Vesania")]
+    [Tooltip("Bono de daño por nivel de Vesania (índice 0=Nvl1, 1=Nvl2, 2=Nvl3, 3=Nvl4).")]
+    [SerializeField] private float[] _vesaniaDamageBonuses = { 0f, 0.15f, 0.30f, 0.45f };
+    [Tooltip("Reducción porcentual de defensa por nivel de Vesania (0.3 = -30% defensa).")]
+    [SerializeField] private float[] _vesaniaDefensePenalties = { 0f, 0.15f, 0.30f, 0.45f };
+    [Tooltip("Multiplicador de daño recibido por nivel de Vesania (premia cometer menos errores).")]
+    [SerializeField] private float[] _vesaniaIncomingDamageMultipliers = { 1f, 1.15f, 1.30f, 1.50f };
+
     public float MaxHealth { get; private set; }
     public float MaxStamina { get; private set; }
     public float FuerzaMult { get; private set; }
@@ -17,6 +26,8 @@ public class PlayerStats : MonoBehaviour
     public int Iframes { get; private set; }
     public float Defense { get; private set; }
     public float VesaniaDamageBonus { get; private set; }
+    public float VesaniaDefensePenalty { get; private set; }
+    public float VesaniaIncomingDamageMultiplier { get; private set; } = 1f;
     public float ConsumableDamageBonus { get; private set; }
     private void Awake()
     {
@@ -58,13 +69,19 @@ public class PlayerStats : MonoBehaviour
     }
     private void UpdateVesaniaBonus(int level)
     {
-        VesaniaDamageBonus = 0f;
+        int tierIndex = Mathf.Clamp(level - 1, 0, 3);
 
-        if (level == 2) VesaniaDamageBonus = 0.10f;
-        else if (level == 3) VesaniaDamageBonus = 0.20f;
-        else if (level == 4) VesaniaDamageBonus = 0.30f;
+        VesaniaDamageBonus = GetTierValue(_vesaniaDamageBonuses, tierIndex, 0f);
+        VesaniaDefensePenalty = Mathf.Clamp01(GetTierValue(_vesaniaDefensePenalties, tierIndex, 0f));
+        VesaniaIncomingDamageMultiplier = Mathf.Max(1f, GetTierValue(_vesaniaIncomingDamageMultipliers, tierIndex, 1f));
 
         RecalculateStats();
+    }
+    private static float GetTierValue(float[] array, int index, float fallback)
+    {
+        if (array == null || array.Length == 0) return fallback;
+        int clamped = Mathf.Clamp(index, 0, array.Length - 1);
+        return array[clamped];
     }
     public void ApplyTemporaryDamageBoost(float amount)
     {
@@ -82,7 +99,7 @@ public class PlayerStats : MonoBehaviour
 
         SpeedMultiplier = 1 + (_agilityLevel * 0.03f);
         Iframes = Mathf.CeilToInt(_invulnerableFrames + (_agilityLevel - 1) / 2f);
-        Defense = 10f + _armorDefense;
+        Defense = Mathf.Max(0f, (10f + _armorDefense) * (1f - VesaniaDefensePenalty));
         OnStatsUpdated?.Invoke();
     }
 }
