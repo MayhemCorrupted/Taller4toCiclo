@@ -126,7 +126,7 @@ public class EntityMultiChargeAttack : EntityAttack
                     PlayerHealth ph = hit.GetComponentInParent<PlayerHealth>();
                     if (ph != null && _damagedPlayers.Add(ph))
                     {
-                        ApplyDamageAndKnockback(hit, chargeDir, root.position);
+                        ApplyDamageAndKnockback(hit, chargeDir, root.position, root);
                     }
                 }
                 yield return null;

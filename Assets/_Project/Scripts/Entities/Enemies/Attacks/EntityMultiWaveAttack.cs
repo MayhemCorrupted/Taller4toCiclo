@@ -149,7 +149,7 @@ public class EntityMultiWaveAttack : EntityAttack
                         Collider hit = _hitBuffer[j];
                         PlayerHealth ph = hit.GetComponentInParent<PlayerHealth>();
                         if (ph != null && processedPlayers.Add(ph))
-                            ApplyDamageAndKnockback(hit, worldDir, root.position);
+                            ApplyDamageAndKnockback(hit, worldDir, root.position, root);
                     }
                 }
                 ClearIndicatorsFor(root);
@@ -176,7 +176,7 @@ public class EntityMultiWaveAttack : EntityAttack
                         Collider hit = _hitBuffer[j];
                         PlayerHealth ph = hit.GetComponentInParent<PlayerHealth>();
                         if (ph != null && processedPlayers.Add(ph))
-                            ApplyDamageAndKnockback(hit, waveDir, root.position);
+                            ApplyDamageAndKnockback(hit, waveDir, root.position, root);
                     }
                     yield return null;
                 }

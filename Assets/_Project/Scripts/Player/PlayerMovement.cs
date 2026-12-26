@@ -16,17 +16,17 @@ public class PlayerMovement : MonoBehaviour
     [SerializeField] private AnimationCurve _dashCurve = AnimationCurve.Linear(0f, 1f, 1f, 0f);
     [Space]
 
-    [SerializeField] private float _accelerationRate = 5f;
-    [SerializeField] private float _decelerationRate = 12f;
-    [SerializeField][Range(0.05f, 0.5f)] private float _turnSmoothTime = 0.1f;
+    [SerializeField] private float _accelerationRate = 18f;
+    [SerializeField] private float _decelerationRate = 22f;
+    [SerializeField][Range(0.03f, 0.5f)] private float _turnSmoothTime = 0.06f;
     [SerializeField] private float _gravity = -9.81f;
     [SerializeField] private float _combatFriction = 15f;
 
     [Header("Knockback Settings")]
     [Tooltip("Fricción aplicada al retroceso por golpe recibido (menor valor = mayor desplazamiento).")]
-    [SerializeField] private float _knockbackFriction = 8f;
+    [SerializeField] private float _knockbackFriction = 6.5f;
     [Tooltip("Multiplicador de knockback cuando el jugador bloquea exitosamente el ataque.")]
-    [SerializeField][Range(0f, 1f)] private float _blockedKnockbackMultiplier = 0.35f;
+    [SerializeField][Range(0f, 1.5f)] private float _blockedKnockbackMultiplier = 1f;
 
     private float _turnSmoothVelocity;
     private Vector3 _dashDirection;
@@ -223,6 +223,25 @@ public class PlayerMovement : MonoBehaviour
 
         _isKnockedBack = appliedForce > 0f;
         _currentVelocity = direction.normalized * appliedForce;
+    }
+    public void ApplyBlockRecoil(Vector3 direction, float force)
+    {
+        if (_playerFSM.CurrentState == PlayerState.Knockout ||
+            _playerFSM.CurrentState == PlayerState.Death ||
+            force <= 0f)
+        {
+            return;
+        }
+
+        direction.y = 0f;
+        if (direction.sqrMagnitude < 0.0001f)
+            direction = -transform.forward;
+
+        direction.y = 0f;
+        if (direction.sqrMagnitude < 0.0001f) return;
+
+        _isKnockedBack = true;
+        _currentVelocity = direction.normalized * force;
     }
     private void Gravity()
     {

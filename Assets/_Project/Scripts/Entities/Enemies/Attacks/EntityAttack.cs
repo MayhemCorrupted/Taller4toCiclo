@@ -299,30 +299,38 @@ public abstract class EntityAttack : ScriptableObject
             yield return null;
         }
     }
-    protected bool ApplyDamageAndKnockback(Collider hitCollider, Vector3 knockbackDirection, Vector3 fallbackOrigin)
+    protected bool ApplyDamageAndKnockback(Collider hitCollider, Vector3 knockbackDirection, Vector3 fallbackOrigin, Transform attackerTransform = null)
     {
         if (hitCollider == null) return false;
 
         PlayerHealth playerHealth = hitCollider.GetComponentInParent<PlayerHealth>();
         if (playerHealth == null) return false;
 
-        if (!playerHealth.TakeDamage(damage))
+        bool damageApplied = attackerTransform != null
+            ? playerHealth.TakeDamage(damage, attackerTransform)
+            : playerHealth.TakeDamage(damage);
+
+        if (!damageApplied)
             return false;
 
         if (knockback > 0f && playerHealth.TryGetComponent<PlayerMovement>(out var playerMov))
         {
-            Vector3 flatDir = knockbackDirection;
-            flatDir.y = 0f;
-
-            if (flatDir.sqrMagnitude < 0.001f)
+            bool isBlocking = playerHealth.TryGetComponent<PlayerFSM>(out var fsm) && fsm.CurrentState == PlayerState.Blocking;
+            if (!isBlocking)
             {
-                flatDir = playerHealth.transform.position - fallbackOrigin;
+                Vector3 flatDir = knockbackDirection;
                 flatDir.y = 0f;
-            }
 
-            if (flatDir.sqrMagnitude > 0.001f)
-            {
-                playerMov.ApplyKnockback(flatDir.normalized, knockback);
+                if (flatDir.sqrMagnitude < 0.001f)
+                {
+                    flatDir = playerHealth.transform.position - fallbackOrigin;
+                    flatDir.y = 0f;
+                }
+
+                if (flatDir.sqrMagnitude > 0.001f)
+                {
+                    playerMov.ApplyKnockback(flatDir.normalized, knockback);
+                }
             }
         }
 

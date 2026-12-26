@@ -61,14 +61,18 @@ public class PlayerAnimator : MonoBehaviour
     private bool _hasEnteredBlockHitState = false;
     private int _blockHitLayerIndex = 1;
     private float _blockHitSafetyTimer = 0f;
-    private const float MaxBlockHitLockDuration = 1.2f;
+    private const float MaxBlockHitLockDuration = 0.35f;
 
     private bool _isHurtPlaying = false;
     private float _hurtSafetyTimer = 0f;
-    private const float MaxHurtLockDuration = 1.2f;
+    private const float MaxHurtLockDuration = 0.55f;
     private int _combatLayerIndex = 1;
     private int _layingLayerIndex = -1;
     private PlayerAudio _playerAudio;
+    [Header("Input Buffer de Ataque")]
+    [Min(0f)][SerializeField] private float _attackBufferWindow = 0.22f;
+    private int _bufferedAttackType = 0; // 0 = ninguno, 1 = ligero, 2 = pesado
+    private float _bufferedAttackTimer = 0f;
     private void Awake()
     {
         _playerFSM = GetComponentInParent<PlayerFSM>();
@@ -362,6 +366,29 @@ public class PlayerAnimator : MonoBehaviour
         TrackHurtProgress();
         SyncMovement();
         TrackDodgeProgress();
+        ConsumeBufferedAttackIfReady();
+    }
+    private void ConsumeBufferedAttackIfReady()
+    {
+        if (_bufferedAttackType == 0) return;
+
+        _bufferedAttackTimer -= Time.deltaTime;
+        if (_bufferedAttackTimer <= 0f)
+        {
+            _bufferedAttackType = 0;
+            return;
+        }
+
+        if (!CanAttack()) return;
+
+        int pending = _bufferedAttackType;
+        _bufferedAttackType = 0;
+        _bufferedAttackTimer = 0f;
+
+        if (pending == 1)
+            ExecuteLightAttack();
+        else if (pending == 2)
+            ExecuteHeavyAttack();
     }
     private void FixedUpdate()
     {
@@ -603,28 +630,49 @@ public class PlayerAnimator : MonoBehaviour
 
         return _playerFSM.CurrentState == PlayerState.Idle ||
                _playerFSM.CurrentState == PlayerState.Walking ||
-               _playerFSM.CurrentState == PlayerState.Running;
+               _playerFSM.CurrentState == PlayerState.Running ||
+               (_playerFSM.CurrentState == PlayerState.Blocking && _playerCombat != null && _playerCombat.IsRiposteReady);
     }
     private void TriggerLightAttack()
     {
-        if (CanAttack() && _playerCombat != null && _animator != null)
+        if (CanAttack())
         {
-            if (_playerCombat.TryLightAttack())
-            {
-                SetCombatLayerWeight(1f);
-                _animator.SetTrigger(_lightAttackHash);
-            }
+            ExecuteLightAttack();
+        }
+        else if (_attackBufferWindow > 0f && _playerCombat != null && _playerCombat.IsWeaponActive &&
+                 _playerFSM != null && _playerFSM.CurrentState != PlayerState.Knockout && _playerFSM.CurrentState != PlayerState.Death)
+        {
+            _bufferedAttackType = 1;
+            _bufferedAttackTimer = _attackBufferWindow;
         }
     }
     private void TriggerHeavyAttack()
     {
-        if (CanAttack() && _playerCombat != null && _animator != null)
+        if (CanAttack())
         {
-            if (_playerCombat.TryHeavyAttack())
-            {
-                SetCombatLayerWeight(1f);
-                _animator.SetTrigger(_heavyAttackHash);
-            }
+            ExecuteHeavyAttack();
+        }
+        else if (_attackBufferWindow > 0f && _playerCombat != null && _playerCombat.IsWeaponActive &&
+                 _playerFSM != null && _playerFSM.CurrentState != PlayerState.Knockout && _playerFSM.CurrentState != PlayerState.Death)
+        {
+            _bufferedAttackType = 2;
+            _bufferedAttackTimer = _attackBufferWindow;
+        }
+    }
+    private void ExecuteLightAttack()
+    {
+        if (_playerCombat != null && _animator != null && _playerCombat.TryLightAttack())
+        {
+            SetCombatLayerWeight(1f);
+            _animator.SetTrigger(_lightAttackHash);
+        }
+    }
+    private void ExecuteHeavyAttack()
+    {
+        if (_playerCombat != null && _animator != null && _playerCombat.TryHeavyAttack())
+        {
+            SetCombatLayerWeight(1f);
+            _animator.SetTrigger(_heavyAttackHash);
         }
     }
     private void TriggerHurt()

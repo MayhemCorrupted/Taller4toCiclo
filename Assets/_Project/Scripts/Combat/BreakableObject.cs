@@ -31,6 +31,8 @@ public class BreakableObject : MonoBehaviour
     [Tooltip("Margen extra de contacto (en metros) para detectar al CharacterController pegado a un collider sólido al hacer Dash.")]
     [SerializeField] private float _dashContactMargin = 0.12f;
     [SerializeField] private bool _ES_MADERA = true;
+    [Tooltip("Aplica un micro-shake de cámara sutil al romper este objeto (más marcado si es de piedra).")]
+    [SerializeField] private bool _shakeCameraOnBreak = true;
 
     [Header("Eventos por Umbral de Vida")]
     [SerializeField] private EntityHealthEvent[] _objectEvents;
@@ -710,6 +712,9 @@ public class BreakableObject : MonoBehaviour
             AudioManager.Instance.PlayWoodenPropNoisy();
         else
             AudioManager.Instance.PlayStoneBreak();
+
+        if (_shakeCameraOnBreak && CameraShakeManager.Instance != null)
+            CameraShakeManager.Instance.ShakeBreakable(_ES_MADERA);
 
         for (int i = 0; i < _intactColliders.Count; i++)
         {

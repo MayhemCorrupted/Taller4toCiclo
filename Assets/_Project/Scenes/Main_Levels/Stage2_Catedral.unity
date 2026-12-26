@@ -96890,6 +96890,19 @@ MonoBehaviour:
     intensity: 3.2
     frequency: 3.5
     duration: 0.4
+  _woodBreakProfile:
+    intensity: 0.85
+    frequency: 2.2
+    duration: 0.11
+  _stoneBreakProfile:
+    intensity: 1.65
+    frequency: 2.8
+    duration: 0.18
+  _enableHitStop: 1
+  _hitStopTimeScale: 0.05
+  _heavyHitStopDuration: 0.045
+  _killHitStopDuration: 0.075
+  _bossKillHitStopDuration: 0.14
   _falloffCurve:
     serializedVersion: 2
     m_Curve:

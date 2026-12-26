@@ -52,6 +52,7 @@ public class EntityMovement : MonoBehaviour
     private bool _hasPendingPatrolDestination;
     private bool _isWaiting;
     private Coroutine _stunCoroutine;
+    private Coroutine _externalKnockbackCoroutine;
     private int _orbitDirection = 1;
     private float _orbitSwitchTimer;
     private float _repathTimer;
@@ -116,6 +117,11 @@ public class EntityMovement : MonoBehaviour
         {
             StopCoroutine(_stunCoroutine);
             _stunCoroutine = null;
+        }
+        if (_externalKnockbackCoroutine != null)
+        {
+            StopCoroutine(_externalKnockbackCoroutine);
+            _externalKnockbackCoroutine = null;
         }
 
         _isEvadingObstacle = false;
@@ -664,6 +670,60 @@ public class EntityMovement : MonoBehaviour
         resultPoint = hit.position;
         return true;
     }
+    public void ApplyExternalKnockback(Vector3 direction, float force, float duration = 0.22f, float friction = 9f)
+    {
+        if (_brain != null && (_brain.CurrentState == EnemyState.Death || _brain.CurrentState == EnemyState.Agonizing))
+            return;
+
+        direction.y = 0f;
+        if (direction.sqrMagnitude < 0.0001f || force <= 0f || duration <= 0f)
+            return;
+
+        Vector3 pushDir = direction.normalized;
+
+        // Si el enemigo ya está en StunAndKnockbackRoutine (NavMeshAgent desactivado, Rigidbody dinámico),
+        // empujar directamente su Rigidbody para que el knockback no se pierda.
+        if (_stunCoroutine != null && _rb != null && !_rb.isKinematic)
+        {
+            _rb.linearVelocity = new Vector3(
+                pushDir.x * force,
+                _rb.linearVelocity.y,
+                pushDir.z * force
+            );
+            return;
+        }
+
+        if (_navAgent == null || !_navAgent.enabled || !_navAgent.isOnNavMesh)
+            return;
+
+        if (_externalKnockbackCoroutine != null)
+            StopCoroutine(_externalKnockbackCoroutine);
+
+        _externalKnockbackCoroutine = StartCoroutine(ExternalKnockbackRoutine(pushDir * force, duration, friction));
+    }
+
+    private IEnumerator ExternalKnockbackRoutine(Vector3 initialVelocity, float duration, float friction)
+    {
+        Vector3 velocity = initialVelocity;
+        float elapsed = 0f;
+
+        while (elapsed < duration)
+        {
+            if (_brain != null && (_brain.CurrentState == EnemyState.Death || _brain.CurrentState == EnemyState.Agonizing))
+                break;
+
+            if (_navAgent == null || !_navAgent.enabled || !_navAgent.isOnNavMesh)
+                break;
+
+            _navAgent.Move(velocity * Time.deltaTime);
+            velocity = Vector3.Lerp(velocity, Vector3.zero, friction * Time.deltaTime);
+            elapsed += Time.deltaTime;
+            yield return null;
+        }
+
+        _externalKnockbackCoroutine = null;
+    }
+
     private void HandleHurtTriggered()
     {
         if (_brain == null || _brain.CurrentState == EnemyState.Death || _brain.CurrentState == EnemyState.Agonizing)

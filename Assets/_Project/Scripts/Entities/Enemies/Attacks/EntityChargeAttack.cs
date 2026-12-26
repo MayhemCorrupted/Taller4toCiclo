@@ -102,7 +102,7 @@ public class EntityChargeAttack : EntityAttack
                 PlayerHealth ph = hit.GetComponentInParent<PlayerHealth>();
                 if (ph != null && damagedPlayers.Add(ph))
                 {
-                    ApplyDamageAndKnockback(hit, root.forward, root.position);
+                    ApplyDamageAndKnockback(hit, root.forward, root.position, root);
                 }
             }
             yield return null;

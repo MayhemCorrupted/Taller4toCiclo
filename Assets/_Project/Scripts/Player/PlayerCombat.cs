@@ -23,6 +23,13 @@ public class PlayerCombat : MonoBehaviour
     [SerializeField] private float _lightAttackImpulse = 3f;
     [SerializeField] private float _heavyAttackImpulse = 4.5f;
     [SerializeField] private LayerMask _enemyLayer;
+    [Header("Ataque tras Dash y Riposte de Parry")]
+    [Min(0.05f)][SerializeField] private float _dashAttackWindow = 0.45f;
+    [Min(0f)][SerializeField] private float _dashAttackImpulseBonus = 2.6f;
+    [Min(1f)][SerializeField] private float _dashAttackDamageMultiplier = 1.25f;
+    [Min(0.05f)][SerializeField] private float _dashCancelMinAttackTime = 0.16f;
+    [Min(0.5f)][SerializeField] private float _riposteWindowDuration = 2.0f;
+    [Min(1f)][SerializeField] private float _riposteDamageMultiplier = 1.5f;
     [Header("Mobile Aim-Assist Settings")]
     [Tooltip("Radio de auto-apuntado suave hacia enemigos cuando se juega en móvil sin Lock-On.")]
     [SerializeField] private float _mobileSoftAimRadius = 6.5f;
@@ -80,6 +87,9 @@ public class PlayerCombat : MonoBehaviour
     private float _areaSkillTimer = 0f;
     private float _swapCooldownTimer = 0f;
     private float _switchTargetTimer = 0f;
+    private float _riposteTimer = 0f;
+    private float _lastAttackStartTime = -999f;
+    private bool _isDashAttackActive = false;
     private Vector3 _currentGamepadAimDirection = Vector3.forward;
     private Vector3 _currentGamepadAimOffset = Vector3.forward;
 
@@ -102,6 +112,7 @@ public class PlayerCombat : MonoBehaviour
     private PlayerAnimator _playerAnimator;
     private Camera _mainCamera;
     public bool IsHeavyAttackActive { get; private set; } = false;
+    public bool IsRiposteReady => _riposteTimer > 0f;
     public bool IsWeaponActive
     {
         get => _isWeaponActive;
@@ -170,6 +181,7 @@ public class PlayerCombat : MonoBehaviour
         _playerInputs.OnSwap += SwapSkill;
         _playerHealth.OnPlayerDeath += HandlePlayerDeath;
         _playerHealth.OnTakeDamage += HandlePlayerTakeDamage;
+        _playerHealth.OnParrySuccess += HandleParrySuccess;
     }
     private void OnDisable()
     {
@@ -179,6 +191,19 @@ public class PlayerCombat : MonoBehaviour
         _playerInputs.OnSwap -= SwapSkill;
         _playerHealth.OnPlayerDeath -= HandlePlayerDeath;
         _playerHealth.OnTakeDamage -= HandlePlayerTakeDamage;
+        _playerHealth.OnParrySuccess -= HandleParrySuccess;
+    }
+    private void HandleParrySuccess()
+    {
+        _riposteTimer = _riposteWindowDuration;
+    }
+    public bool CanDashCancelAttack()
+    {
+        if (_playerFSM == null || _playerFSM.CurrentState != PlayerState.Attacking)
+            return false;
+
+        bool hitboxInactive = _weaponHitbox == null || !_weaponHitbox.IsActive;
+        return hitboxInactive && (Time.time - _lastAttackStartTime) >= _dashCancelMinAttackTime;
     }
     private void OnDestroy()
     {
@@ -310,6 +335,7 @@ public class PlayerCombat : MonoBehaviour
         if (_areaSkillTimer > 0f) _areaSkillTimer -= Time.deltaTime;
         if (_swapCooldownTimer > 0f) _swapCooldownTimer -= Time.deltaTime;
         if (_switchTargetTimer > 0f) _switchTargetTimer -= Time.deltaTime;
+        if (_riposteTimer > 0f) _riposteTimer -= Time.deltaTime;
     }
     public float GetSkillCooldownPercentage(int skillID)
     {
@@ -440,7 +466,8 @@ public class PlayerCombat : MonoBehaviour
 
         if (_playerFSM.CurrentState != PlayerState.Idle &&
             _playerFSM.CurrentState != PlayerState.Walking &&
-            _playerFSM.CurrentState != PlayerState.Running)
+            _playerFSM.CurrentState != PlayerState.Running &&
+            !(_playerFSM.CurrentState == PlayerState.Blocking && _riposteTimer > 0f))
         {
             attackTimer = 0.0f;
             return false;
@@ -456,6 +483,8 @@ public class PlayerCombat : MonoBehaviour
             attackTimer = attackSFXInterval;
         }
 
+        _isDashAttackActive = (Time.time - _playerFSM.LastDodgeEndTime) <= _dashAttackWindow;
+        _lastAttackStartTime = Time.time;
         _playerFSM.ChangeState(PlayerState.Attacking);
         return true;
     }
@@ -470,7 +499,8 @@ public class PlayerCombat : MonoBehaviour
 
         if (_playerFSM.CurrentState != PlayerState.Idle &&
             _playerFSM.CurrentState != PlayerState.Walking &&
-            _playerFSM.CurrentState != PlayerState.Running)
+            _playerFSM.CurrentState != PlayerState.Running &&
+            !(_playerFSM.CurrentState == PlayerState.Blocking && _riposteTimer > 0f))
         {
             attackTimer = 0.0f;
             return false;
@@ -486,6 +516,8 @@ public class PlayerCombat : MonoBehaviour
             attackTimer = attackSFXInterval;
         }
 
+        _isDashAttackActive = false;
+        _lastAttackStartTime = Time.time;
         _playerFSM.ChangeState(PlayerState.Attacking);
         return true;
     }
@@ -505,6 +537,18 @@ public class PlayerCombat : MonoBehaviour
         IsHeavyAttackActive = isHeavyAttack;
         OnAttackSwing?.Invoke(isHeavyAttack);
         float attackMultiplier = isHeavyAttack ? 2.2f : 1.0f;
+
+        if (_isDashAttackActive && !isHeavyAttack)
+        {
+            attackMultiplier *= _dashAttackDamageMultiplier;
+        }
+
+        if (_riposteTimer > 0f)
+        {
+            attackMultiplier *= _riposteDamageMultiplier;
+            _riposteTimer = 0f;
+        }
+
         float grossDamage = CalculateGrossDamage(attackMultiplier);
 
         if (_weaponHitbox != null)
@@ -514,6 +558,11 @@ public class PlayerCombat : MonoBehaviour
         }
 
         float impulseForce = isHeavyAttack ? _heavyAttackImpulse : _lightAttackImpulse;
+        if (_isDashAttackActive && !isHeavyAttack)
+        {
+            impulseForce += _dashAttackImpulseBonus;
+        }
+
         if (_playerMovement != null)
         {
             _playerMovement.ApplyCombatImpulse(impulseForce);
@@ -522,6 +571,7 @@ public class PlayerCombat : MonoBehaviour
     public void DeactivateWeapon()
     {
         IsHeavyAttackActive = false;
+        _isDashAttackActive = false;
         if (_weaponHitbox != null) _weaponHitbox.DisableHitbox();
     }
     private void SetLockOnTarget(Transform newTarget)

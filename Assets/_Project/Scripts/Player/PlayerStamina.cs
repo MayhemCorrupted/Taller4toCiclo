@@ -80,6 +80,13 @@ public class PlayerStamina : MonoBehaviour
         _staminaRegenDelay = 1.5f;
         OnStaminaChanged?.Invoke();
     }
+    public void RestoreStamina(float amount)
+    {
+        if (amount <= 0f) return;
+        _currentStamina = Mathf.Min(_statsSystem.MaxStamina, _currentStamina + amount);
+        _staminaRegenDelay = 0f;
+        OnStaminaChanged?.Invoke();
+    }
     private void StaminaRegeneration()
     {
         if (_staminaRegenDelay > 0)

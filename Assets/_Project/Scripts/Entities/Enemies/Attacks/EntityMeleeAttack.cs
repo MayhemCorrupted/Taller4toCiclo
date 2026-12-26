@@ -80,7 +80,7 @@ public class EntityMeleeAttack : EntityAttack
             if (playerHealth != null && processedPlayers.Add(playerHealth))
             {
                 Vector3 knockbackDir = playerHealth.transform.position - root.position;
-                ApplyDamageAndKnockback(hit, knockbackDir, root.position);
+                ApplyDamageAndKnockback(hit, knockbackDir, root.position, root);
             }
         }
     }

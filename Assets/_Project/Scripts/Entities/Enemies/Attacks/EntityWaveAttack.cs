@@ -64,7 +64,7 @@ public class EntityWaveAttack : EntityAttack
             PlayerHealth ph = hit.GetComponentInParent<PlayerHealth>();
             if (ph != null && processedPlayers.Add(ph))
             {
-                ApplyDamageAndKnockback(hit, dir, root.position);
+                ApplyDamageAndKnockback(hit, dir, root.position, root);
             }
         }
     }
